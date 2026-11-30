@@ -20,4 +20,7 @@ jobs:
         run: npm install
       - name: Build Next.js application
         working-directory: src
+        env:
+          NEON_AUTH_BASE_URL: https://ci-placeholder.neon.tech
+          NEON_AUTH_COOKIE_SECRET: ci-only-placeholder-secret-32-characters-minimum
         run: npm run build
