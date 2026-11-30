@@ -1,41 +1,95 @@
 import { tenant } from "@/lib/tenant";
 
 export const runtime = "nodejs";
-const allowedTypes = ["sales","customer_support","reception","appointment_booking","operations","marketing","custom","whatsapp_sales"];
+
+const allowedTypes = new Set([
+  "sales",
+  "customer_support",
+  "reception",
+  "appointment_booking",
+  "operations",
+  "marketing",
+  "custom",
+  "whatsapp_sales",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 
 export async function GET() {
-  const result = await tenant(async (client:any, workspaceId:string) => {
+  const result = await tenant(async (client, workspaceId) => {
     const rows = await client.query(
       "select a.*,v.instructions,v.personality,v.model_name,v.temperature,v.max_output_tokens from agents a left join agent_versions v on v.workspace_id=a.workspace_id and v.id=a.current_version_id where a.workspace_id=$1 and a.deleted_at is null order by a.created_at desc",
       [workspaceId]
     );
     return rows.rows;
   });
-  return result === null ? Response.json({error:"Unauthorized"},{status:401}) : Response.json({agents:result});
+
+  return result === null
+    ? Response.json({ error: "Unauthorized" }, { status: 401 })
+    : Response.json({ agents: result });
 }
 
-export async function POST(req:Request) {
-  let body:any;
-  try { body=await req.json(); } catch { return Response.json({error:"Invalid JSON"},{status:400}); }
-  const name=String(body.name||"").trim();
-  const type=String(body.agent_type||"custom");
-  const description=String(body.description||"").trim();
-  if(name.length<2||name.length>80) return Response.json({error:"Name must be 2–80 characters"},{status:400});
-  if(!allowedTypes.includes(type)) return Response.json({error:"Unsupported employee role"},{status:400});
-  const temperature=Number(body.temperature??0.4),tokens=Number(body.max_output_tokens??300);
-  if(!Number.isFinite(temperature)||temperature<0||temperature>2||!Number.isInteger(tokens)||tokens<1||tokens>16000)return Response.json({error:"Invalid model settings"},{status:400});
-  const result=await tenant(async(client:any,workspaceId:string)=>{
-    const created=await client.query(
+export async function POST(request: Request) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  if (!isRecord(body)) {
+    return Response.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const type = typeof body.agent_type === "string" ? body.agent_type : "custom";
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const instructions = typeof body.instructions === "string" ? body.instructions : "";
+  const personality = body.personality ?? {};
+  const settings = body.settings ?? {};
+  const modelName = typeof body.model_name === "string" ? body.model_name : "gpt-5-mini";
+  const temperature = body.temperature ?? 0.4;
+  const tokens = body.max_output_tokens ?? 300;
+
+  if (name.length < 2 || name.length > 80) {
+    return Response.json({ error: "Name must be 2–80 characters" }, { status: 400 });
+  }
+  if (!allowedTypes.has(type)) {
+    return Response.json({ error: "Unsupported employee role" }, { status: 400 });
+  }
+  if (description.length > 2000 || instructions.length > 20000) {
+    return Response.json({ error: "Description or instructions exceed the allowed length" }, { status: 400 });
+  }
+  if (!isRecord(personality) || !isRecord(settings)) {
+    return Response.json({ error: "Personality and settings must be objects" }, { status: 400 });
+  }
+  if (typeof modelName !== "string" || !/^[a-zA-Z0-9._:-]{2,100}$/.test(modelName)) {
+    return Response.json({ error: "Invalid model name" }, { status: 400 });
+  }
+  if (typeof temperature !== "number" || !Number.isFinite(temperature) || temperature < 0 || temperature > 2 ||
+      !Number.isInteger(tokens) || Number(tokens) < 1 || Number(tokens) > 16000) {
+    return Response.json({ error: "Invalid model settings" }, { status: 400 });
+  }
+
+  const result = await tenant(async (client, workspaceId) => {
+    const created = await client.query(
       "insert into agents(workspace_id,name,description,agent_type,status,settings) values($1,$2,$3,$4,'draft',$5::jsonb) returning *",
-      [workspaceId,name,description||null,type,JSON.stringify(body.settings||{})]
+      [workspaceId, name, description || null, type, JSON.stringify(settings)]
     );
-    const agent=created.rows[0];
-    const version=await client.query(
+    const agent = created.rows[0];
+    const version = await client.query(
       "insert into agent_versions(workspace_id,agent_id,version_number,instructions,personality,model_name,temperature,max_output_tokens,is_published) values($1,$2,1,$3,$4::jsonb,$5,$6,$7,false) returning id",
-      [workspaceId,agent.id,String(body.instructions||""),JSON.stringify(body.personality||{}),String(body.model_name||"gpt-5-mini"),temperature,tokens]
+      [workspaceId, agent.id, instructions, JSON.stringify(personality), modelName, temperature, tokens]
     );
-    await client.query("update agents set current_version_id=$3 where workspace_id=$1 and id=$2",[workspaceId,agent.id,version.rows[0].id]);
-    return {...agent,current_version_id:version.rows[0].id};
+    await client.query(
+      "update agents set current_version_id=$3 where workspace_id=$1 and id=$2",
+      [workspaceId, agent.id, version.rows[0].id]
+    );
+    return { ...agent, current_version_id: version.rows[0].id };
   });
-  return result===null?Response.json({error:"Unauthorized"},{status:401}):Response.json({agent:result},{status:201});
+
+  return result === null
+    ? Response.json({ error: "Unauthorized" }, { status: 401 })
+    : Response.json({ agent: result }, { status: 201 });
 }
