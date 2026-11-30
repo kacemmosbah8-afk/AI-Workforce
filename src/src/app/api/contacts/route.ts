@@ -1,0 +1,1 @@
+import {tenant} from "@/lib/tenant";export async function GET(){const x=await tenant(async(c:any,w:string)=>(await c.query("select * from contacts where workspace_id=$1 order by updated_at desc limit 300",[w])).rows);return x===null?Response.json({error:"Unauthorized"},{status:401}):Response.json({contacts:x})}
