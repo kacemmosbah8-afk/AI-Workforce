@@ -21,7 +21,9 @@ export async function POST(req:Request) {
   const type=String(body.agent_type||"custom");
   const description=String(body.description||"").trim();
   if(name.length<2||name.length>80) return Response.json({error:"Name must be 2–80 characters"},{status:400});
-  if(!allowedTypes.includes(type)) return Response.json({error:"Unsupported employee role"},{status:400});\n  const temperature=Number(body.temperature??0.4),tokens=Number(body.max_output_tokens??300);\n  if(!Number.isFinite(temperature)||temperature<0||temperature>2||!Number.isInteger(tokens)||tokens<1||tokens>16000)return Response.json({error:"Invalid model settings"},{status:400});
+  if(!allowedTypes.includes(type)) return Response.json({error:"Unsupported employee role"},{status:400});
+  const temperature=Number(body.temperature??0.4),tokens=Number(body.max_output_tokens??300);
+  if(!Number.isFinite(temperature)||temperature<0||temperature>2||!Number.isInteger(tokens)||tokens<1||tokens>16000)return Response.json({error:"Invalid model settings"},{status:400});
   const result=await tenant(async(client:any,workspaceId:string)=>{
     const created=await client.query(
       "insert into agents(workspace_id,name,description,agent_type,status,settings) values($1,$2,$3,$4,'draft',$5::jsonb) returning *",
