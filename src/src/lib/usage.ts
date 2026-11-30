@@ -1,0 +1,1 @@
+export async function recordUsage(c:any,w:string,agent:string|null,key:string,n:number,unit:string){await c.query("insert into usage_records(workspace_id,agent_id,metric_key,quantity,unit,period_start,period_end) values($1,$2,$3,$4,$5,date_trunc('month',now()),date_trunc('month',now())+interval '1 month')",[w,agent,key,n,unit])}
