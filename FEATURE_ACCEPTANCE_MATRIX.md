@@ -1,0 +1,42 @@
+# AI Workforce — Feature Acceptance Matrix
+
+> Statuses are deliberately conservative. Existing tables or screens do not prove a complete working feature. Update evidence and tests as implementation progresses.
+
+| Domain | Required capability | Existing evidence / known baseline | Initial status | Acceptance evidence required |
+|---|---|---|---|---|
+| AI Employees | Employee CRUD, role templates, custom roles | agents, agent_versions, agent_tools, APIs and workforce UI exist | PARTIAL | Full CRUD, validation, role templates, permissions, version publish/rollback, tests |
+| AI Employees | Employee runtime, tool execution, evaluations | AI gateway configured; live inference not verified and credits not ready | BLOCKED | Live non-prod inference, tool sandbox, traces, evaluations, failure handling |
+| Channels | Unified inbox, normalized messages, assignment | conversations, messages, agent_channels, handoffs exist | PARTIAL | End-to-end inbox flows, filters, assignment, notes, human takeover |
+| WhatsApp | Embedded signup and real message send/receive | Webhook foundation exists; required Meta app/WABA credentials and approvals absent | BLOCKED | Embedded signup, verified webhook, sandbox send/receive, token refresh and reconnect |
+| Voice | Inbound/outbound calls and events | Retell route/storage foundation exists; provider key/number absent | BLOCKED | Provider sandbox call, signed webhook, call state machine, transcript and error tests |
+| Live chat | Website widget and operator handoff | No confirmed end-to-end implementation evidence | NOT VERIFIED | Installable widget, identity/session, realtime messages, human takeover |
+| Email | Inbound/outbound email channel | No confirmed provider integration evidence | NOT STARTED | OAuth/SMTP provider, inbound parsing, threading, delivery/bounce handling |
+| CRM | Contacts, leads, pipeline, timeline, tasks | contacts, activity_events, business_tasks and related schema exist | PARTIAL | Full lead lifecycle, pipeline UI, search, ownership, timeline, conversion tests |
+| Orchestration | Multi-agent delegation and supervisor | Workflows exist; no complete orchestration engine verified | NOT STARTED | Policy-driven delegation, shared context, loop limits, traces, failure recovery |
+| Automation | Visual workflow builder | workflows/workflow_runs exist; execution currently limited | PARTIAL | Drag/drop builder, triggers, branches, delays, actions, versioning, retries |
+| Automation | Event trigger engine | No complete event-driven runtime verified | NOT STARTED | Durable event dispatch, idempotency, retries, dead-letter and replay |
+| Knowledge | PDF upload, parsing, chunking, retrieval | Private storage and chunking foundation exists; E2E not verified | PARTIAL | Authenticated upload, indexing, retrieval quality, source trace, delete/reindex |
+| Knowledge | Website import, FAQ/catalog management | Not verified | NOT STARTED | Crawl/import pipeline, review/edit UI, refresh and source provenance |
+| Operations | Appointments | appointments API and overlap prevention exist; Calendar sync incomplete | PARTIAL | Full UI, timezone rules, lifecycle, Google Calendar OAuth/sync tests |
+| Operations | Orders and products | orders, order_items, products tables exist | PARTIAL | CRUD, status lifecycle, inventory/pricing rules, employee actions and audit |
+| Operations | Approvals and teams | handoffs and workspace_members exist; approval workflow incomplete | NOT STARTED | Configurable approval gates, queues, role permissions and audit |
+| Analytics | Reports and dashboards | report_runs and report_schedules; schedule runner exists; delivery channels absent | PARTIAL | Verified metric definitions, filters, charts, exports, scheduled email delivery |
+| SaaS Admin | Workspaces and membership | workspaces, workspace_members, invitations; RLS enabled | PARTIAL | Signup-to-workspace E2E, RBAC matrix, tenant-isolation tests |
+| SaaS Admin | Plans, subscriptions, usage | plans, subscriptions, usage_records exist; UI/API read-only and no billing provider | PARTIAL | Seeded plans, metering, quotas, checkout/webhooks, invoices and cancellation |
+| SaaS Admin | Platform owner console | Not verified | NOT STARTED | Secure owner-only console, support audit, tenant lifecycle and controls |
+| Integrations | Google Calendar | Appointment foundation only | BLOCKED | OAuth, scopes, token refresh, bidirectional sync and conflict handling |
+| Integrations | Public API and outbound webhooks | Not verified | NOT STARTED | Scoped API keys, signing, delivery retries, logs, revocation and docs |
+| Experience | Professional responsive design | Existing UI has been rejected by product owner | NEEDS REDESIGN | Approved design system, responsive screens, accessibility and usability review |
+| Quality | CI/build and runtime verification | Build workflow added; successful CI build not confirmed | BLOCKED | Green CI, clean install/build, route smoke tests, staging E2E |
+| Security | Tenant isolation and authorization | RLS enabled on public tables; app-role behavior needs systematic validation | NEEDS AUDIT | Cross-tenant negative tests, API auth matrix, secret and webhook review |
+
+## Execution tracking
+
+Use this table as the single source of truth. For each row, record:
+- implementation PR/commit;
+- environment tested (local/staging/provider sandbox);
+- automated test names and results;
+- known limitations;
+- reviewer and date.
+
+Never promote PARTIAL/BLOCKED/NOT STARTED to DONE based only on schema presence, mocked responses, or successful page rendering.
