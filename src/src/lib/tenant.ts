@@ -1,0 +1,1 @@
+import {auth} from "@/lib/auth/server";import {withWorkspace} from "@/lib/db";export async function tenant<T>(fn:any):Promise<T|null>{const {data}=await auth.getSession();const u=data?.user;if(!u)return null;return withWorkspace({id:u.id,email:u.email,name:u.name},fn)}
