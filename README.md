@@ -5,10 +5,10 @@ Source recovery and reconstruction workspace for the existing AI Workforce Verce
 ## Source status
 
 - Source files identified in the Vercel deployment: 62
-- Complete files recovered directly from Vercel: 49
-- Missing files reconstructed from the recovered application code and the live Neon schema: 13
+- Complete files recovered directly from Vercel: 48
+- Missing files reconstructed from the recovered application code and the live Neon schema: 14
 - All 62 identified source paths are now represented in this repository.
-- The 13 reconstructed files are new implementations, not byte-for-byte copies of the truncated originals.
+- The 14 reconstructed files are new implementations, not byte-for-byte copies of the truncated originals.
 - Vercel project root directory remains configured as `src`; repository layout preserves that configuration.
 
 ## Verification status
