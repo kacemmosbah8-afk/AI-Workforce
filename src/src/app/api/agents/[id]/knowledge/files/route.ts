@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 export const runtime="nodejs";
 export const maxDuration=60;
 function storage(){
- const bucket=process.env.AIW_KNOWLEDGE_BUCKET||process.env.AWS_S3_BUCKET||process.env.S3_BUCKET;
+ const bucket=process.env.AIW_KNOWLEDGE_BUCKET||process.env.AWS_S3_BUCKET||process.env.S3_BUCKET||"aiw-knowledge";
  const region=process.env.AWS_REGION||"us-east-1";
  if(!bucket)return null;
  const endpoint=process.env.AWS_ENDPOINT_URL_S3||process.env.S3_ENDPOINT;
