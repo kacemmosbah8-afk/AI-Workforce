@@ -15,7 +15,8 @@ export async function GET(req:Request) {
 export async function POST(req:Request) {
   let b:any;try{b=await req.json()}catch{return Response.json({error:"Invalid JSON"},{status:400})}
   const customer=String(b.customer_name||"").trim(),service=String(b.service_name||"").trim();
-  const start=new Date(b.starts_at),end=new Date(b.ends_at),status=String(b.status||"pending");\n  if(!["pending","confirmed","cancelled","completed","no_show"].includes(status))return Response.json({error:"Invalid appointment status"},{status:400});
+  const start=new Date(b.starts_at),end=new Date(b.ends_at),status=String(b.status||"pending");
+  if(!["pending","confirmed","cancelled","completed","no_show"].includes(status))return Response.json({error:"Invalid appointment status"},{status:400});
   if(!customer||!service||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)
     return Response.json({error:"Customer, service and a valid time range are required"},{status:400});
   const result=await tenant(async(c:any,w:string)=>{
