@@ -1,5 +1,21 @@
 import { createNeonAuth } from "@neon/auth/next/server";
-export const auth = createNeonAuth({
-  baseUrl: process.env.NEON_AUTH_BASE_URL!,
-  cookies: { secret: process.env.NEON_AUTH_COOKIE_SECRET! },
-});
+
+/**
+ * Initialize Neon Auth only when a request needs a session.
+ * This prevents build-time module evaluation from requiring runtime secrets.
+ */
+export async function getAuthSession() {
+  const baseUrl = process.env.NEON_AUTH_BASE_URL;
+  const cookieSecret = process.env.NEON_AUTH_COOKIE_SECRET;
+
+  if (!baseUrl || !cookieSecret) {
+    throw new Error("Neon Auth is not configured: set NEON_AUTH_BASE_URL and NEON_AUTH_COOKIE_SECRET");
+  }
+
+  const auth = createNeonAuth({
+    baseUrl,
+    cookies: { secret: cookieSecret },
+  });
+
+  return auth.getSession();
+}
