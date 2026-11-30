@@ -1,16 +1,25 @@
 # AI Workforce
 
-Recovered source snapshot from the existing Vercel production deployment.
+Source recovery and reconstruction workspace for the existing AI Workforce Vercel project.
 
-## Recovery status
+## Source status
 
-- Source files identified in Vercel deployment: 62
-- Complete source files recovered into this repository: 49
-- Files deliberately omitted: 13 files whose Vercel file-content response was truncated at 1,500 bytes. They were not committed as broken partial files.
-- Vercel project root directory remains configured as `src`; recovered project files preserve that layout.
+- Source files identified in the Vercel deployment: 62
+- Complete files recovered directly from Vercel: 49
+- Missing files reconstructed from the recovered application code and the live Neon schema: 13
+- All 62 identified source paths are now represented in this repository.
+- The 13 reconstructed files are new implementations, not byte-for-byte copies of the truncated originals.
+- Vercel project root directory remains configured as `src`; repository layout preserves that configuration.
 
-## Important
+## Verification status
 
-This is an incomplete recovery snapshot and is **not build-ready**. Do not deploy it or connect it to production until the 13 omitted files have been recovered in full and the project has passed build and runtime checks.
+- Repository content checked after writes.
+- A non-deploying GitHub Actions build workflow was added for Node.js 24 and Next.js.
+- A successful CI build has not yet been confirmed.
+- This repository is not approved for production deployment until CI/build and runtime checks pass.
 
-The existing Vercel production deployment and Neon database were not modified during this recovery.
+## Production safety
+
+- Existing Vercel production deployment has not been changed.
+- Neon production database has not been changed.
+- No new production deployment has been created.
