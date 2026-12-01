@@ -69,11 +69,11 @@ export async function makeReply(
     ? `Current customer profile: ${JSON.stringify(contact.rows[0])}`
     : "";
   const historyResult = conversationId ? await client.query(
-    `select external_message_id as id,direction,sender_type,content
-       from public.messages
-      where workspace_id=$1 and conversation_id=$2
-        and direction in ('inbound','outbound')
-      order by created_at desc,id desc
+    `select m.external_message_id as id,m.direction,m.sender_type,m.content
+       from public.messages m
+      where m.workspace_id=$1 and m.conversation_id=$2
+        and m.direction in ('inbound','outbound')
+      order by m.created_at desc,m.id desc
       limit 12`,
     [workspaceId, conversationId],
   ) : { rows: [] };
