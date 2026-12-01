@@ -66,12 +66,15 @@ export async function POST(request: Request, { params }: Context) {
   try {
     const result = await tenant(async (client, workspaceId) => {
       const conversation = await client.query(
-        `select id,status from public.conversations
-          where workspace_id=$1 and id=$2
-          limit 1`,
+        `select co.id,co.status,ca.channel
+             from public.conversations co
+             left join public.channel_accounts ca on ca.workspace_id=co.workspace_id and ca.id=co.channel_account_id
+            where co.workspace_id=$1 and co.id=$2
+            limit 1`,
         [workspaceId, id],
       );
       if (!conversation.rows[0]) return { missing: true as const };
+      if (conversation.rows[0].channel !== "whatsapp") return { missing: false as const, unsupported: true as const, channel: conversation.rows[0].channel || "unknown" };
       const inserted = await client.query(
         `insert into public.messages
           (workspace_id,conversation_id,direction,sender_type,content,status)
@@ -92,11 +95,12 @@ export async function POST(request: Request, { params }: Context) {
         "update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
         [workspaceId, id],
       );
-      return { missing: false as const, message: saved.rows[0] };
+      return { missing: false as const, unsupported: false as const, message: saved.rows[0] };
     });
 
     if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
     if (result.missing) return Response.json({ error: "Conversation not found." }, { status: 404, headers: privateHeaders });
+    if (result.unsupported) return Response.json({ error: "Human replies for this channel are not available yet.", channel: result.channel }, { status: 409, headers: privateHeaders });
     return Response.json({ message: result.message }, { status: result.message.status === "sent" ? 201 : 202, headers: privateHeaders });
   } catch {
     return Response.json({ error: "WhatsApp could not send the reply. Please retry." }, { status: 502, headers: privateHeaders });
