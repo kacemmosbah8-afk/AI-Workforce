@@ -105,7 +105,7 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
   }
 
   const order = await client.query(
-    "insert into public.orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes,source,created_by_agent_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13) returning *",
+    "insert into public.orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes,origin_type,origin_agent_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13) returning *",
     [workspaceId, contactId, "ORD-" + randomUUID().slice(0, 8).toUpperCase(), currency, subtotal, shipping, total, customerName, customerPhone, JSON.stringify(address), notes || null, agentId ? "ai_employee" : "manual", agentId],
   );
 
