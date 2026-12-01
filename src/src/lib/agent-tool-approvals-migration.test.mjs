@@ -64,6 +64,13 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         created_at timestamptz NOT NULL DEFAULT now(),
         FOREIGN KEY(workspace_id,conversation_id) REFERENCES public.conversations(workspace_id,id)
       );
+      CREATE TABLE public.handoffs (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid NOT NULL,
+        conversation_id uuid NOT NULL,
+        reason text NOT NULL,
+        status text NOT NULL
+      );
       CREATE TABLE public.workspace_members (
         workspace_id uuid NOT NULL,
         user_id uuid NOT NULL,
@@ -134,6 +141,8 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       );
       GRANT SELECT ON public.workspace_members TO aiw_app;
       GRANT SELECT ON public.messages TO aiw_app;
+      GRANT SELECT ON public.conversations TO aiw_app;
+      GRANT SELECT ON public.handoffs TO aiw_app;
       GRANT SELECT,INSERT,UPDATE ON public.webhook_events TO aiw_app;
     `);
 
@@ -427,6 +436,22 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     );
     assert.equal(unknownOutbox.rows[0]?.status, "unknown");
     assert.equal(unknownOutbox.rows[0]?.last_error_code, "delivery_lease_expired");
+    const expiredMessage = await client.query(
+      "SELECT status,metadata->>'delivery_state' AS delivery_state FROM public.messages WHERE workspace_id=$1 AND id=$2",
+      [workspace, messageId],
+    );
+    assert.equal(expiredMessage.rows[0]?.status, "failed");
+    assert.equal(expiredMessage.rows[0]?.delivery_state, "unknown");
+    const expiredConversation = await client.query(
+      "SELECT status FROM public.conversations WHERE workspace_id=$1 AND id=$2",
+      [workspace, conversationId],
+    );
+    assert.equal(expiredConversation.rows[0]?.status, "handed_off");
+    const expiredHandoff = await client.query(
+      "SELECT count(*)::int AS count FROM public.handoffs WHERE workspace_id=$1 AND conversation_id=$2 AND status='open'",
+      [workspace, conversationId],
+    );
+    assert.equal(expiredHandoff.rows[0]?.count, 1);
     const receipt = await client.query(
       "SELECT public.apply_whatsapp_delivery_status($1,'delivered',$2::jsonb) AS applied",
       ["wamid_outbox_test_001", JSON.stringify([{ code: 0 }])],
