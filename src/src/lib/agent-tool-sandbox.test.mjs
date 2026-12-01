@@ -206,3 +206,83 @@ test("database adapters reject missing or conflicting workspace records before w
     /overlaps an existing appointment/,
   );
 });
+
+
+test("AI runtime only exposes enabled function tools and queues approval without executing", async () => {
+  const { makeReply } = await import("./agent-runtime.ts");
+  const originalFetch = globalThis.fetch;
+  let requestBody;
+  const calls = [];
+  globalThis.fetch = async (_url, init) => {
+    requestBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: "I can arrange that.",
+          tool_calls: [{
+            id: "call-task-1",
+            function: { name: "tasks_create", arguments: JSON.stringify({ title: "Call customer" }) },
+          }],
+        },
+      }],
+      usage: { total_tokens: 42 },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql: String(sql), values });
+      if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee with clear approval rules.", personality: {}, model_name: "gpt-5-mini" }] };
+      if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
+      if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
+      if (String(sql).includes("select tool_key from public.agent_tools")) return { rows: [{ tool_key: "tasks.create" }] };
+      if (String(sql).includes("current_setting('app.user_id'")) return { rows: [{ user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] };
+      if (String(sql).includes("insert into public.agent_tool_approvals")) return { rows: [{ id: "approval-1", status: "pending" }] };
+      return { rows: [] };
+    },
+  };
+  try {
+    const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Please create a task.", "wamid.test-message-1");
+    assert.match(reply, /owner\/admin approval/);
+    assert.match(reply, /No change is made until it is approved/);
+    assert.equal(requestBody.tools.length, 1);
+    assert.equal(requestBody.tools[0].function.name, "tasks_create");
+    assert.equal(requestBody.parallel_tool_calls, false);
+    const insert = calls.find((call) => call.sql.includes("insert into public.agent_tool_approvals"));
+    assert.ok(insert);
+    assert.equal(insert.values[2], "tasks.create");
+    assert.deepEqual(JSON.parse(insert.values[4]), { title: "Call customer" });
+    assert.match(insert.values[5], /^aiw_[a-f0-9]{64}$/);
+    assert.equal(insert.values[6], "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    assert.equal(calls.some((call) => call.sql.includes("insert into public.business_tasks")), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("AI runtime does not expose unconfigured tools", async () => {
+  const { makeReply } = await import("./agent-runtime.ts");
+  const originalFetch = globalThis.fetch;
+  let requestBody;
+  globalThis.fetch = async (_url, init) => {
+    requestBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({ choices: [{ message: { content: "How can I help?" } }] }), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const client = {
+    async query(sql) {
+      if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee.", personality: {}, model_name: "gpt-5-mini" }] };
+      if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
+      if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
+      if (String(sql).includes("select tool_key from public.agent_tools")) return { rows: [] };
+      return { rows: [] };
+    },
+  };
+  try {
+    const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Hello");
+    assert.equal(reply, "How can I help?");
+    assert.equal(Object.hasOwn(requestBody, "tools"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
