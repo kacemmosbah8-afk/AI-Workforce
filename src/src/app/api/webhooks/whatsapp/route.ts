@@ -93,13 +93,7 @@ export async function POST(request: Request) {
             : null;
           if (!status || typeof providerStatus?.id !== "string") continue;
           await pool.query(
-            `update public.messages
-                set status=$2,
-                    metadata=metadata || jsonb_build_object(
-                      'provider_status_at',now(),
-                      'provider_errors',$3::jsonb
-                    )
-              where external_message_id=$1 and direction='outbound'`,
+            "select public.apply_whatsapp_delivery_status($1,$2,$3::jsonb)",
             [providerStatus.id, status, JSON.stringify(providerStatus.errors || [])],
           );
         }
