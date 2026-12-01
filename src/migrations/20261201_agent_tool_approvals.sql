@@ -64,8 +64,8 @@ CREATE POLICY agent_tool_approvals_tenant_access ON public.agent_tool_approvals
     )
   );
 
-GRANT SELECT, INSERT, UPDATE ON public.agent_tool_approvals TO aiw_app;
-REVOKE DELETE, TRUNCATE ON public.agent_tool_approvals FROM aiw_app;
+GRANT SELECT, INSERT ON public.agent_tool_approvals TO aiw_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.agent_tool_approvals FROM aiw_app;
 
 -- Atomic one-time consume: concurrent attempts cannot both consume the same approval.
 CREATE OR REPLACE FUNCTION public.consume_agent_tool_approval(
@@ -76,12 +76,20 @@ CREATE OR REPLACE FUNCTION public.consume_agent_tool_approval(
   p_input_hash text
 ) RETURNS boolean
 LANGUAGE plpgsql
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $$
+AS $
 DECLARE
   consumed_id uuid;
+  actor_id uuid;
 BEGIN
+  actor_id := NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF actor_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.workspace_members m
+     WHERE m.workspace_id=p_workspace_id AND m.user_id=actor_id AND m.status='active'
+  ) THEN
+    RETURN false;
+  END IF;
   UPDATE public.agent_tool_approvals a
      SET status='consumed', consumed_at=clock_timestamp()
    WHERE a.id=p_approval_id
@@ -154,6 +162,49 @@ $;
 CREATE TRIGGER agent_tool_approvals_transition_guard
 BEFORE UPDATE ON public.agent_tool_approvals
 FOR EACH ROW EXECUTE FUNCTION public.guard_agent_tool_approval_transition();
+
+CREATE OR REPLACE FUNCTION public.decide_agent_tool_approval(
+  p_approval_id uuid,
+  p_workspace_id uuid,
+  p_agent_id uuid,
+  p_action text
+) RETURNS TABLE(id uuid,status text,approved_at timestamptz,rejected_at timestamptz,expires_at timestamptz)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  actor_id uuid;
+BEGIN
+  actor_id := NULLIF(current_setting('app.user_id',true),'')::uuid;
+  IF actor_id IS NULL OR p_action NOT IN ('approve','reject') OR NOT EXISTS (
+    SELECT 1 FROM public.workspace_members m
+     WHERE m.workspace_id=p_workspace_id AND m.user_id=actor_id
+       AND m.status='active' AND m.role IN ('owner','admin')
+  ) THEN
+    RETURN;
+  END IF;
+
+  IF p_action='approve' THEN
+    RETURN QUERY
+      UPDATE public.agent_tool_approvals a
+         SET status='approved', approved_by=actor_id, approved_at=clock_timestamp()
+       WHERE a.id=p_approval_id AND a.workspace_id=p_workspace_id
+         AND a.agent_id=p_agent_id AND a.status='pending' AND a.expires_at>clock_timestamp()
+       RETURNING a.id,a.status,a.approved_at,a.rejected_at,a.expires_at;
+  ELSE
+    RETURN QUERY
+      UPDATE public.agent_tool_approvals a
+         SET status='rejected', rejected_by=actor_id, rejected_at=clock_timestamp()
+       WHERE a.id=p_approval_id AND a.workspace_id=p_workspace_id
+         AND a.agent_id=p_agent_id AND a.status='pending' AND a.expires_at>clock_timestamp()
+       RETURNING a.id,a.status,a.approved_at,a.rejected_at,a.expires_at;
+  END IF;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.decide_agent_tool_approval(uuid,uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.decide_agent_tool_approval(uuid,uuid,uuid,text) TO aiw_app;
 
 REVOKE ALL ON FUNCTION public.consume_agent_tool_approval(uuid,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.consume_agent_tool_approval(uuid,uuid,uuid,text,text) TO aiw_app;
