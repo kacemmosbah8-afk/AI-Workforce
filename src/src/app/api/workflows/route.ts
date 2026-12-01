@@ -36,8 +36,25 @@ export async function POST(request: Request) {
   if (!name || name.length > 120 || description.length > 1000) {
     return Response.json({ error: "Workflow name is required and must be 120 characters or fewer." }, { status: 400, headers });
   }
-  if (triggerType !== "manual") {
-    return Response.json({ error: "Only manual triggers are enabled in this release. Event and scheduled triggers are coming after the worker service is verified." }, { status: 422, headers });
+  if (!["manual", "scheduled"].includes(triggerType)) {
+    return Response.json({ error: "Unsupported trigger type." }, { status: 400, headers });
+  }
+  let scheduleFrequency: string | null = null;
+  let scheduleTimezone = "UTC";
+  let nextRunAt: string | null = null;
+  if (triggerType === "scheduled") {
+    scheduleFrequency = body?.schedule_frequency;
+    scheduleTimezone = typeof body?.schedule_timezone === "string" ? body.schedule_timezone : "UTC";
+    const scheduledStart = new Date(body?.schedule_start_at);
+    try { new Intl.DateTimeFormat("en-US", { timeZone: scheduleTimezone }); }
+    catch { return Response.json({ error: "Invalid schedule timezone." }, { status: 400, headers }); }
+    if (!["hourly", "daily", "weekly"].includes(scheduleFrequency || "") ||
+        !Number.isFinite(scheduledStart.getTime()) ||
+        scheduledStart.getTime() < Date.now() + 60_000 ||
+        scheduledStart.getTime() > Date.now() + 366 * 24 * 60 * 60 * 1000) {
+      return Response.json({ error: "Scheduled workflows need an hourly, daily or weekly frequency and a start time at least one minute in the future, within one year." }, { status: 400, headers });
+    }
+    nextRunAt = scheduledStart.toISOString();
   }
   if (steps.length < 1 || steps.length > 10) {
     return Response.json({ error: "A workflow must contain between 1 and 10 steps." }, { status: 400, headers });
@@ -97,10 +114,10 @@ export async function POST(request: Request) {
     await assertWorkflowCountLimit(client, workspaceId);
     const inserted = await client.query(
       `insert into public.workflows
-        (workspace_id,name,description,trigger_type,enabled,definition)
-       values ($1,$2,$3,'manual',$4,$5::jsonb)
+        (workspace_id,name,description,trigger_type,enabled,definition,schedule_frequency,schedule_timezone,next_run_at)
+       values ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9)
        returning *`,
-      [workspaceId, name, description || null, body.enabled === true, JSON.stringify({ steps: normalized })],
+      [workspaceId, name, description || null, triggerType, body.enabled === true, JSON.stringify({ steps: normalized }), scheduleFrequency, scheduleTimezone, nextRunAt],
     );
     return { workflow: inserted.rows[0] };
     });
