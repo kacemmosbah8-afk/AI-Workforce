@@ -12,6 +12,26 @@ function isoOrNull(value: unknown) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
+function summarizePaddleEvent(event: any) {
+  const data = event?.data || {};
+  return {
+    event_id: event?.event_id || null,
+    event_type: event?.event_type || null,
+    occurred_at: event?.occurred_at || null,
+    entity_id: data.id || null,
+    status: data.status || null,
+    customer_id: data.customer_id || null,
+    subscription_id: data.subscription_id || null,
+    plan_key: data.custom_data?.plan_key || null,
+    price_ids: Array.isArray(data.items)
+      ? data.items.map((item: any) => item?.price?.id || item?.price_id).filter((value: unknown) => typeof value === "string").slice(0, 10)
+      : [],
+    currency_code: data.currency_code || null,
+    totals: data.details?.totals || null,
+    invoice_number: data.invoice_number || null,
+  };
+}
+
 function mapSubscriptionStatus(eventType: string, status: unknown) {
   if (eventType === "subscription.canceled") return "cancelled";
   if (eventType === "subscription.paused") return "paused";
@@ -92,7 +112,7 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
        values($1,'paddle',$2,$3,$4::jsonb,'received')
        on conflict(provider,provider_event_id) do nothing
        returning id`,
-      [workspaceId, eventId, eventType, JSON.stringify(event)],
+      [workspaceId, eventId, eventType, JSON.stringify(summarizePaddleEvent(event))],
     );
     if (!logged.rows[0]) {
       await client.query("commit");
@@ -141,7 +161,7 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
         isoOrNull(data.completed_at) || (["completed","paid"].includes(status) ? occurredAt : null),
         occurredAt,
         eventId,
-        JSON.stringify(data),
+        JSON.stringify(summarizePaddleEvent(event)),
       ],
     );
 
