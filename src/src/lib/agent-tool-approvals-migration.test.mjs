@@ -276,6 +276,15 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     assert.equal(billingEvent.rowCount, 1);
     const billingRead = await client.query("SELECT id FROM public.billing_events WHERE provider_event_id='evt_migration_test_001'");
     assert.equal(billingRead.rowCount, 1);
+    const transaction = await client.query(
+      `INSERT INTO public.billing_transactions
+        (workspace_id,provider,provider_transaction_id,status,currency_code,total_amount,payload)
+       VALUES($1,'paddle','txn_migration_test_001','completed','USD',29.00,'{"status":"completed"}'::jsonb)
+       RETURNING provider_transaction_id,total_amount`,
+      [workspace],
+    );
+    assert.equal(transaction.rows[0]?.provider_transaction_id, "txn_migration_test_001");
+    assert.equal(Number(transaction.rows[0]?.total_amount), 29);
     const retryEvent = await client.query(
       `INSERT INTO public.webhook_events(workspace_id,provider,external_event_id,event_type,payload,status,attempt_count)
        VALUES($1,'whatsapp','wamid_migration_test_001','message','{"messages":[]}'::jsonb,'dead_letter',5)
