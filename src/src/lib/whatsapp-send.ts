@@ -1,5 +1,5 @@
 import { unseal } from "@/lib/crypto";
-import { recordUsage } from "@/lib/usage";
+import { assertPlanLimit, PlanLimitError, recordUsage } from "@/lib/usage";
 
 export async function sendText(client: any, workspaceId: string, conversationId: string, text: string) {
   const result = await client.query(
@@ -18,6 +18,15 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   );
   const account = result.rows[0];
   if (!account?.phone) return null;
+
+  try {
+    await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
+    }
+    throw error;
+  }
 
   const token = unseal(account.encrypted_access_token, account.iv, account.auth_tag);
   const version = process.env.META_GRAPH_API_VERSION || "v27.0";
@@ -48,5 +57,5 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     };
   }
   await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
-  return { ok: true, retryable: false, id: data?.messages?.[0]?.id || null, error_code: null };
+  return { ok: true, retryable: false, id: data?.messages?.[0]?.id || null, error_code: null, plan_limit_reached: false };
 }
