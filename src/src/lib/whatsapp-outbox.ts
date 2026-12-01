@@ -165,6 +165,10 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
       );
       summary.failed += 1;
     } finally {
+      // Session-level tenant context must never leak into the next pooled connection borrower.
+      await client.query(
+        "select set_config('app.user_id','',false),set_config('app.workspace_id','',false)",
+      ).catch(() => undefined);
       client.release();
     }
   }
