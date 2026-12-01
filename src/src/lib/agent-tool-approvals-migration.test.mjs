@@ -45,6 +45,25 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         starts_at timestamptz NOT NULL,
         ends_at timestamptz NOT NULL
       );
+      CREATE TABLE public.conversations (
+        workspace_id uuid NOT NULL,
+        id uuid NOT NULL,
+        status text NOT NULL DEFAULT 'open',
+        PRIMARY KEY(workspace_id,id)
+      );
+      CREATE TABLE public.messages (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid NOT NULL,
+        conversation_id uuid NOT NULL,
+        direction text NOT NULL,
+        sender_type text NOT NULL,
+        content text,
+        status text NOT NULL DEFAULT 'queued',
+        external_message_id text,
+        metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        FOREIGN KEY(workspace_id,conversation_id) REFERENCES public.conversations(workspace_id,id)
+      );
       CREATE TABLE public.workspace_members (
         workspace_id uuid NOT NULL,
         user_id uuid NOT NULL,
@@ -137,6 +156,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(toolRuntimeMigration);
+    const whatsappOutboxMigration = await readFile(
+      new URL("../../migrations/20261204_whatsapp_outbox.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(whatsappOutboxMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -356,6 +380,56 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     assert.equal(retainedAppointment.rows[0].workspace_id, workspace);
     assert.equal(retainedAppointment.rows[0].contact_id, null);
     assert.equal(retainedAppointment.rows[0].agent_id, agent);
+
+    const conversationId = "60000000-0000-4000-8000-000000000001";
+    const messageId = "70000000-0000-4000-8000-000000000001";
+    await client.query(
+      "INSERT INTO public.conversations(workspace_id,id,status) VALUES($1,$2,'open')",
+      [workspace, conversationId],
+    );
+    await client.query(
+      `INSERT INTO public.messages(id,workspace_id,conversation_id,direction,sender_type,content,status)
+       VALUES($1,$2,$3,'outbound','agent','Hello from AI Workforce','queued')`,
+      [messageId, workspace, conversationId],
+    );
+    await client.query(
+      "INSERT INTO public.whatsapp_outbox(workspace_id,message_id,status) VALUES($1,$2,'queued')",
+      [workspace, messageId],
+    );
+    await client.query("SET ROLE aiw_app");
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)",
+      [owner, workspace],
+    );
+    const claimed = await client.query("SELECT * FROM public.claim_whatsapp_outbox(10,$1)", [messageId]);
+    assert.equal(claimed.rowCount, 1);
+    assert.equal(claimed.rows[0].message_id, messageId);
+    assert.equal(claimed.rows[0].owner_user_id, owner);
+    assert.equal(claimed.rows[0].attempt_count, 1);
+    const replayClaim = await client.query("SELECT * FROM public.claim_whatsapp_outbox(10,$1)", [messageId]);
+    assert.equal(replayClaim.rowCount, 0);
+    await client.query("RESET ROLE");
+    await client.query(
+      "UPDATE public.whatsapp_outbox SET processing_started_at=now()-interval '10 minutes' WHERE workspace_id=$1 AND message_id=$2",
+      [workspace, messageId],
+    );
+    await client.query("SET ROLE aiw_app");
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)",
+      [owner, workspace],
+    );
+    const expiredLeaseClaim = await client.query("SELECT * FROM public.claim_whatsapp_outbox(10,$1)", [messageId]);
+    assert.equal(expiredLeaseClaim.rowCount, 0);
+    const unknownOutbox = await client.query(
+      "SELECT status,last_error_code FROM public.whatsapp_outbox WHERE workspace_id=$1 AND message_id=$2",
+      [workspace, messageId],
+    );
+    assert.equal(unknownOutbox.rows[0]?.status, "unknown");
+    assert.equal(unknownOutbox.rows[0]?.last_error_code, "delivery_lease_expired");
+    await client.query("SELECT set_config('app.workspace_id',$1,false)", [otherWorkspace]);
+    const crossTenantOutboxRead = await client.query("SELECT id FROM public.whatsapp_outbox");
+    assert.equal(crossTenantOutboxRead.rowCount, 0);
+    await client.query("RESET ROLE");
 
     const pausedStatus = await client.query("SELECT 'paused'::text = ANY (ARRAY['trialing','active','past_due','paused','cancelled','expired']) AS allowed");
     assert.equal(pausedStatus.rows[0].allowed, true);
