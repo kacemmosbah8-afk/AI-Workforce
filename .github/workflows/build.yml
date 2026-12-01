@@ -21,6 +21,9 @@ jobs:
       - name: Install dependencies
         working-directory: src
         run: npm install
+      - name: Run safe sandbox contract tests
+        working-directory: src
+        run: npm test
       - name: Build Next.js application
         working-directory: src
         env:
