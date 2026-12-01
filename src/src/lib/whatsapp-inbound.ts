@@ -1,7 +1,7 @@
 import { pool } from "@/lib/db";
 import { AgentRuntimeError, makeReply } from "@/lib/agent-runtime";
 import { PlanLimitError } from "@/lib/usage";
-import { sendText } from "@/lib/whatsapp-send";
+import { dispatchWhatsAppOutbox } from "@/lib/whatsapp-outbox";
 import { storeInbound } from "@/lib/whatsapp-inbound-store";
 
 export async function inbound(value: any, message: any) {
@@ -65,40 +65,19 @@ export async function inbound(value: any, message: any) {
        returning id`,
       [account.workspace_id, conversation.id, answer],
     );
-    const delivery = await sendText(client, account.workspace_id, conversation.id, answer);
-
-    if (delivery?.retryable) {
-      // Roll back the inbound message and proposed reply together so a provider retry
-      // can safely re-run this event instead of being discarded as a duplicate.
-      throw new Error("Temporary WhatsApp delivery failure.");
-    }
-
-    if (!delivery?.ok) {
-      const reason = delivery?.plan_limit_reached
-        ? "WhatsApp message allowance reached; human response required"
-        : "WhatsApp delivery failed; human response required";
-      await client.query(
-        "update public.conversations set status='handed_off',updated_at=now() where workspace_id=$1 and id=$2",
-        [account.workspace_id, conversation.id],
-      );
-      await client.query(
-        "insert into public.handoffs(workspace_id,conversation_id,reason,status) values($1,$2,$3,'open')",
-        [account.workspace_id, conversation.id, reason],
-      );
-    }
-
     await client.query(
-      `update public.messages
-          set status=$1,external_message_id=$2,
-              metadata=metadata || jsonb_build_object('provider_error_code',$3)
-        where workspace_id=$4 and id=$5`,
-      [delivery?.ok ? "sent" : "failed", delivery?.id || null, delivery?.error_code || null, account.workspace_id, outbound.rows[0].id],
+      `insert into public.whatsapp_outbox(workspace_id,message_id,status)
+       values($1,$2,'queued')
+       on conflict(workspace_id,message_id) do nothing`,
+      [account.workspace_id, outbound.rows[0].id],
     );
     await client.query(
       "update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
       [account.workspace_id, conversation.id],
     );
     await client.query("commit");
+    // Provider delivery happens only after the inbound conversation transaction commits.
+    await dispatchWhatsAppOutbox(1, outbound.rows[0].id).catch(() => undefined);
   } catch (error) {
     await client.query("rollback");
     throw error;
