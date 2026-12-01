@@ -118,7 +118,7 @@ export async function makeReply(
           "select id,status from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and request_key=$3",
           [workspaceId, agentId, requestKey],
         );
-        if (existing.rows[0]) queued.push(validated.key);
+        if (["pending", "approved"].includes(existing.rows[0]?.status)) queued.push(validated.key);
       }
     }
 
