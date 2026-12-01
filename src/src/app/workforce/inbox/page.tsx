@@ -23,9 +23,15 @@ export default function InboxPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [searchDraft, setSearchDraft] = useState("");
+  const [filters, setFilters] = useState({ q: "", channel: "", status: "" });
 
   const loadConversations = useCallback(async () => {
-    const response = await fetch("/api/conversations", { cache: "no-store" });
+    const params = new URLSearchParams();
+    if (filters.q) params.set("q", filters.q);
+    if (filters.channel) params.set("channel", filters.channel);
+    if (filters.status) params.set("status", filters.status);
+    const response = await fetch("/api/conversations" + (params.size ? "?" + params.toString() : ""), { cache: "no-store" });
     if (response.status === 401) { window.location.href = "/auth/sign-in"; return; }
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load conversations.");
@@ -57,6 +63,15 @@ export default function InboxPage() {
     }, 8000);
     return () => { active = false; window.clearInterval(refresh); };
   }, [selected?.id, loadMessages]);
+
+  function applyFilters(event: FormEvent) {
+    event.preventDefault();
+    setFilters({ q: searchDraft.trim(), channel: filters.channel, status: filters.status });
+  }
+
+  function updateFilter(key: "channel" | "status", value: string) {
+    setFilters((current) => ({ ...current, [key]: value }));
+  }
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -116,11 +131,23 @@ export default function InboxPage() {
           <section className="inbox-layout">
             <div className="inbox-list-panel">
               <div className="inbox-list-heading"><b>Conversations</b><span>{items.length}</span></div>
-              {loading ? <p className="inbox-empty">Loading conversations…</p> : items.length === 0 ? <p className="inbox-empty">No conversations yet. Connect WhatsApp to start receiving customer messages.</p> :
+              <form className="inbox-filters" onSubmit={applyFilters}>
+                <input aria-label="Search conversations" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Search name, phone or message" maxLength={120}/>
+                <div className="inbox-filter-row">
+                  <select aria-label="Filter by channel" value={filters.channel} onChange={(event) => updateFilter("channel", event.target.value)}>
+                    <option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="webchat">Live chat</option>
+                  </select>
+                  <select aria-label="Filter by status" value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
+                    <option value="">All statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="handed_off">Handed off</option><option value="closed">Closed</option><option value="archived">Archived</option>
+                  </select>
+                </div>
+                <button className="secondary-button" type="submit">Search conversations</button>
+              </form>
+              {loading ? <p className="inbox-empty">Loading conversations…</p> : items.length === 0 ? <p className="inbox-empty">No conversations match these filters. Clear the search or connect another channel to receive more messages.</p> :
                 items.map((item) => (
                   <button type="button" key={item.id} className={"inbox-conversation " + (selected?.id === item.id ? "selected" : "")} onClick={() => setSelected(item)}>
                     <span className="inbox-contact-avatar">{(item.contact_name || item.phone || "C").slice(0,1).toUpperCase()}</span>
-                    <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {item.channel || "Channel"}</em></span>
+                    <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {(item.channel || "channel").replace("webchat", "Live chat")}</em></span>
                     <span className={"inbox-status " + (item.status || "open")}>{item.status || "open"}</span>
                   </button>
                 ))
