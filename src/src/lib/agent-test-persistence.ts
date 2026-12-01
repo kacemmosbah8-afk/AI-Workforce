@@ -5,6 +5,7 @@ type TestRunOutcome = {
   agentId: string;
   versionId: string;
   scenarioId: string;
+  caseId?: string | null;
   language: "en" | "ar";
   customerMessage: string;
   employeeReply?: string | null;
@@ -36,8 +37,8 @@ export async function createAgentTestRun(agentId: string, versionId: string, req
 export async function finishAgentTestRun(input: TestRunOutcome) {
   return tenant(async (client, workspaceId) => {
     await client.query(
-      "insert into agent_test_results(workspace_id,run_id,agent_id,scenario_id,version_id,status,language,customer_message,employee_reply,evaluation,score,passed,error_code,metrics,retrieved_sources) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14::jsonb,$15::jsonb)",
-      [workspaceId, input.runId, input.agentId, input.scenarioId, input.versionId, input.status, input.language,
+      "insert into agent_test_results(workspace_id,run_id,agent_id,case_id,scenario_id,version_id,status,language,customer_message,employee_reply,evaluation,score,passed,error_code,metrics,retrieved_sources) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15::jsonb,$16::jsonb)",
+      [workspaceId, input.runId, input.agentId, input.caseId ?? null, input.scenarioId, input.versionId, input.status, input.language,
         input.customerMessage, input.employeeReply ?? null, JSON.stringify(input.evaluation), input.score ?? null,
         input.passed ?? null, input.errorCode ?? null, JSON.stringify(input.metrics ?? {}), JSON.stringify(input.sources ?? [])]
     );
@@ -55,7 +56,7 @@ export async function finishAgentTestRun(input: TestRunOutcome) {
 }
 
 export async function blockAgentTestRun(input: {
-  runId: string; agentId: string; versionId: string; scenarioId: string;
+  runId: string; agentId: string; versionId: string; scenarioId: string; caseId?: string | null;
   language: "en" | "ar"; customerMessage: string; code: string; message: string;
 }) {
   return finishAgentTestRun({
