@@ -17,9 +17,9 @@ async function isGatewayModelAvailable(modelName: string | null): Promise<boolea
   const cached = gatewayModelCache.get(modelName);
   if (cached && Date.now() - cached.checkedAt < 30000) return cached.available;
   try {
-    const url = new URL(base);
+    const url = new URL(rawBase);
     if (url.protocol !== "https:" || (url.pathname !== "" && url.pathname !== "/") || url.search || url.hash) return false;
-    const response = await fetch(`${base}/v1/models`, {
+    const response = await fetch(`${url.origin}/v1/models`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
       signal: AbortSignal.timeout(6000),
