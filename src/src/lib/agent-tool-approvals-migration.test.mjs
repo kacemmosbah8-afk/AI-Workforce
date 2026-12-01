@@ -32,6 +32,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         id uuid NOT NULL,
         PRIMARY KEY (workspace_id, id)
       );
+      CREATE TABLE public.orders (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE public.contacts (
         workspace_id uuid NOT NULL,
         id uuid NOT NULL,
@@ -200,6 +205,27 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(whatsappOutboxMigration);
+    const revenueAttributionMigration = await readFile(
+      new URL("../../migrations/20261209_order_revenue_attribution.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(revenueAttributionMigration);
+
+    const attributionColumns = await client.query(`
+      SELECT column_name FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='orders'
+         AND column_name IN ('source','created_by_agent_id')
+       ORDER BY column_name
+    `);
+    assert.deepEqual(attributionColumns.rows.map((row) => row.column_name), ['created_by_agent_id','source']);
+    const attributionConstraint = await client.query(`
+      SELECT pg_get_constraintdef(oid) AS definition
+        FROM pg_constraint
+       WHERE conrelid='public.orders'::regclass
+         AND conname='orders_source_allowed'
+    `);
+    assert.match(attributionConstraint.rows[0]?.definition || '', /manual.*ai_employee.*workflow.*api/);
+
     const whatsappWebhookRetryMigration = await readFile(
       new URL("../../migrations/20261205_whatsapp_webhook_retry_worker.sql", import.meta.url),
       "utf8",
