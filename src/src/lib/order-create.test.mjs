@@ -7,6 +7,7 @@ const contactId = "20000000-0000-4000-8000-000000000001";
 const productA = "30000000-0000-4000-8000-000000000001";
 const productB = "30000000-0000-4000-8000-000000000002";
 const orderId = "40000000-0000-4000-8000-000000000001";
+const agentId = "50000000-0000-4000-8000-000000000001";
 
 function makeClient(options = {}) {
   const products = options.products || [
@@ -17,6 +18,9 @@ function makeClient(options = {}) {
     async query(sql, params = []) {
       const query = String(sql);
       calls.push({ query, params });
+      if (query.includes("from public.agents")) {
+        return { rows: options.agent === false ? [] : [{ id: agentId }] };
+      }
       if (query.includes("from public.contacts")) {
         return { rows: options.contact === false ? [] : [{ id: contactId }] };
       }
@@ -121,5 +125,29 @@ test("order creation rejects invalid shipping values and never accepts a client-
       shipping_minor: -10,
     }),
     /Shipping amount/,
+  );
+});
+
+test("AI employee orders record trusted origin and agent identity", async () => {
+  const { client, calls } = makeClient();
+  await createOrder(client, workspace, {
+    contact_id: contactId,
+    items: [{ product_id: productA, quantity: 1 }],
+  }, agentId);
+  const insert = calls.find((call) => call.query.includes("insert into public.orders"));
+  assert.ok(insert);
+  assert.equal(insert.params[11], "ai_employee");
+  assert.equal(insert.params[12], agentId);
+  assert.ok(calls.some((call) => call.query.includes("from public.agents")));
+});
+
+test("AI employee order creation rejects an agent outside the workspace", async () => {
+  const { client } = makeClient({ agent: false });
+  await assert.rejects(
+    () => createOrder(client, workspace, {
+      contact_id: contactId,
+      items: [{ product_id: productA, quantity: 1 }],
+    }, agentId),
+    /AI employee not found in this workspace/,
   );
 });
