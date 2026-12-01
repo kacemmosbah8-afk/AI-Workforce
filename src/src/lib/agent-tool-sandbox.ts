@@ -22,6 +22,7 @@ export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
   ] },
   { key: "appointments.book", label: "Book appointment", description: "Preview an appointment booking; no calendar or appointment record is changed.", fields: [
     { name: "customer_name", type: "string", required: true, description: "Customer name" },
+    { name: "contact_id", type: "uuid", required: false, description: "Link to the current workspace customer contact" },
     { name: "service_name", type: "string", required: true, description: "Requested service" },
     { name: "starts_at", type: "string", required: true, description: "ISO 8601 start timestamp with timezone" },
     { name: "ends_at", type: "string", required: true, description: "ISO 8601 end timestamp with timezone" },
@@ -89,6 +90,10 @@ export function validateSandboxInput(toolKey: string, raw: unknown): { key: Sand
     input.contact_id = raw.contact_id; input.items = items; input.shipping_minor = shipping;
   } else if (definition.key === "appointments.book") {
     input.customer_name = cleanString(raw.customer_name, "customer_name", 120);
+    if (raw.contact_id !== undefined) {
+      if (!uuid.test(String(raw.contact_id))) throw new Error('"contact_id" must be a valid UUID.');
+      input.contact_id = raw.contact_id;
+    }
     input.service_name = cleanString(raw.service_name, "service_name", 160);
     input.starts_at = parseIso(raw.starts_at, "starts_at");
     input.ends_at = parseIso(raw.ends_at, "ends_at");
