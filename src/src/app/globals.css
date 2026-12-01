@@ -246,3 +246,9 @@ td b{color:#26372f}
 .inbox-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .inbox-filters>.secondary-button{justify-self:start;padding:8px 11px;font-size:9px}
 @media(max-width:680px){.inbox-filters{gap:7px}.inbox-filter-row{grid-template-columns:1fr 1fr}}
+
+
+.inbox-assignment-controls{display:flex;align-items:center;gap:8px;min-width:0}
+.inbox-assignment-controls select{max-width:220px;min-width:130px;height:34px;border:1px solid #e2e8e9;border-radius:7px;background:#fff;padding:0 9px;color:#40545c;font:inherit;font-size:10px}
+.inbox-assignment-controls select:focus{outline:none;border-color:#78a991}
+@media(max-width:680px){.inbox-thread-header{align-items:flex-start;flex-direction:column;gap:10px}.inbox-assignment-controls{width:100%;flex-wrap:wrap}.inbox-assignment-controls select{flex:1;max-width:none}}
