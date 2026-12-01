@@ -75,13 +75,6 @@ export async function POST(request: Request, { params }: Context) {
   const scenario = getAgentTestScenario((body as { scenario_id: string }).scenario_id);
   if (!scenario) return Response.json({ error: "Unknown test scenario." }, { status: 400 });
 
-  const config = gatewayConfig();
-  if (!config) return Response.json({
-    error: "Live AI testing is not configured for this environment.",
-    code: "AI_GATEWAY_NOT_CONFIGURED",
-    recovery: "The platform administrator must connect the AI runtime. Customers do not need to configure API keys.",
-  }, { status: 503 });
-
   const agent = await tenant(async (client, workspaceId) => {
     const result = await client.query(
       `select a.id, a.name, a.description, a.agent_type, a.current_version_id,
@@ -110,6 +103,12 @@ export async function POST(request: Request, { params }: Context) {
   });
   if (agent === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!agent.agent) return Response.json({ error: "Employee or saved configuration not found." }, { status: 404 });
+  const config = gatewayConfig();
+  if (!config) return Response.json({
+    error: "Live AI testing is not configured for this environment.",
+    code: "AI_GATEWAY_NOT_CONFIGURED",
+    recovery: "The platform administrator must connect the AI runtime. Customers do not need to configure API keys.",
+  }, { status: 503 });
   const employee = agent.agent;
   const knowledgeContext = agent.knowledge.map((source: { title: string; chunk_index: number; content: string }) => ({ title: source.title, chunk_index: source.chunk_index, content: source.content }));
   if (typeof employee.instructions !== "string" || employee.instructions.trim().length < 40) {
