@@ -76,6 +76,7 @@ export async function POST(request: Request, { params }: Context) {
   const requestBody = body as { scenario_id?: unknown; case_id?: unknown; language?: unknown; version_id?: unknown };
   const hasScenario = typeof requestBody.scenario_id === "string";
   const hasCase = typeof requestBody.case_id === "string";
+  if (hasCase && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.case_id as string)) return Response.json({ error: "Invalid custom test case ID." }, { status: 400 });
   if (hasScenario === hasCase) return Response.json({ error: "Choose exactly one built-in scenario or custom test case." }, { status: 400 });
   if (requestBody.version_id !== undefined && (typeof requestBody.version_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.version_id))) return Response.json({ error: "Invalid employee version." }, { status: 400 });
   const language = requestBody.language === undefined ? "en" : requestBody.language;
