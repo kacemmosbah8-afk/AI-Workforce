@@ -124,12 +124,12 @@ export async function POST(request: Request, { params }: Context) {
     const knowledge = activeScenario.knowledgeQuery
       ? await client.query(
           `select k.title, ch.chunk_index, ch.content,
-                  ts_rank_cd(to_tsvector('simple', ch.content), plainto_tsquery('simple', $3)) as relevance
+                  ts_rank_cd(to_tsvector('simple', ch.content), websearch_to_tsquery('simple', $3)) as relevance
              from agent_knowledge k
              join agent_knowledge_chunks ch
                on ch.workspace_id=k.workspace_id and ch.knowledge_id=k.id
             where k.workspace_id=$1 and k.agent_id=$2 and k.status='ready'
-              and to_tsvector('simple', ch.content) @@ plainto_tsquery('simple', $3)
+              and to_tsvector('simple', ch.content) @@ websearch_to_tsquery('simple', $3)
             order by relevance desc, k.updated_at desc, ch.chunk_index asc
             limit 5`,
           [workspaceId, id, activeScenario.knowledgeQuery]
