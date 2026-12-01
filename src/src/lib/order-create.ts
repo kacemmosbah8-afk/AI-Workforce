@@ -3,19 +3,26 @@ import { recordUsage } from "./usage.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+export class OrderValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OrderValidationError";
+  }
+}
+
 type OrderItemInput = { product_id: string; quantity: number };
 
 export async function createOrder(client: any, workspaceId: string, body: any) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new Error("A valid order payload is required.");
+    throw new OrderValidationError("A valid order payload is required.");
   }
 
   const contactId = typeof body.contact_id === "string" ? body.contact_id : "";
-  if (!uuid.test(contactId)) throw new Error("Choose a valid customer contact.");
+  if (!uuid.test(contactId)) throw new OrderValidationError("Choose a valid customer contact.");
 
   const rawItems = Array.isArray(body.items) ? body.items : [];
   if (rawItems.length < 1 || rawItems.length > 50) {
-    throw new Error("An order must contain between 1 and 50 distinct products.");
+    throw new OrderValidationError("An order must contain between 1 and 50 distinct products.");
   }
 
   const items: OrderItemInput[] = [];
@@ -23,14 +30,14 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
   for (const item of rawItems) {
     if (!item || typeof item !== "object" || Array.isArray(item) ||
         Object.keys(item).some((key) => !["product_id", "quantity"].includes(key))) {
-      throw new Error("Each order item must contain only a product and quantity.");
+      throw new OrderValidationError("Each order item must contain only a product and quantity.");
     }
     const productId = typeof item.product_id === "string" ? item.product_id : "";
     const quantity = item.quantity;
     if (!uuid.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
-      throw new Error("Every order item needs a valid product and a whole-number quantity from 1 to 100.");
+      throw new OrderValidationError("Every order item needs a valid product and a whole-number quantity from 1 to 100.");
     }
-    if (seen.has(productId)) throw new Error("Add each product once and adjust its quantity instead of duplicating it.");
+    if (seen.has(productId)) throw new OrderValidationError("Add each product once and adjust its quantity instead of duplicating it.");
     seen.add(productId);
     items.push({ product_id: productId, quantity });
   }
@@ -39,7 +46,7 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
     "select id from public.contacts where workspace_id=$1 and id=$2 limit 1",
     [workspaceId, contactId],
   );
-  if (!contact.rows[0]) throw new Error("The selected customer does not belong to this workspace.");
+  if (!contact.rows[0]) throw new OrderValidationError("The selected customer does not belong to this workspace.");
 
   const ids = items.map((item) => item.product_id);
   const products = await client.query(
@@ -47,12 +54,12 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
     [workspaceId, ids],
   );
   if (products.rows.length !== items.length) {
-    throw new Error("One or more products are unavailable or do not belong to this workspace.");
+    throw new OrderValidationError("One or more products are unavailable or do not belong to this workspace.");
   }
 
   const currencies = new Set(products.rows.map((product: any) => String(product.currency || "").toUpperCase()));
   if (currencies.size !== 1 || !/^[A-Z]{3}$/.test([...currencies][0] || "")) {
-    throw new Error("All products in one order must use the same supported currency.");
+    throw new OrderValidationError("All products in one order must use the same supported currency.");
   }
 
   const productById = new Map(products.rows.map((product: any) => [String(product.id), product]));
@@ -61,30 +68,30 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
     const product: any = productById.get(item.product_id);
     const unitPrice = Number(product.price_minor);
     if (!Number.isSafeInteger(unitPrice) || unitPrice < 0) {
-      throw new Error("A product has an invalid price and cannot be ordered.");
+      throw new OrderValidationError("A product has an invalid price and cannot be ordered.");
     }
     const lineTotal = unitPrice * item.quantity;
-    if (!Number.isSafeInteger(lineTotal)) throw new Error("Order total exceeds the supported amount.");
+    if (!Number.isSafeInteger(lineTotal)) throw new OrderValidationError("Order total exceeds the supported amount.");
     subtotal += lineTotal;
-    if (!Number.isSafeInteger(subtotal)) throw new Error("Order total exceeds the supported amount.");
+    if (!Number.isSafeInteger(subtotal)) throw new OrderValidationError("Order total exceeds the supported amount.");
     return { ...item, product, unitPrice, lineTotal };
   });
 
   const shipping = body.shipping_minor === undefined ? 0 : Number(body.shipping_minor);
   if (!Number.isSafeInteger(shipping) || shipping < 0 || shipping > 1_000_000_000) {
-    throw new Error("Shipping amount must be a valid non-negative minor-unit amount.");
+    throw new OrderValidationError("Shipping amount must be a valid non-negative minor-unit amount.");
   }
   const total = subtotal + shipping;
-  if (!Number.isSafeInteger(total)) throw new Error("Order total exceeds the supported amount.");
+  if (!Number.isSafeInteger(total)) throw new OrderValidationError("Order total exceeds the supported amount.");
 
   const customerName = typeof body.customer_name === "string" ? body.customer_name.trim().slice(0, 160) : null;
   const customerPhone = typeof body.customer_phone === "string" ? body.customer_phone.trim().slice(0, 24) : null;
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
-  if (notes.length > 2000) throw new Error("Order notes must be 2,000 characters or fewer.");
+  if (notes.length > 2000) throw new OrderValidationError("Order notes must be 2,000 characters or fewer.");
   const address = body.shipping_address === undefined ? {} : body.shipping_address;
   if (!address || typeof address !== "object" || Array.isArray(address) ||
       new TextEncoder().encode(JSON.stringify(address)).byteLength > 5000) {
-    throw new Error("Shipping address must be a small JSON object.");
+    throw new OrderValidationError("Shipping address must be a small JSON object.");
   }
 
   const order = await client.query(
