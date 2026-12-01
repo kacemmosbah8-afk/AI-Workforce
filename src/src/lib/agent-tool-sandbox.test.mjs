@@ -211,6 +211,10 @@ test("database adapters reject missing or conflicting workspace records before w
 test("AI runtime only exposes enabled function tools and queues approval without executing", async () => {
   const { makeReply } = await import("./agent-runtime.ts");
   const originalFetch = globalThis.fetch;
+  const previousGatewayToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousGatewayBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
   let requestBody;
   const calls = [];
   globalThis.fetch = async (_url, init) => {
@@ -260,12 +264,18 @@ test("AI runtime only exposes enabled function tools and queues approval without
     assert.equal(calls.some((call) => call.sql.includes("insert into public.business_tasks")), false);
   } finally {
     globalThis.fetch = originalFetch;
+    if (previousGatewayToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN; else process.env.NEON_AI_GATEWAY_TOKEN = previousGatewayToken;
+    if (previousGatewayBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL; else process.env.NEON_AI_GATEWAY_BASE_URL = previousGatewayBase;
   }
 });
 
 test("AI runtime does not expose unconfigured tools", async () => {
   const { makeReply } = await import("./agent-runtime.ts");
   const originalFetch = globalThis.fetch;
+  const previousGatewayToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousGatewayBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
   let requestBody;
   globalThis.fetch = async (_url, init) => {
     requestBody = JSON.parse(init.body);
@@ -288,5 +298,7 @@ test("AI runtime does not expose unconfigured tools", async () => {
     assert.equal(Object.hasOwn(requestBody, "tools"), false);
   } finally {
     globalThis.fetch = originalFetch;
+    if (previousGatewayToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN; else process.env.NEON_AI_GATEWAY_TOKEN = previousGatewayToken;
+    if (previousGatewayBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL; else process.env.NEON_AI_GATEWAY_BASE_URL = previousGatewayBase;
   }
 });
