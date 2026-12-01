@@ -59,29 +59,35 @@ test("simulation never reports or performs side effects", () => {
 });
 
 
-test("live dispatch fails closed unless tool, scoped approval and adapter all exist", async () => {
-  const { dispatchAgentTool } = await import("./agent-tool-adapters.ts");
+test("live dispatch fails closed unless tool, exact-input approval and one-time consumer all exist", async () => {
+  const { dispatchAgentTool, hashAgentToolInput } = await import("./agent-tool-adapters.ts");
   const input = { title: "Call customer" };
   const base = { workspaceId: "workspace-a", agentId: "agent-a", enabledTools: ["tasks.create"], mode: "live" };
   assert.deepEqual(await dispatchAgentTool("tasks.create", input, base), {
     mode: "live", status: "blocked", reason: "approval_required",
   });
-  const approved = {
-    ...base,
-    approval: { approved: true, approved_by: "owner-a", workspace_id: "workspace-a", agent_id: "agent-a", tool_key: "tasks.create" },
+  const approval = {
+    approved: true, approval_id: "approval-1", approved_by: "owner-a",
+    workspace_id: "workspace-a", agent_id: "agent-a", tool_key: "tasks.create",
+    input_hash: hashAgentToolInput(input), expires_at: new Date(Date.now() + 60000).toISOString(),
   };
+  const approved = { ...base, approval };
   assert.deepEqual(await dispatchAgentTool("tasks.create", input, approved), {
-    mode: "live", status: "blocked", reason: "adapter_unavailable",
+    mode: "live", status: "blocked", reason: "approval_scope_mismatch",
   });
-  const mismatched = {
-    ...approved,
-    approval: { ...approved.approval, workspace_id: "workspace-b" },
-  };
+  const mismatched = { ...approved, approval: { ...approval, workspace_id: "workspace-b" } };
   assert.deepEqual(await dispatchAgentTool("tasks.create", input, mismatched), {
     mode: "live", status: "blocked", reason: "approval_scope_mismatch",
   });
+  assert.deepEqual(await dispatchAgentTool("tasks.create", { title: "Different action" }, {
+    ...approved, consumeApproval: async () => true,
+  }), { mode: "live", status: "blocked", reason: "approval_scope_mismatch" });
   assert.deepEqual(await dispatchAgentTool("tasks.create", input, { ...approved, enabledTools: [] }), {
     mode: "live", status: "blocked", reason: "tool_not_enabled",
+  });
+  const expired = { ...approved, approval: { ...approval, expires_at: "2020-01-01T00:00:00.000Z" }, consumeApproval: async () => true };
+  assert.deepEqual(await dispatchAgentTool("tasks.create", input, expired), {
+    mode: "live", status: "blocked", reason: "approval_scope_mismatch",
   });
 });
 
@@ -97,14 +103,21 @@ test("live dispatch calls only the explicitly injected, matching server adapter"
       return { status: "succeeded", data: { title: input.title } };
     },
   };
+  const { hashAgentToolInput } = await import("./agent-tool-adapters.ts");
+  const input = { title: "Call customer" };
   const context = {
     workspaceId: "workspace-a",
     agentId: "agent-a",
     enabledTools: ["tasks.create"],
     mode: "live",
-    approval: { approved: true, approved_by: "owner-a", workspace_id: "workspace-a", agent_id: "agent-a", tool_key: "tasks.create" },
+    approval: {
+      approved: true, approval_id: "approval-2", approved_by: "owner-a",
+      workspace_id: "workspace-a", agent_id: "agent-a", tool_key: "tasks.create",
+      input_hash: hashAgentToolInput(input), expires_at: new Date(Date.now() + 60000).toISOString(),
+    },
+    consumeApproval: async (approvalId, inputHash) => approvalId === "approval-2" && inputHash === hashAgentToolInput(input),
   };
-  const result = await dispatchAgentTool("tasks.create", { title: "Call customer" }, context, { "tasks.create": adapter });
+  const result = await dispatchAgentTool("tasks.create", input, context, { "tasks.create": adapter });
   assert.equal(calls, 1);
   assert.deepEqual(receivedContext, { workspaceId: "workspace-a", agentId: "agent-a" });
   assert.equal(result.status, "executed");
