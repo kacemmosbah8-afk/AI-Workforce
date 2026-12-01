@@ -10,6 +10,7 @@ type Readiness = { ready: boolean; checks: Array<{ key: string; label: string; p
 type TestResult = { scenario: { id: string; title: string; objective: string; criteria: string[]; language: string }; customer_message: string; employee_reply: string; evaluation: { score: number; passed: boolean; summary: string; strengths: string[]; issues: string[] } | null; evaluation_warning: string | null; model: string; live_inference: boolean; persisted: boolean; test_scope: string; response_language: string; retrieved_sources: Array<{ title: string; chunk_index: number }>; knowledge_available: boolean; metrics: { latency_ms: number; generation_prompt_tokens: number | null; generation_completion_tokens: number | null; generation_total_tokens: number | null; evaluation_prompt_tokens: number | null; evaluation_completion_tokens: number | null; evaluation_total_tokens: number | null }; tested_at: string };
 
 type TestCase = { id: string; name: string; category: string; customer_message: string; customer_message_ar: string | null; expected_behaviors: string[]; severity: string; enabled: boolean };
+type QualityAlert = { id: string; alert_type: string; severity: string; status: string; title: string; details: { regression_count?: number }; created_at: string };
 type TestRun = { id: string; status: string; run_type: string; candidate_version_number: number; average_score: number | null; total_count: number; passed_count: number; failed_count: number; blocked_count: number; created_at: string };
 type Agent = {
   id: string;
@@ -59,6 +60,7 @@ export default function AgentSettingsPage() {
   const [testError, setTestError] = useState("");
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [testRuns, setTestRuns] = useState<TestRun[]>([]);
+  const [qualityAlerts, setQualityAlerts] = useState<QualityAlert[]>([]);
   const [testCases, setTestCases] = useState<TestCase[]>([]);
   const [customName, setCustomName] = useState("");
   const [customMessage, setCustomMessage] = useState("");
@@ -79,12 +81,14 @@ export default function AgentSettingsPage() {
   const [regressionProgress, setRegressionProgress] = useState("");
 
   async function refreshQualityData() {
-    const [runsResponse, casesResponse] = await Promise.all([
+    const [runsResponse, casesResponse, alertsResponse] = await Promise.all([
       fetch(`/api/agents/${encodeURIComponent(id)}/test-runs?limit=12`, { cache: "no-store" }),
       fetch(`/api/agents/${encodeURIComponent(id)}/test-cases`, { cache: "no-store" }),
+      fetch(`/api/agents/${encodeURIComponent(id)}/quality/alerts`, { cache: "no-store" }),
     ]);
     if (runsResponse.ok) { const data = await runsResponse.json(); setTestRuns(data.runs || []); }
     if (casesResponse.ok) { const data = await casesResponse.json(); setTestCases(data.cases || []); }
+    if (alertsResponse.ok) { const data = await alertsResponse.json(); setQualityAlerts(data.alerts || []); }
   }
 
   useEffect(() => {
@@ -246,10 +250,31 @@ export default function AgentSettingsPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Regression comparison could not be completed.");
       setComparison(data);
+      if (data.summary?.regressions > 0) await createRegressionAlert(data.summary.regressions);
       setRegressionProgress(`Completed ${completed} test attempts. Review blocked or missing evidence before making a release decision.`);
     } catch (e) {
       setCaseError(e instanceof Error ? e.message : "Regression run failed.");
     } finally { setRegressionRunning(false); }
+  }
+
+  async function updateQualityAlert(alertId: string, status: "acknowledged" | "resolved") {
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/quality/alerts/${encodeURIComponent(alertId)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update alert.");
+      await refreshQualityData();
+    } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not update alert."); }
+  }
+
+  async function createRegressionAlert(regressions: number) {
+    if (regressions <= 0) return;
+    await fetch(`/api/agents/${encodeURIComponent(id)}/quality/alerts`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseline_version_id: baselineVersionId, candidate_version_id: candidateVersionId }),
+    });
+    await refreshQualityData();
   }
 
   async function compareVersions() {
@@ -261,6 +286,7 @@ export default function AgentSettingsPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not compare versions.");
       setComparison(data);
+      if (data.summary?.regressions > 0) await createRegressionAlert(data.summary.regressions);
     } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not compare versions."); }
     finally { setComparisonLoading(false); }
   }
@@ -394,6 +420,14 @@ export default function AgentSettingsPage() {
             </div>
           </div>
           {caseError && <div className="agent-alert error test-alert">{caseError}</div>}
+          <div className="quality-alerts">
+            <div className="agent-card-heading"><div><span>QUALITY ALERTS</span><h3>Regression monitoring</h3></div><small>{qualityAlerts.filter(alert => alert.status !== "resolved").length} open</small></div>
+            {qualityAlerts.length === 0 ? <p className="test-lab-note">No quality regressions have been recorded for this employee.</p> : qualityAlerts.map(alert => <div className="quality-alert-row" key={alert.id}>
+              <div><b>{alert.title}</b><small>{alert.severity} · {alert.status} · {new Date(alert.created_at).toLocaleString()}</small></div>
+              {alert.status === "open" && <button type="button" className="agent-button" onClick={() => updateQualityAlert(alert.id,"acknowledged")}>Acknowledge</button>}
+              {alert.status !== "resolved" && <button type="button" className="agent-button" onClick={() => updateQualityAlert(alert.id,"resolved")}>Resolve</button>}
+            </div>)}
+          </div>
           <div className="quality-history">
             <div className="agent-card-heading"><div><span>QUALITY HISTORY</span><h3>Recent test runs</h3></div><small>{testRuns.length} latest runs</small></div>
             {testRuns.length === 0 ? <p className="test-lab-note">No saved runs yet. Each completed test will appear here with its version, score and evidence.</p> : testRuns.map(run => <div className="quality-history-row" key={run.id}>
@@ -466,7 +500,7 @@ export default function AgentSettingsPage() {
         </form>
       </div>
       <style jsx>{`
-        .test-lab-card{border-color:#dce6e9}.quality-tools-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px;padding-top:20px;border-top:1px solid #e9eef0}.test-case-builder,.test-case-library{display:flex;flex-direction:column;gap:10px}.test-case-builder label,.quality-compare-controls label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#50616b}.test-case-builder input,.test-case-builder textarea,.test-case-builder select,.suite-create input,.quality-compare-controls select{width:100%;border:1px solid #dfe6e9;border-radius:8px;padding:9px 10px;background:#fff;color:#33444d;font:inherit;font-size:12px}.test-case-builder textarea{resize:vertical;line-height:1.5}.test-case-builder label small{font-size:10px;color:#87939a}.test-case-row,.quality-history-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid #edf0f1}.test-case-row>label{display:flex;align-items:center;gap:9px;flex:1}.test-case-row b,.quality-history-row b{display:block;font-size:11px;color:#344650}.test-case-row small,.quality-history-row small{display:block;font-size:10px;color:#87939a;margin-top:3px}.test-case-row .agent-button{font-size:10px;padding:6px 9px}.suite-create{display:flex;gap:8px;margin-top:8px}.suite-create .agent-button{white-space:nowrap}.quality-history,.quality-compare{margin-top:22px;padding-top:18px;border-top:1px solid #e9eef0}.quality-status{font-size:9px;text-transform:uppercase;padding:5px 7px;border-radius:6px;background:#eef1f3;color:#687780}.quality-status.passed{background:#e8f4ed;color:#28785d}.quality-status.failed{background:#fff0ed;color:#a44e45}.quality-status.blocked{background:#fff4e3;color:#93621d}.quality-history-row>strong{font-size:12px;color:#354650}.quality-history-row a{color:#344650;text-decoration:none}.quality-history-row a:hover{text-decoration:underline}.quality-compare-controls{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.comparison-summary{margin-top:12px;padding:13px;background:#f6f8f9;border-radius:9px;display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#53636c}.comparison-summary div{flex-basis:100%;display:grid;gap:5px}.comparison-summary small{font-size:10px}.test-language-switch{display:flex;align-items:center;gap:7px;margin:14px 0 0}.test-language-switch span{font-size:9px;letter-spacing:.08em;color:#7b8a92;margin-right:5px}.test-language-switch button{border:1px solid #e2e8eb;background:#fff;color:#5d6b73;border-radius:7px;padding:7px 11px;font-size:11px;cursor:pointer}.test-language-switch button.selected{background:#edf4f5;border-color:#6e919a;color:#294b55;font-weight:700}.test-lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);gap:16px;margin-top:18px}.test-scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.test-scenario{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;padding:12px;border:1px solid #e5eaed;border-radius:9px;background:#fff;color:#344650;cursor:pointer}.test-scenario.selected{border-color:#5d8792;background:#f2f7f8;box-shadow:inset 0 0 0 1px #5d8792}.test-scenario span,.test-preview-label,.test-message-block span,.test-result-heading>div>span{font-size:9px;letter-spacing:.08em;color:#7b8a92;text-transform:uppercase}.test-scenario b{font-size:12px}.test-scenario small{font-size:10px;line-height:1.45;color:#839099}.test-preview{padding:15px;border-radius:10px;background:#f7f9fa;border:1px solid #edf0f2}.test-preview>p{font-size:12px;line-height:1.6;color:#344650;margin:8px 0 16px}.test-criteria{font-size:11px;color:#52636d}.test-criteria ul,.test-evaluation ul{padding-left:18px;line-height:1.7;margin:7px 0}.test-run-button{width:100%;margin-top:14px}.test-lab-note{display:block;font-size:10px;line-height:1.55;color:#89959b;margin-top:10px}.test-metrics{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.test-metrics span{font-size:10px;color:#75838a;background:#f4f6f7;border-radius:7px;padding:7px 9px}.test-metrics b{color:#3b4d56;margin-left:4px}.test-result{margin-top:18px;border-top:1px solid #e8edef;padding-top:16px}.test-result-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.test-result-heading h3{font-size:16px;margin:5px 0;color:#253640}.test-score{font-size:17px;padding:8px 11px;border-radius:8px}.test-score.pass{background:#eaf5ef;color:#287a60}.test-score.fail{background:#fff0ed;color:#a34f45}.test-score.pending{background:#f0f2f3;color:#65737b;font-size:11px}.test-message-block{padding:12px 14px;background:#f7f9fa;border:1px solid #edf0f2;border-radius:9px;margin-top:10px}.test-message-block.employee{background:#f1f7f5}.test-message-block p{font-size:12px;line-height:1.65;white-space:pre-wrap;color:#344650;margin:7px 0 0}.test-evaluation{margin-top:13px;font-size:11px;color:#52636d}.test-evaluation>b{color:#344650;font-size:13px}.test-evaluation>p{line-height:1.6}.test-evaluation small{font-weight:700;color:#71818a}.test-alert{margin-top:14px}
+        .test-lab-card{border-color:#dce6e9}.quality-tools-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:24px;padding-top:20px;border-top:1px solid #e9eef0}.test-case-builder,.test-case-library{display:flex;flex-direction:column;gap:10px}.test-case-builder label,.quality-compare-controls label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#50616b}.test-case-builder input,.test-case-builder textarea,.test-case-builder select,.suite-create input,.quality-compare-controls select{width:100%;border:1px solid #dfe6e9;border-radius:8px;padding:9px 10px;background:#fff;color:#33444d;font:inherit;font-size:12px}.test-case-builder textarea{resize:vertical;line-height:1.5}.test-case-builder label small{font-size:10px;color:#87939a}.test-case-row,.quality-history-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-bottom:1px solid #edf0f1}.test-case-row>label{display:flex;align-items:center;gap:9px;flex:1}.test-case-row b,.quality-history-row b{display:block;font-size:11px;color:#344650}.test-case-row small,.quality-history-row small{display:block;font-size:10px;color:#87939a;margin-top:3px}.test-case-row .agent-button{font-size:10px;padding:6px 9px}.suite-create{display:flex;gap:8px;margin-top:8px}.suite-create .agent-button{white-space:nowrap}.quality-alerts,.quality-history,.quality-compare{margin-top:22px;padding-top:18px;border-top:1px solid #e9eef0}.quality-status{font-size:9px;text-transform:uppercase;padding:5px 7px;border-radius:6px;background:#eef1f3;color:#687780}.quality-status.passed{background:#e8f4ed;color:#28785d}.quality-status.failed{background:#fff0ed;color:#a44e45}.quality-status.blocked{background:#fff4e3;color:#93621d}.quality-history-row>strong{font-size:12px;color:#354650}.quality-history-row a{color:#344650;text-decoration:none}.quality-history-row a:hover{text-decoration:underline}.quality-compare-controls{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.comparison-summary{margin-top:12px;padding:13px;background:#f6f8f9;border-radius:9px;display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:#53636c}.comparison-summary div{flex-basis:100%;display:grid;gap:5px}.comparison-summary small{font-size:10px}.test-language-switch{display:flex;align-items:center;gap:7px;margin:14px 0 0}.test-language-switch span{font-size:9px;letter-spacing:.08em;color:#7b8a92;margin-right:5px}.test-language-switch button{border:1px solid #e2e8eb;background:#fff;color:#5d6b73;border-radius:7px;padding:7px 11px;font-size:11px;cursor:pointer}.test-language-switch button.selected{background:#edf4f5;border-color:#6e919a;color:#294b55;font-weight:700}.test-lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);gap:16px;margin-top:18px}.test-scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.test-scenario{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;padding:12px;border:1px solid #e5eaed;border-radius:9px;background:#fff;color:#344650;cursor:pointer}.test-scenario.selected{border-color:#5d8792;background:#f2f7f8;box-shadow:inset 0 0 0 1px #5d8792}.test-scenario span,.test-preview-label,.test-message-block span,.test-result-heading>div>span{font-size:9px;letter-spacing:.08em;color:#7b8a92;text-transform:uppercase}.test-scenario b{font-size:12px}.test-scenario small{font-size:10px;line-height:1.45;color:#839099}.test-preview{padding:15px;border-radius:10px;background:#f7f9fa;border:1px solid #edf0f2}.test-preview>p{font-size:12px;line-height:1.6;color:#344650;margin:8px 0 16px}.test-criteria{font-size:11px;color:#52636d}.test-criteria ul,.test-evaluation ul{padding-left:18px;line-height:1.7;margin:7px 0}.test-run-button{width:100%;margin-top:14px}.test-lab-note{display:block;font-size:10px;line-height:1.55;color:#89959b;margin-top:10px}.test-metrics{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.test-metrics span{font-size:10px;color:#75838a;background:#f4f6f7;border-radius:7px;padding:7px 9px}.test-metrics b{color:#3b4d56;margin-left:4px}.test-result{margin-top:18px;border-top:1px solid #e8edef;padding-top:16px}.test-result-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.test-result-heading h3{font-size:16px;margin:5px 0;color:#253640}.test-score{font-size:17px;padding:8px 11px;border-radius:8px}.test-score.pass{background:#eaf5ef;color:#287a60}.test-score.fail{background:#fff0ed;color:#a34f45}.test-score.pending{background:#f0f2f3;color:#65737b;font-size:11px}.test-message-block{padding:12px 14px;background:#f7f9fa;border:1px solid #edf0f2;border-radius:9px;margin-top:10px}.test-message-block.employee{background:#f1f7f5}.test-message-block p{font-size:12px;line-height:1.65;white-space:pre-wrap;color:#344650;margin:7px 0 0}.test-evaluation{margin-top:13px;font-size:11px;color:#52636d}.test-evaluation>b{color:#344650;font-size:13px}.test-evaluation>p{line-height:1.6}.test-evaluation small{font-weight:700;color:#71818a}.test-alert{margin-top:14px}
         .readiness-card{border-color:#dce6e9}.readiness-summary{font-size:12px;padding:12px 14px;border-radius:8px;background:#f3f6f7;color:#52636d}.readiness-summary.ready{background:#edf7f1;color:#287a60}.readiness-summary.blocked{background:#fff6ed;color:#93613c}.readiness-checks{display:grid;gap:0;margin-top:12px}.readiness-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #edf0f2}.readiness-icon{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0}.readiness-icon.pass{background:#eaf5ef;color:#287a60}.readiness-icon.fail{background:#fff0ed;color:#a34f45}.readiness-icon.optional{background:#f0f2f3;color:#89959c}.readiness-row>div{flex:1;min-width:0}.readiness-row b,.readiness-row small{display:block}.readiness-row b{font-size:12px;color:#344650}.readiness-row small{font-size:10px;line-height:1.5;color:#84919a;margin-top:4px}.readiness-row em{font-size:9px;font-style:normal;color:#839099;white-space:nowrap}.readiness-footnote{font-size:10px;color:#87939b;line-height:1.6;margin:13px 0 0}
         @media(max-width:720px){.test-lab-grid,.quality-tools-grid{grid-template-columns:1fr}.quality-compare-controls{grid-template-columns:1fr 1fr}.test-scenarios{grid-template-columns:1fr 1fr}}@media(max-width:430px){.test-scenarios{grid-template-columns:1fr}.test-result-heading{align-items:flex-start}}
         .agent-settings-shell{min-height:100vh;background:#f5f7f8;color:#18212b;padding:38px 24px 70px;font-family:Arial,sans-serif}
