@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: Context) {
 
     const existing = await client.query(
       `select id,reason,status,created_at from public.handoffs
-        where workspace_id=$1 and conversation_id=$2 and status='open'
+        where workspace_id=$1 and conversation_id=$2 and status in ('open','accepted')
         order by created_at desc limit 1`,
       [workspaceId, id],
     );
