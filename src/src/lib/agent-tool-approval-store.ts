@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
-import { hashAgentToolInput, type AgentToolApproval } from "./agent-tool-adapters";
-import { validateSandboxInput } from "./agent-tool-sandbox";
+import { hashAgentToolInput, type AgentToolApproval } from "./agent-tool-adapters.ts";
+import { validateSandboxInput } from "./agent-tool-sandbox.ts";
 
 export async function getAgentToolApprovalContext(
   client: PoolClient,
