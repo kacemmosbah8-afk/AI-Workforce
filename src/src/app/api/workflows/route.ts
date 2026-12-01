@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { assertWorkflowCountLimit, PlanLimitError } from "@/lib/usage";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -83,7 +84,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unsupported workflow step type." }, { status: 400, headers });
   }
 
-  const result = await tenant(async (client, workspaceId) => {
+  let result: any;
+  try {
+    result = await tenant(async (client, workspaceId) => {
     const member = await client.query(
       `select role from public.workspace_members
         where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active'
@@ -91,6 +94,7 @@ export async function POST(request: Request) {
       [workspaceId],
     );
     if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
+    await assertWorkflowCountLimit(client, workspaceId);
     const inserted = await client.query(
       `insert into public.workflows
         (workspace_id,name,description,trigger_type,enabled,definition)
@@ -99,7 +103,13 @@ export async function POST(request: Request) {
       [workspaceId, name, description || null, body.enabled === true, JSON.stringify({ steps: normalized })],
     );
     return { workflow: inserted.rows[0] };
-  });
+    });
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402, headers });
+    }
+    throw error;
+  }
 
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can create automations." }, { status: 403, headers });
