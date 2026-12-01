@@ -149,6 +149,7 @@ test("database adapters scope every operation to the workspace and calculate ord
   const client = {
     async query(sql, values = []) {
       calls.push({ sql: String(sql), values });
+      if (String(sql).includes("from public.agents where workspace_id=$1 and id=$2")) return { rows: [{ id: agentId }] };
       if (String(sql).includes("update public.contacts")) return { rows: [{ id: contactId, name: "Ada", email: "ada@example.com", phone: null }] };
       if (String(sql).includes("select id,name,phone from public.contacts")) return { rows: [{ id: contactId, name: "Ada", phone: "+966500000000" }] };
       if (String(sql).includes("select id,phone,email from public.contacts")) return { rows: [{ id: contactId, phone: "+966500000000", email: "ada@example.com" }] };
