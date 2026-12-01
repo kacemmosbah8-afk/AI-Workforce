@@ -79,7 +79,7 @@ test("order creation rejects contacts outside the current workspace", async () =
   const { client } = makeClient({ contact: false });
   await assert.rejects(
     () => createOrder(client, workspace, { contact_id: contactId, items: [{ product_id: productA, quantity: 1 }] }),
-    /does not belong to this workspace/,
+    /Customer contact not found/,
   );
 });
 
