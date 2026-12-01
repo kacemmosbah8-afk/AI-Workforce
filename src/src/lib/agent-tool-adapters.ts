@@ -77,7 +77,7 @@ export function hashAgentToolInput(input: Record<string, unknown>): string {
 
 /**
  * Central policy boundary for AI Employee tool calls.
- * No live adapters are registered in this release; live execution is fail-closed.
+ * Automatic execution is restricted to an explicit safe-tool allowlist; approval-based live execution requires a verified one-time approval.
  */
 export async function dispatchAgentTool(
   toolKey: string,
