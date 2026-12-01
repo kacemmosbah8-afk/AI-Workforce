@@ -11,16 +11,6 @@ function requiredText(input: ToolInput, key: string): string {
   return value.trim();
 }
 
-function asMinorUnits(value: unknown, label: string): bigint {
-  try {
-    const amount = BigInt(String(value));
-    if (amount < 0n || amount > 9223372036854775807n) throw new Error();
-    return amount;
-  } catch {
-    throw new Error(`Invalid ${label} amount.`);
-  }
-}
-
 export function createDatabaseAgentToolAdapters(
   client: PoolClient,
   workspaceId: string,
