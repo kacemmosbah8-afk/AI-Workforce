@@ -463,7 +463,7 @@ export default function AgentSettingsPage() {
           </div>}
           <div className="quality-tools-grid">
             <form className="test-case-builder" onSubmit={createCustomCase}>
-              <div className="agent-card-heading"><div><span>YOUR QA LIBRARY</span><h3>Create a custom test</h3></div></div>
+              <div className="agent-card-heading"><div><span>YOUR QA LIBRARY</span><h3>Create a custom test</h3></div></div><p className="test-lab-note">Use fictional customer examples. Never include real passwords, payment details, access tokens or sensitive customer data.</p>
               <label>Test name<input value={customName} onChange={e => setCustomName(e.target.value)} maxLength={120} required placeholder="e.g. Handles late delivery complaints" /></label>
               <label>Customer message (English)<textarea value={customMessage} onChange={e => setCustomMessage(e.target.value)} maxLength={8000} required rows={3} placeholder="Write a realistic customer message…" /></label>
               <label>Customer message (Arabic)<textarea value={customMessageAr} onChange={e => setCustomMessageAr(e.target.value)} maxLength={8000} rows={2} dir="rtl" placeholder="رسالة العميل بالعربية (اختياري)" /></label>
