@@ -72,11 +72,11 @@ export default function AutomationsPage() {
   }
 
   async function deleteWorkflow(id: string) {
-    if (!window.confirm("Delete this automation and its definition? Historical runs are retained only if database relations permit it.")) return;
+    if (!window.confirm("Pause this automation? Its definition and execution history will be preserved.")) return;
     const response = await fetch("/api/workflows/" + encodeURIComponent(id), { method: "DELETE" });
     const result = await response.json();
     if (!response.ok) { setError(result.error || "Could not delete automation."); return; }
-    setNotice("Automation deleted."); await refresh();
+    setNotice("Automation paused. Its execution history is preserved."); await refresh();
   }
 
   return (
@@ -121,7 +121,7 @@ export default function AutomationsPage() {
                 <div className="automation-row-copy"><strong>{workflow.name}</strong><small>{workflow.description || "No description"} · {workflow.trigger_type} trigger · {(workflow.definition?.steps || []).length} action(s)</small><em>{new Date(workflow.created_at).toLocaleDateString()}</em></div>
                 <label className="automation-toggle"><input type="checkbox" checked={workflow.enabled} onChange={(event) => void toggleWorkflow(workflow.id,event.target.checked)}/><span>{workflow.enabled ? "Enabled" : "Paused"}</span></label>
                 <button className="secondary-button" disabled={!workflow.enabled || running === workflow.id} onClick={() => void runWorkflow(workflow.id)}>{running === workflow.id ? "Running…" : "Run now"}</button>
-                <button className="cancel-button" onClick={() => void deleteWorkflow(workflow.id)}>Delete</button>
+                <button className="cancel-button" onClick={() => void deleteWorkflow(workflow.id)}>Pause</button>
               </article>)
             }
           </section>
