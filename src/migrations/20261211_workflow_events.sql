@@ -55,6 +55,10 @@ DECLARE
   event_name text;
 BEGIN
   event_name := TG_ARGV[0];
+  -- Prevent event workflows that create appointments from recursively triggering themselves.
+  IF TG_TABLE_NAME='appointments' AND NEW.source='workflow' THEN
+    RETURN NEW;
+  END IF;
   INSERT INTO public.workflow_event_queue(workspace_id,event_type,payload)
   VALUES (NEW.workspace_id,event_name,jsonb_build_object('record_id',NEW.id));
   RETURN NEW;
