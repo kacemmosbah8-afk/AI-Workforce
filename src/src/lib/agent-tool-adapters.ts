@@ -3,7 +3,7 @@ import {
   validateSandboxInput,
   type SandboxSimulationCase,
   type SandboxToolKey,
-} from "@/lib/agent-tool-sandbox";
+} from "./agent-tool-sandbox.ts";
 
 export type AgentToolMode = "dry_run" | "live";
 export type AgentToolApproval = {
