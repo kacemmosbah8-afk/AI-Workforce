@@ -79,3 +79,20 @@ test("knowledge storage quota includes existing tenant storage", async () => {
     (error) => error instanceof PlanLimitError && error.limitKey === "knowledge_storage_bytes",
   );
 });
+
+test("monthly quota checks acquire a workspace-and-metric transaction lock before reading usage", async () => {
+  const calls = [];
+  const client = { async query(sql, params) {
+    calls.push({ sql: String(sql), params });
+    if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
+    if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 5 } }] };
+    if (String(sql).includes("sum(quantity)")) return { rows: [{ used: "2" }] };
+    throw new Error("Unexpected query: " + sql);
+  } };
+  const result = await assertPlanLimit(client, "workspace-a", "ai_requests_per_month", "ai_requests", 1);
+  assert.equal(result.remaining, 3);
+  assert.match(calls[0].sql, /pg_advisory_xact_lock/);
+  assert.deepEqual(calls[0].params, ["workspace-a:quota:ai_requests"]);
+  assert.match(calls[2].sql, /sum\(quantity\)/);
+});
+
