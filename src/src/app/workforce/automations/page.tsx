@@ -1,0 +1,137 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
+export default function AutomationsPage() {
+  const [data, setData] = useState<any>({ workflows: [], runs: [] });
+  const [loading, setLoading] = useState(true);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [name, setName] = useState("New business workflow");
+  const [description, setDescription] = useState("");
+  const [taskTitle, setTaskTitle] = useState("Follow up with the customer");
+  const [priority, setPriority] = useState("normal");
+  const [enabled, setEnabled] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [running, setRunning] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refresh = useCallback(async () => {
+    const response = await fetch("/api/workflows", { cache: "no-store" });
+    if (response.status === 401) { window.location.href = "/auth/sign-in"; return; }
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not load automations.");
+    setData(result);
+  }, []);
+
+  useEffect(() => {
+    void refresh().catch((cause) => setError(cause.message || "Could not load automations."))
+      .finally(() => setLoading(false));
+  }, [refresh]);
+
+  async function createWorkflow(event: FormEvent) {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/workflows", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name, description, trigger_type: "manual", enabled,
+          definition: { steps: [{ type: "create_task", title: taskTitle, priority }] },
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not create automation.");
+      setShowBuilder(false); setNotice("Automation saved. It is ready for a manual test run.");
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create automation."); }
+    finally { setSaving(false); }
+  }
+
+  async function toggleWorkflow(id: string, value: boolean) {
+    setError(""); setNotice("");
+    const response = await fetch("/api/workflows/" + encodeURIComponent(id), {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: value }),
+    });
+    const result = await response.json();
+    if (!response.ok) { setError(result.error || "Could not update automation."); return; }
+    setNotice(value ? "Automation enabled." : "Automation paused."); await refresh();
+  }
+
+  async function runWorkflow(id: string) {
+    setRunning(id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/workflows/" + encodeURIComponent(id) + "/run", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "workspace_manual_run" }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Workflow run failed.");
+      setNotice(result.status === "completed" ? "Workflow completed successfully." : "Workflow execution finished with an error.");
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Workflow run failed."); }
+    finally { setRunning(null); }
+  }
+
+  async function deleteWorkflow(id: string) {
+    if (!window.confirm("Delete this automation and its definition? Historical runs are retained only if database relations permit it.")) return;
+    const response = await fetch("/api/workflows/" + encodeURIComponent(id), { method: "DELETE" });
+    const result = await response.json();
+    if (!response.ok) { setError(result.error || "Could not delete automation."); return; }
+    setNotice("Automation deleted."); await refresh();
+  }
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="/workforce"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></a>
+        <div className="workspace-switch"><span className="workspace-avatar">W</span><span><b>Workspace</b><small>Business account</small></span></div>
+        <div className="nav-label">WORKSPACE</div>
+        <nav className="side-nav">
+          <a href="/workforce"><span>▦</span> Overview</a>
+          <a href="/workforce/inbox"><span>▤</span> Inbox</a>
+          <a href="/workforce/crm"><span>◫</span> CRM & records</a>
+          <a href="/workforce#employees"><span>◈</span> AI employees</a>
+          <a className="active" href="/workforce/automations"><span>⌘</span> Automations</a>
+          <a href="/workforce/reports"><span>▥</span> Reports</a>
+          <a href="/whatsapp"><span>◉</span> Channels</a>
+        </nav>
+      </aside>
+      <section className="main-panel">
+        <header className="topbar"><div className="breadcrumb"><a href="/workforce">Workspace</a> <span>/</span> Automations</div><div className="top-actions"><span className="live-status"><i/> Workflow engine</span></div></header>
+        <div className="page-content">
+          <div className="page-heading"><div><div className="eyebrow">PROCESS ORCHESTRATION</div><h1>Automations</h1><p>Turn repeatable business actions into reliable workflows.</p></div><button className="primary-button" onClick={() => setShowBuilder((value) => !value)}>＋ Create workflow</button></div>
+          {error && <div className="notice compact" role="alert">{error}</div>}
+          {notice && <div className="notice compact" role="status">{notice}</div>}
+          {showBuilder && <form className="automation-builder" onSubmit={createWorkflow}>
+            <div className="automation-builder-heading"><div><span className="eyebrow">WORKFLOW BUILDER</span><h2>New automation</h2><p>Start with a manual trigger and add a task action. More triggers and actions will be enabled as the orchestration engine expands.</p></div><span className="automation-step-number">01</span></div>
+            <label>Workflow name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required/></label>
+            <label>Description<input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} placeholder="What should this workflow accomplish?"/></label>
+            <div className="automation-flow">
+              <div className="automation-node trigger"><span>TRIGGER</span><b>Manual run</b><small>Started by a workspace member</small></div>
+              <span className="automation-connector">↓</span>
+              <div className="automation-node action"><span>ACTION 01</span><b>Create a task</b><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} maxLength={160} required/><select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select></div>
+            </div>
+            <label className="automation-enable"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)}/> Enable workflow after saving</label>
+            <div className="automation-builder-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save workflow"}</button><button type="button" className="cancel-button" onClick={() => setShowBuilder(false)}>Cancel</button></div>
+          </form>}
+          <section className="panel-card automation-list-card">
+            <div className="section-head"><div><h2>Your workflows</h2><p>Workspace automations and their current state.</p></div><span className="crm-count">{data.workflows?.length || 0}</span></div>
+            {loading ? <p className="loading-line">Loading workflows…</p> : !data.workflows?.length ? <div className="muted-empty"><span>⌘</span><p>No workflows yet. Create a manual workflow to automate a repeatable task.</p></div> :
+              data.workflows.map((workflow: any) => <article className="automation-row" key={workflow.id}>
+                <div className="automation-row-icon">⌘</div>
+                <div className="automation-row-copy"><strong>{workflow.name}</strong><small>{workflow.description || "No description"} · {workflow.trigger_type} trigger · {(workflow.definition?.steps || []).length} action(s)</small><em>{new Date(workflow.created_at).toLocaleDateString()}</em></div>
+                <label className="automation-toggle"><input type="checkbox" checked={workflow.enabled} onChange={(event) => void toggleWorkflow(workflow.id,event.target.checked)}/><span>{workflow.enabled ? "Enabled" : "Paused"}</span></label>
+                <button className="secondary-button" disabled={!workflow.enabled || running === workflow.id} onClick={() => void runWorkflow(workflow.id)}>{running === workflow.id ? "Running…" : "Run now"}</button>
+                <button className="cancel-button" onClick={() => void deleteWorkflow(workflow.id)}>Delete</button>
+              </article>)
+            }
+          </section>
+          <section className="panel-card automation-list-card">
+            <div className="section-head"><div><h2>Execution history</h2><p>Latest workflow runs and outcomes.</p></div></div>
+            {!data.runs?.length ? <div className="muted-empty"><span>◷</span><p>Workflow execution history will appear after the first run.</p></div> :
+              <div className="table-scroll"><table><thead><tr><th>WORKFLOW</th><th>STATUS</th><th>STARTED</th><th>FINISHED</th></tr></thead><tbody>{data.runs.map((run: any) => <tr key={run.id}><td><b>{run.workflow_name || String(run.workflow_id).slice(0,8)}</b></td><td>{run.status}</td><td>{run.started_at ? new Date(run.started_at).toLocaleString() : "—"}</td><td>{run.finished_at ? new Date(run.finished_at).toLocaleString() : "—"}</td></tr>)}</tbody></table></div>}
+          </section>
+        </div>
+      </section>
+    </main>
+  );
+}
