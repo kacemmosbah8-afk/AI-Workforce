@@ -1,0 +1,51 @@
+import type { PoolClient } from "pg";
+
+export type AgentReadiness = {
+  ready: boolean;
+  checks: Array<{ key: string; label: string; passed: boolean; required: boolean; detail: string }>;
+  blockers: string[];
+  recommendations: string[];
+  checked_at: string;
+};
+
+export async function getAgentReadiness(
+  client: PoolClient,
+  workspaceId: string,
+  agentId: string
+): Promise<AgentReadiness | null> {
+  const result = await client.query(
+    `select a.id, a.name, a.description, a.current_version_id,
+            v.instructions, v.model_name,
+            (select count(*)::int from agent_knowledge k
+              where k.workspace_id=a.workspace_id and k.agent_id=a.id and k.status='ready') as ready_knowledge,
+            (select count(*)::int from agent_knowledge k
+              where k.workspace_id=a.workspace_id and k.agent_id=a.id) as total_knowledge,
+            (select count(*)::int from agent_tools t
+              where t.workspace_id=a.workspace_id and t.agent_id=a.id and t.enabled=true) as enabled_tools,
+            (select count(*)::int from agent_channels ac
+              join channel_accounts ca on ca.workspace_id=ac.workspace_id and ca.id=ac.channel_account_id
+              where ac.workspace_id=a.workspace_id and ac.agent_id=a.id
+                and ac.is_enabled=true and ca.status='connected') as connected_channels
+       from agents a
+       left join agent_versions v
+         on v.workspace_id=a.workspace_id and v.id=a.current_version_id
+      where a.workspace_id=$1 and a.id=$2 and a.deleted_at is null
+      limit 1`,
+    [workspaceId, agentId]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+
+  const checks = [
+    { key: "identity", label: "Employee profile", passed: typeof row.name === "string" && row.name.trim().length >= 2 && !!row.description?.trim(), required: true, detail: row.description?.trim() ? "Name and responsibility are defined." : "Add a short description of this employee's responsibility." },
+    { key: "instructions", label: "Work instructions", passed: typeof row.instructions === "string" && row.instructions.trim().length >= 40, required: true, detail: row.instructions?.trim().length >= 40 ? "Operating instructions are ready." : "Add clear responsibilities, rules and escalation guidance." },
+    { key: "version", label: "Saved configuration", passed: !!row.current_version_id, required: true, detail: row.current_version_id ? "A current configuration version is saved." : "Save the employee configuration first." },
+    { key: "channel", label: "Customer channel", passed: Number(row.connected_channels) > 0, required: true, detail: Number(row.connected_channels) > 0 ? `${row.connected_channels} connected channel(s) available.` : "Connect a customer channel. The platform will guide the connection without technical setup." },
+    { key: "inference", label: "AI runtime", passed: process.env.AI_WORKFORCE_LIVE_INFERENCE_ENABLED === "true", required: true, detail: process.env.AI_WORKFORCE_LIVE_INFERENCE_ENABLED === "true" ? "Live AI runtime is enabled." : "Live AI runtime is not enabled for this environment yet. No simulated test has been used." },
+    { key: "knowledge", label: "Company knowledge", passed: Number(row.ready_knowledge) > 0, required: false, detail: Number(row.ready_knowledge) > 0 ? `${row.ready_knowledge} knowledge source(s) are ready.` : "No approved knowledge source is ready yet. Add company information to improve accuracy." },
+    { key: "tools", label: "Work capabilities", passed: Number(row.enabled_tools) > 0, required: false, detail: Number(row.enabled_tools) > 0 ? `${row.enabled_tools} enabled capability/capabilities configured.` : "No extra tools are enabled. This is optional for basic conversations." },
+  ];
+  const blockers = checks.filter((item) => item.required && !item.passed).map((item) => item.detail);
+  const recommendations = checks.filter((item) => !item.required && !item.passed).map((item) => item.detail);
+  return { ready: blockers.length === 0, checks, blockers, recommendations, checked_at: new Date().toISOString() };
+}
