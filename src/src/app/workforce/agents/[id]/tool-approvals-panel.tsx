@@ -11,6 +11,7 @@ type Approval = {
   rejected_at: string | null;
   consumed_at: string | null;
   created_at: string;
+  preview: Record<string, unknown> | null;
 };
 
 export default function AgentToolApprovalsPanel({ employeeId }: { employeeId: string }) {
