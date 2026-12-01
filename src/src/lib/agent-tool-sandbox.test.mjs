@@ -389,3 +389,12 @@ test("knowledge chunking preserves bounded, non-empty chunks", async () => {
   assert.equal(chunks.length, 3);
   assert.ok(chunks.every((chunk) => chunk.length > 0 && chunk.length <= 1800));
 });
+
+
+test("knowledge upload rejects files that claim to be PDF without a PDF signature", async () => {
+  const { extractKnowledgeText } = await import("./knowledge-storage.ts");
+  await assert.rejects(
+    extractKnowledgeText("not-a-pdf.pdf", "application/pdf", Buffer.from("this is not a PDF")),
+    /valid PDF signature/,
+  );
+});
