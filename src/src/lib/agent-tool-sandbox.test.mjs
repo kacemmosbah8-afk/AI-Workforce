@@ -307,3 +307,50 @@ test("AI runtime does not expose unconfigured tools", async () => {
     if (previousGatewayBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL; else process.env.NEON_AI_GATEWAY_BASE_URL = previousGatewayBase;
   }
 });
+
+
+test("approval store verifies persisted payload hash and atomically consumes only the matching approval", async () => {
+  const { getAgentToolApprovalContext } = await import("./agent-tool-approval-store.ts");
+  const { hashAgentToolInput } = await import("./agent-tool-adapters.ts");
+  const input = { title: "Prepare proposal" };
+  const hash = hashAgentToolInput(input);
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql: String(sql), values });
+      if (String(sql).includes("select id, workspace_id, agent_id, tool_key")) {
+        return { rows: [{
+          id: "approval-1", workspace_id: "workspace-1", agent_id: "agent-1",
+          tool_key: "tasks.create", input_hash: hash, input_payload: input,
+          approved_by: "owner-1", expires_at: new Date(Date.now() + 60000).toISOString(),
+        }] };
+      }
+      if (String(sql).includes("consume_agent_tool_approval")) return { rows: [{ consumed: true }] };
+      return { rows: [] };
+    },
+  };
+  const context = await getAgentToolApprovalContext(client, "workspace-1", "agent-1", "approval-1", "tasks.create");
+  assert.deepEqual(context.input, input);
+  assert.equal(context.approval.approval_id, "approval-1");
+  assert.equal(await context.consumeApproval("wrong-id", hash), false);
+  assert.equal(await context.consumeApproval("approval-1", hash), true);
+  assert.equal(calls.filter((call) => call.sql.includes("consume_agent_tool_approval")).length, 1);
+});
+
+test("approval store fails closed when the persisted action payload no longer matches its hash", async () => {
+  const { getAgentToolApprovalContext } = await import("./agent-tool-approval-store.ts");
+  const client = {
+    async query() {
+      return { rows: [{
+        id: "approval-1", workspace_id: "workspace-1", agent_id: "agent-1",
+        tool_key: "tasks.create", input_hash: "0".repeat(64),
+        input_payload: { title: "Altered task" }, approved_by: "owner-1",
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      }] };
+    },
+  };
+  const context = await getAgentToolApprovalContext(client, "workspace-1", "agent-1", "approval-1", "tasks.create");
+  assert.equal(context.approval, null);
+  assert.equal(context.input, null);
+  assert.equal(await context.consumeApproval("approval-1", "0".repeat(64)), false);
+});
