@@ -14,7 +14,11 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
   let workerB;
   try {
     await setup.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
-    await setup.query("CREATE ROLE aiw_app NOLOGIN;");
+    await setup.query(`DO $ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
+        CREATE ROLE aiw_app NOLOGIN;
+      END IF;
+    END $;`);
     await setup.query(`
       CREATE TABLE public.report_schedules (
         id uuid PRIMARY KEY,
@@ -92,7 +96,12 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     assert.equal(subsequent.rows[0].processed, 0);
 
     const privileges = await setup.query(`
-      SELECT has_function_privilege('PUBLIC','public.run_due_reports()','EXECUTE') AS public_execute,
+      SELECT NOT EXISTS (
+               SELECT 1
+                 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) a
+                WHERE p.oid='public.run_due_reports()'::regprocedure
+                  AND a.grantee=0 AND a.privilege_type='EXECUTE'
+             ) AS public_execute,
              has_function_privilege('aiw_app','public.run_due_reports()','EXECUTE') AS app_execute
     `);
     assert.deepEqual(privileges.rows[0], { public_execute: false, app_execute: true });
