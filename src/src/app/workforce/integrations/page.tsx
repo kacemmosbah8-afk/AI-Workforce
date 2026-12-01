@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 export default function IntegrationsPage() {
   const [channels, setChannels] = useState<any[]>([]);
-  const [employees, setEmployees] = useState<any[]>([]);
   const [retellConfigured, setRetellConfigured] = useState(false);
   const [voiceEmployees, setVoiceEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -12,22 +11,20 @@ export default function IntegrationsPage() {
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
-    const [integrationsResponse, retellResponse, agentsResponse] = await Promise.all([
+    const [integrationsResponse, retellResponse] = await Promise.all([
       fetch("/api/integrations", { cache: "no-store" }),
       fetch("/api/integrations/retell", { cache: "no-store" }),
-      fetch("/api/agents", { cache: "no-store" }),
     ]);
-    if ([integrationsResponse, retellResponse, agentsResponse].some((response) => response.status === 401)) {
+    if ([integrationsResponse, retellResponse].some((response) => response.status === 401)) {
       window.location.href = "/auth/sign-in"; return;
     }
-    const [integrations, retell, agents] = await Promise.all([
-      integrationsResponse.json(), retellResponse.json(), agentsResponse.json(),
+    const [integrations, retell] = await Promise.all([
+      integrationsResponse.json(), retellResponse.json(),
     ]);
-    if ([integrationsResponse, retellResponse, agentsResponse].some((response) => !response.ok)) {
+    if ([integrationsResponse, retellResponse].some((response) => !response.ok)) {
       throw new Error(integrations.error || retell.error || agents.error || "Could not load integrations.");
     }
     setChannels(integrations.channels || []);
-    setEmployees(agents.agents || []);
     setRetellConfigured(retell.api_key_configured === true);
     setVoiceEmployees(retell.employees || []);
   }, [agentId]);
