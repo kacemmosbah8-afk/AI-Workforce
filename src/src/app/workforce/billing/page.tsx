@@ -169,6 +169,15 @@ export default function BillingPage() {
                   return <div className="billing-usage-item" key={metric}><div><b>{item.label}</b><span>{used.toLocaleString()} / {limit.toLocaleString()} {item.unit}</span></div><div className="billing-usage-track"><i style={{ width: percent + "%" }}/></div></div>;
                 })}
                 <div className="billing-usage-item"><div><b>Knowledge storage</b><span>{(Number(usage.knowledge_storage_bytes || 0)/1048576).toFixed(1)} / {(Number(limits.knowledge_storage_bytes || 0)/1048576).toFixed(0)} MB</span></div><div className="billing-usage-track"><i style={{ width: Math.min(100,Number(usage.knowledge_storage_bytes || 0)/Math.max(1,Number(limits.knowledge_storage_bytes || 1))*100) + "%" }}/></div></div>
+                {[
+                  ["AI employees","active_agents","active_agents"],
+                  ["Workflows","workflows","max_workflows"],
+                  ["Team members","team_members","team_members"],
+                  ["Connected channels","channels","channels"],
+                ].map(([label,usedKey,limitKey]) => {
+                  const used=Number(usage[usedKey]||0),limit=Number(limits[limitKey]||0);
+                  return <div className="billing-usage-item" key={usedKey}><div><b>{label}</b><span>{used.toLocaleString()} / {limit.toLocaleString()}</span></div><div className="billing-usage-track"><i style={{width:(limit>0?Math.min(100,used/limit*100):0)+"%"}}/></div></div>;
+                })}
               </div>
             </section>
             {!data?.payment_provider_ready && <div className="billing-setup-note"><b>Paid checkout is not active yet.</b><p>The platform owner must configure Paddle API credentials, the signed webhook destination and paid-plan price IDs. Workspace customers do not need to enter payment API keys.</p></div>}
