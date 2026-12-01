@@ -235,18 +235,22 @@ test("AI runtime only exposes enabled function tools and queues approval without
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
       if (String(sql).includes("select tool_key from public.agent_tools")) return { rows: [{ tool_key: "tasks.create" }] };
+      if (String(sql).includes("select name,phone,email from public.contacts")) return { rows: [{ name: "Ada", phone: "+966500000000", email: null }] };
       if (String(sql).includes("current_setting('app.user_id'")) return { rows: [{ user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] };
       if (String(sql).includes("insert into public.agent_tool_approvals")) return { rows: [{ id: "approval-1", status: "pending" }] };
       return { rows: [] };
     },
   };
   try {
-    const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Please create a task.", "wamid.test-message-1");
+    const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Please create a task.", "wamid.test-message-1", "conversation-1", "contact-1");
     assert.match(reply, /owner\/admin approval/);
     assert.match(reply, /No change is made until it is approved/);
     assert.equal(requestBody.tools.length, 1);
     assert.equal(requestBody.tools[0].function.name, "tasks_create");
     assert.equal(requestBody.parallel_tool_calls, false);
+    assert.match(requestBody.messages[0].content, /Current conversation ID: conversation-1/);
+    assert.match(requestBody.messages[0].content, /Current customer contact ID: contact-1/);
+    assert.match(requestBody.messages[0].content, /Ada/);
     const insert = calls.find((call) => call.sql.includes("insert into public.agent_tool_approvals"));
     assert.ok(insert);
     assert.equal(insert.values[2], "tasks.create");
