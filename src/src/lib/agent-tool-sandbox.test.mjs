@@ -259,7 +259,7 @@ test("AI runtime only exposes enabled function tools and queues approval without
   try {
     const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Please create a task.", "wamid.test-message-1", "conversation-1", "contact-1");
     assert.match(reply, /owner\/admin approval/);
-    assert.match(reply, /awaiting workspace owner\\/admin approval and have not been executed/);
+    assert.ok(reply.includes("awaiting workspace owner/admin approval and have not been executed"));
     assert.equal(requestBody.tools.length, 1);
     assert.equal(requestBody.tools[0].function.name, "tasks_create");
     assert.equal(requestBody.parallel_tool_calls, false);
