@@ -51,7 +51,7 @@ RETURNS timestamptz
 LANGUAGE plpgsql
 STABLE
 SET search_path=pg_catalog,public
-AS $
+AS $workflow$
 DECLARE
   local_now timestamp without time zone;
   local_previous timestamp without time zone;
@@ -83,14 +83,14 @@ BEGIN
   END IF;
   RAISE EXCEPTION 'Unsupported workflow schedule frequency';
 END;
-$;
+$workflow$;
 
 CREATE OR REPLACE FUNCTION public.claim_due_workflows(p_limit integer DEFAULT 10)
 RETURNS SETOF public.workflows
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
-AS $
+AS $claim$
   WITH due AS (
     SELECT id
       FROM public.workflows
@@ -106,7 +106,7 @@ AS $
     FROM public.workflows w
     JOIN due d ON d.id=w.id
    ORDER BY w.next_run_at,w.id
-$;
+$claim$;
 
 REVOKE ALL ON FUNCTION public.claim_due_workflows(integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.next_workflow_run(text,text,timestamptz,timestamptz) FROM PUBLIC;
