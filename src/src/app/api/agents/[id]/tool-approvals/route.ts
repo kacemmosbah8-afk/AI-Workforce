@@ -147,23 +147,10 @@ export async function PATCH(request: Request, { params }: Context) {
       [workspaceId],
     );
     if (!["owner", "admin"].includes(member.rows[0]?.role)) return { kind: "forbidden" as const };
-    const updated = action === "approve"
-      ? await client.query(
-          `update public.agent_tool_approvals
-              set status='approved', approved_by=$4, approved_at=now()
-            where workspace_id=$1 and agent_id=$2 and id=$3
-              and status='pending' and expires_at>now()
-            returning id,status,approved_at,expires_at`,
-          [workspaceId, id, parsed.body.approval_id, member.rows[0].user_id],
-        )
-      : await client.query(
-          `update public.agent_tool_approvals
-              set status='rejected', rejected_by=$4, rejected_at=now()
-            where workspace_id=$1 and agent_id=$2 and id=$3
-              and status='pending' and expires_at>now()
-            returning id,status,rejected_at,expires_at`,
-          [workspaceId, id, parsed.body.approval_id, member.rows[0].user_id],
-        );
+    const updated = await client.query(
+      "select * from public.decide_agent_tool_approval($1::uuid,$2::uuid,$3::uuid,$4::text)",
+      [parsed.body.approval_id, workspaceId, id, action],
+    );
     if (updated.rows[0]) return { kind: "updated" as const, approval: updated.rows[0] };
     const current = await client.query(
       "select id,status,expires_at from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3",
