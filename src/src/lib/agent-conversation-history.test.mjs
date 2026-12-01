@@ -18,14 +18,14 @@ test("conversation history maps contact and human/agent messages to chat roles",
 });
 
 test("current inbound is not duplicated and absent current message is appended", () => {
-  const rows = [{ id: "m1", direction: "inbound" as const, sender_type: "contact", content: "Hello" }];
+  const rows = [{ id: "m1", direction: "inbound", sender_type: "contact", content: "Hello" }];
   assert.equal(buildConversationHistory(rows, "m1", "Hello").length, 1);
   assert.deepEqual(buildConversationHistory([], undefined, "Hello"), [{ role: "user", content: "Hello" }]);
 });
 
 test("history is bounded, chronological and content is capped", () => {
   const rows = Array.from({ length: 30 }, (_, i) => ({
-    id: String(i), direction: i % 2 ? "outbound" as const : "inbound" as const,
+    id: String(i), direction: i % 2 ? "outbound" : "inbound",
     sender_type: i % 2 ? "agent" : "contact", content: "x".repeat(5000),
   }));
   const result = buildConversationHistory(rows, undefined, "last", 8);
