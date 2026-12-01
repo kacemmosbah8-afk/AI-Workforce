@@ -71,6 +71,24 @@ CREATE POLICY billing_events_workspace_access ON public.billing_events
 
 GRANT SELECT,INSERT,UPDATE ON public.billing_events TO aiw_app;
 REVOKE DELETE,TRUNCATE ON public.billing_events FROM aiw_app;
+
+CREATE OR REPLACE FUNCTION public.resolve_paddle_subscription_workspace(p_subscription_id text)
+RETURNS TABLE(workspace_id uuid,owner_user_id uuid)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $
+  SELECT s.workspace_id,w.owner_user_id
+    FROM public.subscriptions s
+    JOIN public.workspaces w ON w.id=s.workspace_id
+   WHERE s.provider='paddle'
+     AND s.provider_subscription_id=p_subscription_id
+   LIMIT 1
+$;
+
+REVOKE ALL ON FUNCTION public.resolve_paddle_subscription_workspace(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.resolve_paddle_subscription_workspace(text) TO aiw_app;
+
 GRANT SELECT ON public.plans TO aiw_app;
 GRANT SELECT ON public.subscriptions TO aiw_app;
 GRANT INSERT,UPDATE ON public.subscriptions TO aiw_app;
