@@ -388,8 +388,8 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       [workspace, conversationId],
     );
     await client.query(
-      `INSERT INTO public.messages(id,workspace_id,conversation_id,direction,sender_type,content,status)
-       VALUES($1,$2,$3,'outbound','agent','Hello from AI Workforce','queued')`,
+      `INSERT INTO public.messages(id,workspace_id,conversation_id,direction,sender_type,content,status,external_message_id)
+       VALUES($1,$2,$3,'outbound','agent','Hello from AI Workforce','queued','wamid_outbox_test_001')`,
       [messageId, workspace, conversationId],
     );
     await client.query(
@@ -426,6 +426,27 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     );
     assert.equal(unknownOutbox.rows[0]?.status, "unknown");
     assert.equal(unknownOutbox.rows[0]?.last_error_code, "delivery_lease_expired");
+    const receipt = await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'delivered',$2::jsonb) AS applied",
+      ["wamid_outbox_test_001", JSON.stringify([{ code: 0 }])],
+    );
+    assert.equal(receipt.rows[0]?.applied, true);
+    const reconciledOutbox = await client.query(
+      "SELECT status,provider_message_id FROM public.whatsapp_outbox WHERE workspace_id=$1 AND message_id=$2",
+      [workspace, messageId],
+    );
+    assert.equal(reconciledOutbox.rows[0]?.status, "sent");
+    assert.equal(reconciledOutbox.rows[0]?.provider_message_id, "wamid_outbox_test_001");
+    const reconciledMessage = await client.query(
+      "SELECT status FROM public.messages WHERE workspace_id=$1 AND id=$2",
+      [workspace, messageId],
+    );
+    assert.equal(reconciledMessage.rows[0]?.status, "delivered");
+    const invalidReceipt = await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'deleted','[]'::jsonb) AS applied",
+      ["wamid_outbox_test_001"],
+    );
+    assert.equal(invalidReceipt.rows[0]?.applied, false);
     await client.query("SELECT set_config('app.workspace_id',$1,false)", [otherWorkspace]);
     const crossTenantOutboxRead = await client.query("SELECT id FROM public.whatsapp_outbox");
     assert.equal(crossTenantOutboxRead.rowCount, 0);
