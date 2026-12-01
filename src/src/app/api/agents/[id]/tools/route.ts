@@ -27,6 +27,12 @@ export async function GET(_: Request, { params }: Context) {
       [workspaceId, id],
     );
     if (!agent.rows[0]) return { missing: true as const };
+    const member = await client.query(
+      `select role from public.workspace_members
+        where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active'
+        limit 1`,
+      [workspaceId],
+    );
     const configured = await client.query(
       "select tool_key,enabled from public.agent_tools where workspace_id=$1 and agent_id=$2",
       [workspaceId, id],
@@ -34,6 +40,7 @@ export async function GET(_: Request, { params }: Context) {
     const settings = new Map(configured.rows.map((row: { tool_key: string; enabled: boolean }) => [row.tool_key, row.enabled]));
     return {
       missing: false as const,
+      can_configure: ["owner", "admin"].includes(member.rows[0]?.role),
       tools: SANDBOX_TOOL_DEFINITIONS.map((tool) => ({
         key: tool.key,
         label: tool.label,
@@ -44,7 +51,7 @@ export async function GET(_: Request, { params }: Context) {
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
   if (result.missing) return Response.json({ error: "Employee not found." }, { status: 404, headers: privateHeaders });
-  return Response.json({ tools: result.tools }, { headers: privateHeaders });
+  return Response.json({ tools: result.tools, can_configure: result.can_configure }, { headers: privateHeaders });
 }
 
 export async function PATCH(request: Request, { params }: Context) {
