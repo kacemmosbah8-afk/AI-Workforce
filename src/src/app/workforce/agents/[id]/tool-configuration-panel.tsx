@@ -50,6 +50,27 @@ export default function AgentToolConfigurationPanel({ employeeId }: { employeeId
     }
   }
 
+  async function setExecutionMode(toolKey: string, execution_mode: "approval_required" | "automatic") {
+    setBusy(toolKey);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(employeeId)}/tools`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tool_key: toolKey, execution_mode }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update execution mode.");
+      setTools((current) => current.map((tool) => tool.key === toolKey ? { ...tool, execution_mode } : tool));
+      setNotice(`${toolKey}: ${execution_mode === "automatic" ? "automatic execution enabled" : "owner/admin approval required"}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update execution mode.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <section className="agent-tools-config-card">
       <div className="agent-tools-config-head">
