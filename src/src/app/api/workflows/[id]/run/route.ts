@@ -68,11 +68,11 @@ export async function POST(
     await client.query("SAVEPOINT workflow_actions");
     try {
       const output = await executeWorkflowSteps(client, workspaceId, steps);
-      await client.query("RELEASE SAVEPOINT workflow_actions");
       await client.query(
         "update workflow_runs set status='completed',output=$3::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
         [workspaceId, run.id, JSON.stringify(output)]
       );
+      await client.query("RELEASE SAVEPOINT workflow_actions");
       return { run_id: run.id, status: "completed", output };
     } catch (error: any) {
       await client.query("ROLLBACK TO SAVEPOINT workflow_actions");
