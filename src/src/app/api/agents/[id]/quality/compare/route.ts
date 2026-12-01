@@ -9,7 +9,8 @@ export async function GET(request: Request, { params }: Context) {
   const url = new URL(request.url);
   const baselineId = url.searchParams.get("baseline_version_id");
   const candidateId = url.searchParams.get("candidate_version_id");
-  if (!baselineId || !candidateId || baselineId === candidateId) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!baselineId || !candidateId || !uuid.test(baselineId) || !uuid.test(candidateId) || baselineId === candidateId) {
     return Response.json({ error: "Choose two different employee versions to compare." }, { status: 400 });
   }
   const result = await tenant(async (client, workspaceId) => {
