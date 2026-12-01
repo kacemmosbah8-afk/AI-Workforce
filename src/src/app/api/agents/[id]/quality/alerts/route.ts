@@ -34,7 +34,9 @@ export async function POST(request: Request, { params }: Context) {
     const versions = await client.query("select id,version_number from agent_versions where workspace_id=$1 and agent_id=$2 and id=any($3::uuid[])", [workspaceId,id,[baselineId,candidateId]]);
     if (versions.rows.length !== 2) return null;
     const rows = await client.query(
-      "select distinct on (x.version_id,x.scenario_id) x.version_id,x.scenario_id,x.status,x.score,x.passed from agent_test_results x join agent_test_runs r on r.workspace_id=x.workspace_id and r.id=x.run_id where x.workspace_id=$1 and x.agent_id=$2 and x.version_id=any($3::uuid[]) and r.status in ('passed','failed','partial') order by x.version_id,x.scenario_id,x.created_at desc",
+      "select distinct on (x.version_id,x.scenario_id) x.version_id,x.scenario_id,x.status,x.score,x.passed from agent_test_results x join agent_test_runs r on r.workspace_id=x.workspace_id and r.id=x.run_id where x.workspace_id=$1 and x.agent_id=$2 and x.version_id=any($3::uuid[]) and r.status in ('passed','failed','partial')
+        and (x.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=x.workspace_id and tc.agent_id=x.agent_id and tc.id=x.case_id and tc.enabled=true and x.created_at>=tc.updated_at))
+        and (x.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=x.workspace_id and tc.agent_id=x.agent_id and tc.id=x.case_id and tc.enabled=true and x.created_at>=tc.updated_at)) order by x.version_id,x.scenario_id,x.created_at desc",
       [workspaceId,id,[baselineId,candidateId]]
     );
     const before = new Map(rows.rows.filter((r: { version_id: string }) => r.version_id===baselineId).map((r: { scenario_id: string }) => [r.scenario_id,r]));
