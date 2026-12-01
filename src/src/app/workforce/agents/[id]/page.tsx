@@ -82,6 +82,11 @@ export default function AgentSettingsPage() {
   const [regressionRunning, setRegressionRunning] = useState(false);
   const [regressionProgress, setRegressionProgress] = useState("");
 
+  async function refreshReadiness() {
+    const response = await fetch(`/api/agents/${encodeURIComponent(id)}/readiness`, { cache: "no-store" });
+    if (response.ok) { const data = await response.json(); setReadiness(data.readiness || null); }
+  }
+
   async function refreshQualityData() {
     const [runsResponse, casesResponse, alertsResponse, suitesResponse] = await Promise.all([
       fetch(`/api/agents/${encodeURIComponent(id)}/test-runs?limit=12`, { cache: "no-store" }),
@@ -118,7 +123,7 @@ export default function AgentSettingsPage() {
         setTemperature(Number(a.temperature ?? 0.4));
         setTokens(Number(a.max_output_tokens ?? 500));
         setStatus(a.status || "draft");
-        await refreshQualityData();
+        await refreshQualityData(); await refreshReadiness();
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load employee");
       } finally {
