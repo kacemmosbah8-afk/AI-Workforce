@@ -1,7 +1,7 @@
 "use client";
 
 import WorkspaceIdentity from "@/components/workspace-identity";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type VoiceEmployee = { id: string; name: string; retell_agent_id?: string | null; retell_from_number?: string | null };
 
@@ -77,7 +77,7 @@ export default function VoicePage() {
     return () => { active = false; };
   }, []);
 
-  async function placeCall(event: React.FormEvent<HTMLFormElement>) {
+  async function placeCall(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPlacingCall(true);
     setError("");
