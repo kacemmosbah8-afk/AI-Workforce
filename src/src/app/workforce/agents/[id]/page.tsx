@@ -241,7 +241,7 @@ export default function AgentSettingsPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create test suite.");
-      setSuiteName(""); setSuiteCount(Number(data.case_count || 0)); setSelectedSuiteCases([]);
+      setSuiteName(""); setSuiteCount(Number(data.case_count || 0)); setSelectedSuiteCases([]); await refreshQualityData();
     } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not create test suite."); }
   }
 
