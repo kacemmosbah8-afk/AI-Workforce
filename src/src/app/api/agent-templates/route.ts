@@ -1,11 +1,10 @@
-import { tenant } from "@/lib/tenant";
+import { auth } from "@/lib/auth/server";
 import { listAgentTemplates } from "@/lib/agent-templates";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  const result = await tenant(async (_client, workspaceId) => ({ workspace_id: workspaceId, templates: listAgentTemplates() }));
-  return result === null
-    ? Response.json({ error: "Unauthorized" }, { status: 401 })
-    : Response.json(result, { headers: { "Cache-Control": "private, max-age=300" } });
+  const { data } = await auth.getSession();
+  if (!data?.user?.id) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  return Response.json({ templates: listAgentTemplates() }, { headers: { "Cache-Control": "private, max-age=300" } });
 }
