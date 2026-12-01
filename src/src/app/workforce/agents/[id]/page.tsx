@@ -87,7 +87,7 @@ export default function AgentSettingsPage() {
         const a: Agent = data.agent;
         setAgent(a);
         const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`);
-        if (historyResponse.ok) { const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null); }
+        if (historyResponse.ok) { const history = await historyResponse.json(); const list = history.versions || []; setVersions(list); setCurrentVersionId(history.current_version_id || null); if (list.length > 1) { setBaselineVersionId(list[1].id); setCandidateVersionId(list[0].id); } }
         const readinessResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/readiness`, { cache: "no-store" });
         if (readinessResponse.ok) { const readinessData = await readinessResponse.json(); if (live) setReadiness(readinessData.readiness || null); }
         setName(a.name || "");
@@ -243,7 +243,7 @@ export default function AgentSettingsPage() {
       const current = await refreshed.json();
       if (!refreshed.ok) throw new Error(current.error || "Version restored, but employee could not be refreshed");
       const a: Agent = current.agent; setAgent(a); setName(a.name || ""); setDescription(a.description || ""); setInstructions(a.instructions || ""); setTone(String(a.personality?.tone || "professional")); setLanguage(String(a.personality?.language || "auto")); setModel(a.model_name || "gpt-5-mini"); setTemperature(Number(a.temperature ?? 0.4)); setTokens(Number(a.max_output_tokens ?? 500)); setStatus(a.status || "draft");
-      const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`); const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null);
+      const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`); const history = await historyResponse.json(); const list = history.versions || []; setVersions(list); setCurrentVersionId(history.current_version_id || null); if (list.length > 1) { setBaselineVersionId(list[1].id); setCandidateVersionId(list[0].id); }
       setMessage("Version restored. A new version was created from the selected snapshot.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not restore version"); } finally { setRestoring(null); }
   }
