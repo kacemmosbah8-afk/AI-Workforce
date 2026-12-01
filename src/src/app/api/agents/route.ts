@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { getAgentTemplate } from "@/lib/agent-templates";
 
 export const runtime = "nodejs";
 
@@ -42,15 +43,20 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid request body" }, { status: 400 });
   }
 
+  const templateId = typeof body.template_id === "string" ? body.template_id : null;
+  const template = templateId ? getAgentTemplate(templateId) : null;
+  if (templateId && !template) {
+    return Response.json({ error: "Unknown employee template" }, { status: 400 });
+  }
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  const type = typeof body.agent_type === "string" ? body.agent_type : "custom";
-  const description = typeof body.description === "string" ? body.description.trim() : "";
-  const instructions = typeof body.instructions === "string" ? body.instructions : "";
-  const personality = body.personality ?? {};
+  const type = template?.agent_type ?? (typeof body.agent_type === "string" ? body.agent_type : "custom");
+  const description = typeof body.description === "string" ? body.description.trim() : (template?.description ?? "");
+  const instructions = typeof body.instructions === "string" ? body.instructions : (template?.instructions ?? "");
+  const personality = body.personality ?? template?.personality ?? {};
   const settings = body.settings ?? {};
-  const modelName = typeof body.model_name === "string" ? body.model_name : "gpt-5-mini";
-  const temperature = body.temperature ?? 0.4;
-  const tokens = body.max_output_tokens ?? 300;
+  const modelName = typeof body.model_name === "string" ? body.model_name : (template?.model_name ?? "gpt-5-mini");
+  const temperature = body.temperature ?? template?.temperature ?? 0.4;
+  const tokens = body.max_output_tokens ?? template?.max_output_tokens ?? 300;
 
   if (name.length < 2 || name.length > 80) {
     return Response.json({ error: "Name must be 2–80 characters" }, { status: 400 });
