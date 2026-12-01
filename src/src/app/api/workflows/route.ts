@@ -11,7 +11,7 @@ export async function GET() {
   const result = await tenant(async (client, workspaceId) => {
     const [workflows, runs] = await Promise.all([
       client.query("select * from public.workflows where workspace_id=$1 order by created_at desc", [workspaceId]),
-      client.query("select * from public.workflow_runs where workspace_id=$1 order by created_at desc limit 30", [workspaceId]),
+      client.query("select r.*,w.name as workflow_name from public.workflow_runs r left join public.workflows w on w.workspace_id=r.workspace_id and w.id=r.workflow_id where r.workspace_id=$1 order by r.created_at desc limit 30", [workspaceId]),
     ]);
     return { workflows: workflows.rows, runs: runs.rows };
   });
