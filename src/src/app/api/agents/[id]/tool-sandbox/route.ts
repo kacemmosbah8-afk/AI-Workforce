@@ -26,6 +26,22 @@ export async function GET(_: Request, { params }: Context) {
 
 export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers: { "Cache-Control": "private, no-store" } });
+  }
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) {
+        return Response.json({ error: "Cross-origin sandbox requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+      }
+    } catch {
+      return Response.json({ error: "Invalid request origin." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    }
+  } else if (request.headers.get("sec-fetch-site") === "cross-site") {
+    return Response.json({ error: "Cross-site sandbox requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+  }
   if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > 12000) {
