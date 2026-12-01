@@ -50,6 +50,9 @@ export async function deleteKnowledgeObject(key: string) {
 export async function extractKnowledgeText(fileName: string, mimeType: string, body: Buffer) {
   const extension = fileName.toLowerCase().split(".").pop() || "";
   if (mimeType === "application/pdf" || extension === "pdf") {
+    if (body.byteLength < 5 || body.subarray(0, 5).toString("ascii") !== "%PDF-") {
+      throw new Error("The uploaded file does not have a valid PDF signature.");
+    }
     const parsed = await pdfParse(body);
     return String(parsed.text || "").replace(/\u0000/g, "").trim();
   }
