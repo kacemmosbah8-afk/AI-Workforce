@@ -103,6 +103,58 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.guard_agent_tool_approval_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.workspace_id IS DISTINCT FROM OLD.workspace_id
+     OR NEW.agent_id IS DISTINCT FROM OLD.agent_id
+     OR NEW.tool_key IS DISTINCT FROM OLD.tool_key
+     OR NEW.input_hash IS DISTINCT FROM OLD.input_hash
+     OR NEW.request_key IS DISTINCT FROM OLD.request_key
+     OR NEW.requested_by IS DISTINCT FROM OLD.requested_by
+     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'Tool approval request identity is immutable';
+  END IF;
+
+  IF OLD.status='pending' AND NEW.status='approved' THEN
+    IF NEW.approved_by IS NULL OR NEW.approved_at IS NULL
+       OR NEW.rejected_by IS DISTINCT FROM OLD.rejected_by
+       OR NEW.rejected_at IS DISTINCT FROM OLD.rejected_at
+       OR NEW.consumed_at IS DISTINCT FROM OLD.consumed_at THEN
+      RAISE EXCEPTION 'Invalid approval transition';
+    END IF;
+  ELSIF OLD.status='pending' AND NEW.status='rejected' THEN
+    IF NEW.rejected_by IS NULL OR NEW.rejected_at IS NULL
+       OR NEW.approved_by IS DISTINCT FROM OLD.approved_by
+       OR NEW.approved_at IS DISTINCT FROM OLD.approved_at
+       OR NEW.consumed_at IS DISTINCT FROM OLD.consumed_at THEN
+      RAISE EXCEPTION 'Invalid rejection transition';
+    END IF;
+  ELSIF OLD.status='approved' AND NEW.status='consumed' THEN
+    IF NEW.consumed_at IS NULL
+       OR NEW.approved_by IS DISTINCT FROM OLD.approved_by
+       OR NEW.approved_at IS DISTINCT FROM OLD.approved_at
+       OR NEW.rejected_by IS DISTINCT FROM OLD.rejected_by
+       OR NEW.rejected_at IS DISTINCT FROM OLD.rejected_at THEN
+      RAISE EXCEPTION 'Invalid consumption transition';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'Unsupported tool approval status transition: % -> %', OLD.status, NEW.status;
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER agent_tool_approvals_transition_guard
+BEFORE UPDATE ON public.agent_tool_approvals
+FOR EACH ROW EXECUTE FUNCTION public.guard_agent_tool_approval_transition();
+
 REVOKE ALL ON FUNCTION public.consume_agent_tool_approval(uuid,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.consume_agent_tool_approval(uuid,uuid,uuid,text,text) TO aiw_app;
 
