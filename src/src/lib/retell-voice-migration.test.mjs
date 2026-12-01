@@ -18,13 +18,13 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
       END IF;
     END $$;`);
     await setup.query(`
-      CREATE TABLE public.workspaces(id uuid PRIMARY KEY, name text NOT NULL);
+      CREATE TABLE public.plans(plan_key text PRIMARY KEY, features jsonb NOT NULL DEFAULT '{}'::jsonb, is_active boolean NOT NULL DEFAULT true);\n      CREATE TABLE public.workspaces(id uuid PRIMARY KEY, name text NOT NULL, plan_key text NOT NULL);
       CREATE TABLE public.agents(
         id uuid PRIMARY KEY, workspace_id uuid NOT NULL REFERENCES public.workspaces(id),
         settings jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT now(),
         deleted_at timestamptz, UNIQUE(workspace_id,id)
       );
-      CREATE TABLE public.voice_calls(
+      CREATE TABLE public.contacts(id uuid PRIMARY KEY, workspace_id uuid NOT NULL, phone text, name text, updated_at timestamptz NOT NULL DEFAULT now());\n      CREATE TABLE public.voice_calls(
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         workspace_id uuid NOT NULL REFERENCES public.workspaces(id),
         agent_id uuid, contact_id uuid, provider text NOT NULL, provider_call_id text,
@@ -51,11 +51,31 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const agentId = "20000000-0000-4000-8000-000000000001";
-    await setup.query("INSERT INTO public.workspaces(id,name) VALUES($1,'Test workspace')", [workspaceId]);
+    await setup.query("INSERT INTO public.plans(plan_key,features) VALUES('pro','{\\\"voice\\\":true}'::jsonb)");\n    await setup.query("INSERT INTO public.workspaces(id,name,plan_key) VALUES($1,'Test workspace','pro')", [workspaceId]);
     await setup.query(
       "INSERT INTO public.agents(id,workspace_id,settings) VALUES($1,$2,$3::jsonb)",
       [agentId, workspaceId, JSON.stringify({ retell_agent_id: "agent_test1234", retell_from_number: "+15550001111" })],
     );
+
+    await setup.query("INSERT INTO public.contacts(id,workspace_id,phone,name) VALUES($1,$2,$3,$4)", [
+      "30000000-0000-4000-8000-000000000001", workspaceId, "+15550003333", "Alex Customer",
+    ]);
+    const inbound = { event: "call_inbound", call_inbound: {
+      call_id: "call_inbound_001", from_number: "+15550003333", to_number: "+15550001111",
+    }};
+    const routed = await setup.query("SELECT public.resolve_retell_inbound_call($1::jsonb) AS response", [JSON.stringify(inbound)]);
+    assert.equal(routed.rows[0].response.call_inbound.override_agent_id, "agent_test1234");
+    assert.equal(routed.rows[0].response.call_inbound.dynamic_variables.customer_name, "Alex Customer");
+    await setup.query("SELECT public.resolve_retell_inbound_call($1::jsonb)", [JSON.stringify(inbound)]);
+    const inboundCall = await setup.query("SELECT direction,status,contact_id FROM public.voice_calls WHERE provider_call_id='call_inbound_001'");
+    assert.deepEqual(inboundCall.rows[0], {
+      direction: "inbound", status: "ringing", contact_id: "30000000-0000-4000-8000-000000000001",
+    });
+    const rejected = await setup.query(
+      "SELECT public.resolve_retell_inbound_call($1::jsonb) AS response",
+      [JSON.stringify({ event: "call_inbound", call_inbound: { call_id: "call_unmapped", from_number: "+15550003333", to_number: "+15550009999" } })],
+    );
+    assert.equal(rejected.rows[0].response.call_inbound.reject, true);
 
     const started = { event: "call_started", call: {
       call_id: "call_test_001", agent_id: "agent_test1234", from_number: "+15550001111",
@@ -95,7 +115,7 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
     assert.equal(call.rows[0].transcript_object[0].role, "user");
 
     const events = await setup.query("SELECT count(*)::int AS count FROM public.voice_call_events");
-    assert.equal(events.rows[0].count, 3);
+    assert.equal(events.rows[0].count, 4);
     const usage = await setup.query("SELECT metric_key,quantity,unit FROM public.usage_records");
     assert.deepEqual(usage.rows, [{ metric_key: "voice_minutes", quantity: "2", unit: "minute" }]);
 
