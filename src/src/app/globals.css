@@ -191,3 +191,9 @@ td b{color:#26372f}
   .report-actions{grid-template-columns:1fr}
   .heading-actions{width:100%}
 }
+
+.automation-schedule-fields{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:14px;border:1px solid #e3eae5;border-radius:9px;background:#f8faf8}
+.automation-schedule-fields small{grid-column:1/-1;color:#7a8981;font-size:10px}
+.automation-schedule-fields label{display:grid;gap:7px;font-size:10px;color:#64746c}
+.automation-schedule-fields input,.automation-schedule-fields select{min-height:38px;border:1px solid #dce5df;border-radius:7px;background:#fff;padding:8px 10px;color:#25372f}
+@media(max-width:680px){.automation-schedule-fields{grid-template-columns:1fr}}
