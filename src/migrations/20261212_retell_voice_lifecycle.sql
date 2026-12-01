@@ -223,13 +223,11 @@ DECLARE
   v_contact_name text;
   v_inserted uuid;
 BEGIN
-  IF v_event <> 'call_inbound'
-     OR jsonb_typeof(v_call) <> 'object'
+  IF v_event IS DISTINCT FROM 'call_inbound'
+     OR jsonb_typeof(v_call) IS DISTINCT FROM 'object'
      OR v_call_id IS NULL OR length(v_call_id) NOT BETWEEN 1 AND 256
-     OR v_from !~ '^\\+[1-9][0-9]{7,14}
-
-     OR v_to !~ '^\\+[1-9][0-9]{7,14}
- THEN
+     OR v_from IS NULL OR v_from !~ '^[+][1-9][0-9]{7,14}$'
+     OR v_to IS NULL OR v_to !~ '^[+][1-9][0-9]{7,14}$' THEN
     RAISE EXCEPTION 'Invalid Retell inbound call payload';
   END IF;
 
