@@ -31,7 +31,7 @@ BEGIN
   END IF;
 END $$;
 
-CREATE INDEX IF NOT EXISTS idx_orders_workspace_source_created
+CREATE INDEX IF NOT EXISTS idx_orders_workspace_origin_created
   ON public.orders(workspace_id,source,created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_orders_workspace_agent_created
