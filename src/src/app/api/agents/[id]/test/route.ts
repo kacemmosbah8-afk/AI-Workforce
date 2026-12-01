@@ -73,12 +73,14 @@ export async function POST(request: Request, { params }: Context) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return Response.json({ error: "Choose a valid test scenario or custom test case." }, { status: 400 });
   }
-  const requestBody = body as { scenario_id?: unknown; case_id?: unknown; language?: unknown; version_id?: unknown };
+  const requestBody = body as { scenario_id?: unknown; case_id?: unknown; language?: unknown; version_id?: unknown; suite_id?: unknown };
   const hasScenario = typeof requestBody.scenario_id === "string";
   const hasCase = typeof requestBody.case_id === "string";
   if (hasCase && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.case_id as string)) return Response.json({ error: "Invalid custom test case ID." }, { status: 400 });
   if (hasScenario === hasCase) return Response.json({ error: "Choose exactly one built-in scenario or custom test case." }, { status: 400 });
-  if (requestBody.version_id !== undefined && (typeof requestBody.version_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.version_id))) return Response.json({ error: "Invalid employee version." }, { status: 400 });
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (requestBody.version_id !== undefined && (typeof requestBody.version_id !== "string" || !uuidPattern.test(requestBody.version_id))) return Response.json({ error: "Invalid employee version." }, { status: 400 });
+  if (requestBody.suite_id !== undefined && (typeof requestBody.suite_id !== "string" || !uuidPattern.test(requestBody.suite_id))) return Response.json({ error: "Invalid test suite." }, { status: 400 });
   const language = requestBody.language === undefined ? "en" : requestBody.language;
   if (language !== "en" && language !== "ar") return Response.json({ error: "Unsupported test language." }, { status: 400 });
   const builtinScenario = hasScenario ? getAgentTestScenario(requestBody.scenario_id as string) : null;
@@ -145,7 +147,7 @@ export async function POST(request: Request, { params }: Context) {
   if (typeof employee.instructions !== "string" || employee.instructions.trim().length < 40) {
     return Response.json({ error: "Save clear operating instructions before testing this employee." }, { status: 409 });
   }
-  const createdRun = await createAgentTestRun(id, employee.version_id, requestKey);
+  const createdRun = await createAgentTestRun(id, employee.version_id, requestKey, typeof requestBody.suite_id === "string" ? requestBody.suite_id : null);
   if (createdRun === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (createdRun.reused) return Response.json({ error: "This test request was already submitted.", code: "DUPLICATE_TEST_REQUEST", run_id: createdRun.id, status: createdRun.status }, { status: 409 });
   const runId = createdRun.id;
