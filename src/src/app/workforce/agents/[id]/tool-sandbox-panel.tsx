@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type SandboxField = { name: string; type: "string" | "uuid" | "integer" | "array"; required: boolean; description: string };
 type SandboxTool = { key: string; label: string; description: string; fields: SandboxField[]; configured: boolean; available_in_sandbox: boolean };
-type Preview = { mode: string; tool_key: string; tool_label: string; status: string; input: Record<string, unknown>; planned_steps: string[]; effects: Record<string, number>; notice: string };
+type SimulationCase = "success" | "not_found" | "permission_denied" | "provider_unavailable" | "conflict";
+type Preview = { mode: string; simulation: boolean; simulation_case: SimulationCase; simulation_label: string; tool_key: string; tool_label: string; status: string; input: Record<string, unknown>; trace: Array<{ step: number; label: string; status: string; detail: string }>; effects: Record<string, number>; notice: string };
 
 export default function AgentToolSandboxPanel({ employeeId }: { employeeId: string }) {
   const [tools, setTools] = useState<SandboxTool[]>([]);
   const [selected, setSelected] = useState("");
+  const [simulationCase, setSimulationCase] = useState<SimulationCase>("success");
   const [values, setValues] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,11 +68,11 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
       }
       const response = await fetch(`/api/agents/${encodeURIComponent(employeeId)}/tool-sandbox`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tool_key: activeTool.key, input }),
+        body: JSON.stringify({ tool_key: activeTool.key, input, simulation_case: simulationCase }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Sandbox preview failed.");
-      setPreview(data.preview);
+      setPreview(data.simulation);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Sandbox preview failed.");
     } finally {
@@ -86,6 +88,7 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
         <label>Business action<select value={selected} onChange={(event) => setSelected(event.target.value)}>{tools.map((tool) => <option key={tool.key} value={tool.key}>{tool.label}{tool.configured ? "" : " · Not enabled"}</option>)}</select></label>
         {activeTool && <>
           <p className="test-lab-note">{activeTool.description}</p>
+          <label>Failure scenario<select value={simulationCase} onChange={(event) => setSimulationCase(event.target.value as SimulationCase)}><option value="success">Successful path (live action blocked)</option><option value="not_found">Target not found</option><option value="permission_denied">Permission denied</option><option value="provider_unavailable">Provider unavailable</option><option value="conflict">Business rule conflict</option></select></label>
           {!activeTool.configured && <p className="test-lab-note">This capability is not enabled for live use. You can still validate its input and preview the safe execution plan here.</p>}
           <div className="sandbox-fields">{activeTool.fields.map((field) => <label key={field.name}>{field.name.replaceAll("_", " ")} {field.required ? <em>Required</em> : <small>Optional</small>}
             {field.type === "array" ? <textarea rows={3} value={values[field.name] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder='[{"product_id":"UUID","quantity":1}]' /> :
@@ -97,10 +100,10 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
       </form>
       {error && <div className="agent-alert error test-alert">{error}</div>}
       {preview && <div className="sandbox-preview">
-        <div className="agent-card-heading"><div><span>SIMULATION RESULT</span><h3>{preview.tool_label}</h3></div><strong className="quality-status blocked">Preview only</strong></div>
+        <div className="agent-card-heading"><div><span>DETERMINISTIC SIMULATION</span><h3>{preview.tool_label}</h3><p>{preview.simulation_label}</p></div><strong className="quality-status blocked">Dry run</strong></div>
         <p>{preview.notice}</p>
         <div className="sandbox-effects">{Object.entries(preview.effects).map(([key, value]) => <span key={key}>{key.replaceAll("_", " ")} <b>{value}</b></span>)}</div>
-        <b>Planned safe execution steps</b><ol>{preview.planned_steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+        <b>Execution trace</b><ol className="sandbox-trace">{preview.trace.map((step) => <li key={step.step}><span><b>{step.label}</b><small>{step.detail}</small></span><em className={step.status}>{step.status}</em></li>)}</ol>
         <details><summary>Validated input</summary><pre>{JSON.stringify(preview.input, null, 2)}</pre></details>
       </div>}
     </>}
