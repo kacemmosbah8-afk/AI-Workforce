@@ -118,3 +118,27 @@ export async function assertWorkflowCountLimit(client: any, workspaceId: string)
   if (used + 1 > limit) throw new PlanLimitError("max_workflows", limit, used);
   return { limit, used, remaining: Math.max(0, limit - used) };
 }
+
+export async function assertKnowledgeStorageLimit(client: any, workspaceId: string, incomingBytes: number) {
+  if (!Number.isSafeInteger(incomingBytes) || incomingBytes < 0) throw new Error("Invalid knowledge file size.");
+  const plan = await client.query(
+    `select p.limits->>'knowledge_storage_bytes' as limit_value
+       from public.workspaces w
+       join public.plans p on p.plan_key=w.plan_key and p.is_active=true
+      where w.id=$1 and w.deleted_at is null
+      limit 1`,
+    [workspaceId],
+  );
+  const limit = Number(plan.rows[0]?.limit_value);
+  if (!Number.isFinite(limit) || limit < 0) throw new Error("Workspace knowledge storage limit is not configured.");
+  const usage = await client.query(
+    `select coalesce(sum(case
+      when metadata->>'size_bytes' ~ '^[0-9]+$' then (metadata->>'size_bytes')::bigint
+      else 0 end),0)::bigint as used
+     from public.agent_knowledge where workspace_id=$1`,
+    [workspaceId],
+  );
+  const used = Number(usage.rows[0]?.used || 0);
+  if (used + incomingBytes > limit) throw new PlanLimitError("knowledge_storage_bytes", limit, used);
+  return { limit, used, remaining: Math.max(0, limit - used) };
+}
