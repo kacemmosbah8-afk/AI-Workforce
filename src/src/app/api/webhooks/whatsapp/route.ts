@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { pool } from "@/lib/db";
-import { inbound } from "@/lib/whatsapp-inbound";
+import { processDueWhatsAppWebhookEvents } from "@/lib/whatsapp-webhook-retries";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -35,24 +35,8 @@ async function processAccountUpdate(wabaId: string, value: any) {
   if (!status) return;
 
   await pool.query(
-    `update public.channel_accounts
-        set status=$2,
-            credential_metadata=credential_metadata || jsonb_build_object(
-              'last_account_event',$3,
-              'last_account_event_at',now(),
-              'last_account_event_reason',$4
-            ),
-            updated_at=now()
-      where channel='whatsapp' and credential_metadata->>'waba_id'=$1`,
+    "select public.apply_whatsapp_account_status($1,$2,$3,$4)",
     [wabaId, status, event, value?.violation_info?.violation_type || value?.ban_info?.waba_ban_state || null],
-  );
-  await pool.query(
-    `update public.integrations
-        set status=$2,
-            config=config || jsonb_build_object('last_account_event',$3,'last_account_event_at',now()),
-            updated_at=now()
-      where provider='whatsapp' and config->>'waba_id'=$1`,
-    [wabaId, status, event],
   );
 }
 
@@ -107,68 +91,9 @@ export async function POST(request: Request) {
           );
           if (!accepted.rows[0]?.result?.accepted) continue;
 
-          // A duplicate delivery may retry a previously failed event. Claiming is atomic.
-          await pool.query(
-            `update public.webhook_events
-                set status=case when attempt_count>=5 then 'dead_letter' else 'failed' end,
-                    processing_started_at=null,
-                    last_error='Processing lease expired',
-                    next_attempt_at=now()
-              where provider='whatsapp' and status='processing'
-                and processing_started_at < now()-interval '5 minutes'`,
-          );
-          const claimed = await pool.query(
-            `update public.webhook_events
-                set status='processing',
-                    attempt_count=attempt_count+1,
-                    processing_started_at=now(),
-                    last_error=null
-              where provider='whatsapp'
-                and external_event_id=$1
-                and status in ('received','failed')
-                and attempt_count<5
-                and next_attempt_at<=now()
-              returning id,attempt_count`,
-            [String(message.id)],
-          );
-          if (!claimed.rows[0]) {
-            const state = await pool.query(
-              "select status,attempt_count,next_attempt_at from public.webhook_events where provider='whatsapp' and external_event_id=$1 limit 1",
-              [String(message.id)],
-            );
-            if (state.rows[0]?.status === "processing" ||
-                (state.rows[0]?.status === "failed" && Number(state.rows[0]?.attempt_count || 0) < 5)) {
-              throw new Error("WhatsApp event remains retryable.");
-            }
-            continue;
-          }
-
-          if (typeof message?.text?.body !== "string" || !message.text.body.trim()) {
-            await pool.query(
-              "update public.webhook_events set status='ignored',processed_at=now(),processing_started_at=null where id=$1 and status='processing'",
-              [claimed.rows[0].id],
-            );
-            continue;
-          }
-
-          try {
-            await inbound(value, message);
-            await pool.query(
-              "update public.webhook_events set status='processed',processed_at=now(),processing_started_at=null,last_error=null where id=$1 and status='processing'",
-              [claimed.rows[0].id],
-            );
-          } catch (error) {
-            await pool.query(
-              `update public.webhook_events
-                  set status=case when attempt_count>=5 then 'dead_letter' else 'failed' end,
-                      processing_started_at=null,
-                      last_error='Inbound processing failed',
-                      next_attempt_at=now()+make_interval(mins => least(30, power(2,attempt_count)::int))
-                where id=$1 and status='processing'`,
-              [claimed.rows[0].id],
-            );
-            throw error;
-          }
+          // Claiming and retry state transitions are handled by tenant-safe database functions.
+          // If another worker already owns the lease or the retry is not due, acknowledge safely.
+          await processDueWhatsAppWebhookEvents(1, String(message.id));
         }
       }
     }
