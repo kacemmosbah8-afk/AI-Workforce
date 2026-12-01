@@ -6,7 +6,7 @@ import {
   type SandboxToolKey,
 } from "./agent-tool-sandbox.ts";
 
-export type AgentToolMode = "dry_run" | "live";
+export type AgentToolMode = "dry_run" | "live" | "automatic";
 
 export type AgentToolApproval = {
   approved: true;
@@ -47,8 +47,15 @@ export type AgentToolAdapter = {
 
 export type AgentToolDispatchResult =
   | { mode: "dry_run"; status: "simulated"; simulation: ReturnType<typeof createSandboxSimulation> }
-  | { mode: "live"; status: "blocked"; reason: "tool_not_enabled" | "approval_required" | "approval_scope_mismatch" | "adapter_unavailable" }
-  | { mode: "live"; status: "executed"; tool_key: SandboxToolKey; result: AgentToolAdapterResult };
+  | { mode: "live" | "automatic"; status: "blocked"; reason: "tool_not_enabled" | "approval_required" | "approval_scope_mismatch" | "adapter_unavailable" }
+  | { mode: "live" | "automatic"; status: "executed"; tool_key: SandboxToolKey; result: AgentToolAdapterResult };
+
+const AUTOMATIC_EXECUTION_ALLOWLIST = new Set<SandboxToolKey>([
+  "crm.contact.update",
+  "appointments.book",
+  "tasks.create",
+  "conversations.handoff",
+]);
 
 const LIVE_ADAPTERS: Readonly<Partial<Record<SandboxToolKey, AgentToolAdapter>>> = Object.freeze({});
 
@@ -89,7 +96,22 @@ export async function dispatchAgentTool(
   }
 
   if (!context.enabledTools.includes(validated.key)) {
-    return { mode: "live", status: "blocked", reason: "tool_not_enabled" };
+    return { mode: context.mode === "automatic" ? "automatic" : "live", status: "blocked", reason: "tool_not_enabled" };
+  }
+
+  if (context.mode === "automatic") {
+    if (!AUTOMATIC_EXECUTION_ALLOWLIST.has(validated.key)) {
+      return { mode: "automatic", status: "blocked", reason: "approval_required" };
+    }
+    const adapter = adapters[validated.key];
+    if (!adapter || adapter.key !== validated.key) {
+      return { mode: "automatic", status: "blocked", reason: "adapter_unavailable" };
+    }
+    const result = await adapter.execute(validated.input, {
+      workspaceId: context.workspaceId,
+      agentId: context.agentId,
+    });
+    return { mode: "automatic", status: "executed", tool_key: validated.key, result };
   }
 
   const approval = context.approval;
