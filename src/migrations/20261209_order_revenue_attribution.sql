@@ -32,7 +32,7 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_orders_workspace_origin_created
-  ON public.orders(workspace_id,source,created_at DESC);
+  ON public.orders(workspace_id,origin_type,created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_orders_workspace_agent_created
   ON public.orders(workspace_id,origin_agent_id,created_at DESC)
