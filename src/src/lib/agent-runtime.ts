@@ -69,7 +69,7 @@ export async function makeReply(
     ? `Current customer profile: ${JSON.stringify(contact.rows[0])}`
     : "";
   const historyResult = conversationId ? await client.query(
-    `select id,direction,sender_type,content
+    `select external_message_id as id,direction,sender_type,content
        from public.messages
       where workspace_id=$1 and conversation_id=$2
         and direction in ('inbound','outbound')
