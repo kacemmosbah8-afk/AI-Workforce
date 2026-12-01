@@ -47,6 +47,17 @@ This is the platform-owner setup checklist. Customers must not be asked to paste
 | PADDLE_PRICE_PRO | Pro checkout | Paddle recurring monthly price ID (pri_…) |
 | PADDLE_PRICE_BUSINESS | Business checkout | Paddle recurring monthly price ID (pri_…) |
 
+### Paddle sandbox setup
+
+1. Create a Paddle sandbox account and complete seller verification.
+2. Create three products: Starter, Pro and Business. Add a recurring monthly price to each product and copy each price ID into the matching PADDLE_PRICE_* variable.
+3. Create a Paddle API key with transaction write, price read and customer portal session write permissions.
+4. Create a client-side token for Paddle.js.
+5. Create a notification destination pointing to https://YOUR_APP_DOMAIN/api/webhooks/paddle. Subscribe to subscription.created, subscription.updated, subscription.canceled, subscription.paused and subscription.resumed.
+6. Copy the notification destination secret into PADDLE_WEBHOOK_SECRET.
+7. Set PADDLE_ENVIRONMENT=sandbox and test a complete checkout and subscription lifecycle before switching to production.
+8. When switching to production, replace the API key, client token, webhook secret and all three price IDs with their production equivalents together.
+
 Paddle is the current billing adapter. Start with a Paddle sandbox account, create recurring monthly prices for the three paid tiers, then add the corresponding price IDs. The platform uses Paddle Checkout for payment collection and Paddle's hosted customer portal for subscription changes, invoices, payment methods and cancellations. Paid checkout remains disabled until the matching price IDs, API key, client token and signed webhook destination are configured and tested.
 
 ## Current integration readiness
