@@ -8,8 +8,7 @@ UPDATE public.plans
      WHEN 'pro' THEN '{"max_workflows":50}'::jsonb
      WHEN 'business' THEN '{"max_workflows":200}'::jsonb
      ELSE '{}'::jsonb
-   END,
-       updated_at = now()
+   END
  WHERE plan_key IN ('free','starter','pro','business');
 
 DO $$
