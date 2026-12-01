@@ -20,7 +20,7 @@ function mapSubscriptionStatus(eventType: string, status: unknown) {
   if (eventType === "subscription.trialing") return "trialing";
   if (status === "active" || status === "trialing" || status === "past_due" || status === "paused") return status;
   if (status === "canceled" || status === "cancelled") return "cancelled";
-  return "expired";
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -87,6 +87,8 @@ export async function POST(request: Request) {
     : null;
   const planKey = getPaddlePlanForPrice(priceId) || customPlanKey;
   const status = mapSubscriptionStatus(eventType, data.status);
+  if (!status) throw new Error("Paddle subscription status is unsupported.");
+  const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
 
   const client = await pool.connect();
   try {
@@ -134,11 +136,12 @@ export async function POST(request: Request) {
     const scheduledChange = data.scheduled_change || {};
     const nextBilledAt = isoOrNull(data.next_billed_at);
 
-    await client.query(
+    const subscriptionSaved = await client.query(
       `insert into public.subscriptions
         (workspace_id,plan_id,status,provider,provider_subscription_id,provider_customer_id,
-         provider_price_id,current_period_start,current_period_end,cancel_at_period_end,next_billed_at,updated_at)
-       values($1,$2,$3,'paddle',$4,$5,$6,$7,$8,$9,$10,now())
+         provider_price_id,current_period_start,current_period_end,cancel_at_period_end,next_billed_at,
+         last_payment_at,provider_event_occurred_at,provider_event_id,updated_at)
+       values($1,$2,$3,'paddle',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now())
        on conflict(workspace_id) do update set
          plan_id=excluded.plan_id,
          status=excluded.status,
@@ -150,7 +153,13 @@ export async function POST(request: Request) {
          current_period_end=excluded.current_period_end,
          cancel_at_period_end=excluded.cancel_at_period_end,
          next_billed_at=excluded.next_billed_at,
-         updated_at=now()`,
+         last_payment_at=coalesce(excluded.last_payment_at,public.subscriptions.last_payment_at),
+         provider_event_occurred_at=excluded.provider_event_occurred_at,
+         provider_event_id=excluded.provider_event_id,
+         updated_at=now()
+       where public.subscriptions.provider_event_occurred_at is null
+          or public.subscriptions.provider_event_occurred_at<=excluded.provider_event_occurred_at
+       returning id`,
       [
         workspaceId,
         targetPlanId,
@@ -162,13 +171,18 @@ export async function POST(request: Request) {
         isoOrNull(currentPeriod.ends_at),
         scheduledChange.action === "cancel",
         nextBilledAt,
+        isoOrNull(data.previously_billed_at),
+        occurredAt,
+        eventId,
       ],
     );
 
-    await client.query(
-      "update public.workspaces set plan_key=$1,updated_at=now() where id=$2",
-      [["cancelled", "expired", "paused"].includes(status) ? "free" : planKey, workspaceId],
-    );
+    if (subscriptionSaved.rowCount > 0) {
+      await client.query(
+        "update public.workspaces set plan_key=$1,updated_at=now() where id=$2",
+        [["cancelled", "expired", "paused"].includes(status) ? "free" : planKey, workspaceId],
+      );
+    }
     await client.query(
       "update public.billing_events set status='processed',processed_at=now() where id=$1",
       [logged.rows[0].id],
