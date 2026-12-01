@@ -67,10 +67,29 @@ export async function POST(request: Request) {
       [planKey],
     );
     if (!plan.rows[0]) return { plan_missing: true as const };
+
+    // Expire abandoned attempts before reserving a new checkout. The partial
+    // unique index prevents concurrent requests from opening duplicate Paddle
+    // transactions for the same workspace.
+    await client.query(
+      `update public.billing_checkout_attempts
+          set status='expired',updated_at=now()
+        where workspace_id=$1 and status in ('creating','ready') and expires_at<=now()`,
+      [workspaceId],
+    );
+    const reservation = await client.query(
+      `insert into public.billing_checkout_attempts(workspace_id,plan_key,status,expires_at)
+       values($1,$2,'creating',now()+interval '15 minutes')
+       on conflict (workspace_id) where status in ('creating','ready') do nothing
+       returning id`,
+      [workspaceId, planKey],
+    );
+    if (!reservation.rows[0]) return { checkout_in_progress: true as const };
     return {
       workspace_id: workspaceId,
       owner_user_id: String(workspace.rows[0].owner_user_id),
       current_plan_key: workspace.rows[0].plan_key,
+      checkout_attempt_id: String(reservation.rows[0].id),
     };
   });
 
@@ -79,6 +98,7 @@ export async function POST(request: Request) {
   if ("missing" in account) return Response.json({ error: "Workspace not found." }, { status: 404, headers });
   if ("subscription_exists" in account) return Response.json({ error: "This workspace already has a subscription. Use Manage billing to change or cancel it." }, { status: 409, headers });
   if ("plan_missing" in account) return Response.json({ error: "Selected plan is not available." }, { status: 404, headers });
+  if ("checkout_in_progress" in account) return Response.json({ error: "A checkout is already being prepared for this workspace. Please finish it or try again in a few minutes.", code: "CHECKOUT_IN_PROGRESS" }, { status: 409, headers });
 
   try {
     const transaction = await createPaddleTransaction(priceId, {
@@ -86,12 +106,31 @@ export async function POST(request: Request) {
       owner_user_id: account.owner_user_id,
       plan_key: planKey,
     });
+    await tenant(async (client, workspaceId) => {
+      if (workspaceId !== account.workspace_id) throw new Error("Workspace context changed during checkout.");
+      await client.query(
+        `update public.billing_checkout_attempts
+            set status='ready',provider_transaction_id=$1,updated_at=now()
+          where id=$2 and workspace_id=$3 and status='creating'`,
+        [transaction.transactionId, account.checkout_attempt_id, workspaceId],
+      );
+    });
     return Response.json({
       transaction_id: transaction.transactionId,
       status: transaction.status,
       environment: config.environment,
     }, { status: 201, headers });
   } catch {
+    await tenant(async (client, workspaceId) => {
+      if (workspaceId === account.workspace_id) {
+        await client.query(
+          `update public.billing_checkout_attempts
+              set status='failed',updated_at=now()
+            where id=$1 and workspace_id=$2 and status='creating'`,
+          [account.checkout_attempt_id, workspaceId],
+        );
+      }
+    }).catch(() => undefined);
     return Response.json({ error: "Paddle could not prepare checkout. Check the platform billing configuration and retry." }, { status: 502, headers });
   }
 }
