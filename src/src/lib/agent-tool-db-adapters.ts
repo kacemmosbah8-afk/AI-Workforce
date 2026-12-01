@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { recordUsage } from "./usage.ts";
+import { createOrder } from "./order-create.ts";
 import type { AgentToolAdapter } from "./agent-tool-adapters";
 import type { SandboxToolKey } from "./agent-tool-sandbox";
 
@@ -50,56 +49,13 @@ export function createDatabaseAgentToolAdapters(
   const order: AgentToolAdapter = {
     key: "orders.create",
     async execute(input) {
-      const contactId = requiredText(input, "contact_id");
-      const items = input.items as Array<{ product_id: string; quantity: number }>;
-      const contact = await client.query(
-        "select id,name,phone from public.contacts where workspace_id=$1 and id=$2 limit 1",
-        [workspaceId, contactId],
-      );
-      if (!contact.rows[0]) throw new Error("Customer contact not found in this workspace.");
-
-      const productIds = items.map((item) => item.product_id);
-      const products = await client.query(
-        "select id,name,sku,price_minor,currency from public.products where workspace_id=$1 and id=any($2::uuid[]) and is_active=true",
-        [workspaceId, productIds],
-      );
-      if (products.rows.length !== items.length) throw new Error("One or more products are unavailable in this workspace.");
-      const byId = new Map(products.rows.map((product: any) => [product.id, product]));
-      const currencies = new Set(products.rows.map((product: any) => product.currency));
-      if (currencies.size !== 1) throw new Error("Products with different currencies cannot be combined into one order.");
-
-      let subtotal = 0n;
-      const lineItems = items.map((item) => {
-        const product = byId.get(item.product_id) as any;
-        if (!product) throw new Error("A requested product is unavailable.");
-        const unitPrice = asMinorUnits(product.price_minor, "product");
-        const lineTotal = unitPrice * BigInt(item.quantity);
-        subtotal += lineTotal;
-        return { product, quantity: item.quantity, unitPrice, lineTotal };
-      });
-      const shipping = asMinorUnits(input.shipping_minor ?? 0, "shipping");
-      const total = subtotal + shipping;
-      if (total > 9223372036854775807n) throw new Error("Order total exceeds the supported currency range.");
-
-      const orderNumber = `AIW-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
-      const inserted = await client.query(
-        `insert into public.orders
-          (workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,notes)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         returning id,order_number,status,currency,subtotal_minor,shipping_minor,total_minor,created_at`,
-        [workspaceId, contactId, orderNumber, lineItems[0].product.currency, subtotal.toString(), shipping.toString(), total.toString(), contact.rows[0].name, contact.rows[0].phone, "Created by an AI Workforce employee"],
-      );
-      const orderRow = inserted.rows[0];
-      for (const line of lineItems) {
-        await client.query(
-          `insert into public.order_items
-            (workspace_id,order_id,product_id,product_name,sku,quantity,unit_price_minor,line_total_minor)
-           values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-          [workspaceId, orderRow.id, line.product.id, line.product.name, line.product.sku, line.quantity, line.unitPrice.toString(), line.lineTotal.toString()],
-        );
-      }
-      await recordUsage(client, workspaceId, agentId, "orders_created", 1, "ai_employee_tool");
-      return { status: "succeeded", data: { ...orderRow, items: lineItems.map((line) => ({ product_id: line.product.id, name: line.product.name, quantity: line.quantity, unit_price_minor: line.unitPrice.toString(), line_total_minor: line.lineTotal.toString() })) } };
+      const created = await createOrder(client, workspaceId, {
+        contact_id: input.contact_id,
+        items: input.items,
+        shipping_minor: 0,
+        notes: "Created by an AI Workforce employee",
+      }, agentId);
+      return { status: "succeeded", data: created };
     },
   };
 
