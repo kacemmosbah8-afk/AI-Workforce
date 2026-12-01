@@ -1,12 +1,15 @@
 export class PlanLimitError extends Error {
   readonly code = "PLAN_LIMIT_REACHED";
-  constructor(
-    readonly limitKey: string,
-    readonly limit: number,
-    readonly used: number,
-  ) {
+  readonly limitKey: string;
+  readonly limit: number;
+  readonly used: number;
+
+  constructor(limitKey: string, limit: number, used: number) {
     super("This workspace has reached its plan limit for " + limitKey + ".");
     this.name = "PlanLimitError";
+    this.limitKey = limitKey;
+    this.limit = limit;
+    this.used = used;
   }
 }
 
