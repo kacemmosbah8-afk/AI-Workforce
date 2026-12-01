@@ -7,13 +7,8 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 type DueWorkflow = {
-  id: string;
+  workflow_id: string;
   workspace_id: string;
-  name: string;
-  definition: { steps?: unknown[] } | null;
-  schedule_frequency: "hourly" | "daily" | "weekly";
-  schedule_timezone: string;
-  next_run_at: string;
 };
 
 export async function GET(request: Request) {
@@ -39,16 +34,22 @@ export async function GET(request: Request) {
         "select set_config('app.workspace_id',$1,true)",
         [workspaceId],
       );
+      const workflowRow = await client.query(
+        "select id,definition,schedule_frequency,schedule_timezone,next_run_at from public.workflows where workspace_id=$1 and id=$2 for update",
+        [workspaceId, workflow.workflow_id],
+      );
+      const definition = workflowRow.rows[0];
+      if (!definition) throw new Error("Claimed workflow is no longer visible in its tenant.");
 
       const run = await client.query(
         "insert into public.workflow_runs(workspace_id,workflow_id,status,input,started_at) values($1,$2,'running',$3::jsonb,now()) returning id",
-        [workspaceId, workflow.id, JSON.stringify({ trigger: "schedule", scheduled_workflow: true })],
+        [workspaceId, workflow.workflow_id, JSON.stringify({ trigger: "schedule", scheduled_workflow: true })],
       );
       await client.query("SAVEPOINT scheduled_workflow_actions");
       try {
         await assertPlanFeature(client, workspaceId, "basic_automation");
         await assertPlanLimit(client, workspaceId, "workflow_runs_per_month", "workflow_runs", 1);
-        const steps = Array.isArray(workflow.definition?.steps) ? workflow.definition.steps : [];
+        const steps = Array.isArray(definition.definition?.steps) ? workflow.definition.steps : [];
         const output = await executeWorkflowSteps(client, workspaceId, steps);
         await recordUsage(client, workspaceId, null, "workflow_runs", 1, "scheduled_run");
         await client.query(
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
                   next_run_at=public.next_workflow_run($3,$4,$5,clock_timestamp()),
                   updated_at=clock_timestamp()
             where workspace_id=$1 and id=$2`,
-          [workspaceId, workflow.id, workflow.schedule_frequency, workflow.schedule_timezone, workflow.next_run_at],
+          [workspaceId, workflow.workflow_id, definition.schedule_frequency, definition.schedule_timezone, definition.next_run_at],
         );
         await client.query("RELEASE SAVEPOINT scheduled_workflow_actions");
         completed += 1;
@@ -79,7 +80,7 @@ export async function GET(request: Request) {
                   next_run_at=public.next_workflow_run($3,$4,$5,clock_timestamp()),
                   updated_at=clock_timestamp()
             where workspace_id=$1 and id=$2`,
-          [workspaceId, workflow.id, workflow.schedule_frequency, workflow.schedule_timezone, workflow.next_run_at],
+          [workspaceId, workflow.workflow_id, definition.schedule_frequency, definition.schedule_timezone, definition.next_run_at],
         );
         failed += 1;
       }
