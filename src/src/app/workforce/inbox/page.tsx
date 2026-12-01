@@ -12,6 +12,8 @@ type Conversation = {
   channel?: string;
   status?: string;
   last_message?: string;
+  assigned_user_id?: string | null;
+  assigned_user_name?: string | null;
 };
 
 export default function InboxPage() {
@@ -23,6 +25,7 @@ export default function InboxPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [searchDraft, setSearchDraft] = useState("");
   const [filters, setFilters] = useState({ q: "", channel: "", status: "" });
 
@@ -36,6 +39,7 @@ export default function InboxPage() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load conversations.");
     const next: Conversation[] = data.conversations || [];
+    setCurrentUserId(data.current_user_id || null);
     setItems(next);
     setSelected((current) => next.find((item) => item.id === current?.id) || next[0] || null);
   }, [filters]);
@@ -155,7 +159,7 @@ export default function InboxPage() {
             </div>
             <div className="inbox-thread-panel">
               {!selected ? <div className="inbox-thread-empty"><span>▤</span><h3>Select a conversation</h3><p>Customer messages and replies will appear here.</p></div> : <>
-                <div className="inbox-thread-header"><div><strong>{selected.contact_name || selected.phone || "Customer"}</strong><small>{selected.phone || "WhatsApp contact"} · {selected.agent_name || "AI employee"}</small></div><button className="secondary-button" disabled={sending || selected.status === "handed_off"} onClick={handoff}>↗ Hand off</button></div>
+                <div className="inbox-thread-header"><div><strong>{selected.contact_name || selected.phone || "Customer"}</strong><small>{selected.phone || "Customer"} · {selected.agent_name || "AI employee"} · {selected.assigned_user_name || (selected.assigned_user_id ? "Assigned to team member" : "Unassigned")}</small></div><button className="secondary-button" disabled={sending || selected.assigned_user_id === currentUserId || selected.status === "closed" || selected.status === "archived"} onClick={handoff}>{selected.assigned_user_id === currentUserId ? "Assigned to you" : selected.assigned_user_id ? "Take over" : "Take conversation"}</button></div>
                 <div className="inbox-messages">
                   {messages.length === 0 ? <p className="inbox-empty">No messages in this conversation.</p> : messages.map((message) => (
                     <div key={message.id} className={"inbox-message " + (message.direction === "outbound" ? "outbound" : "inbound")}>
