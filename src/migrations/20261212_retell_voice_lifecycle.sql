@@ -40,7 +40,6 @@ CREATE INDEX IF NOT EXISTS idx_voice_call_events_workspace_received
   ON public.voice_call_events(workspace_id,received_at DESC);
 
 REVOKE ALL ON public.voice_call_events FROM PUBLIC, aiw_app;
-GRANT SELECT ON public.voice_call_events TO aiw_app;
 
 CREATE OR REPLACE FUNCTION public.ingest_retell_call_event(p_payload jsonb)
 RETURNS boolean
