@@ -221,10 +221,10 @@ test("AI runtime only exposes enabled function tools and queues approval without
   const previousGatewayBase = process.env.NEON_AI_GATEWAY_BASE_URL;
   process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
   process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
-  let requestBody;
+  const requestBodies = [];
   const calls = [];
   globalThis.fetch = async (_url, init) => {
-    requestBody = JSON.parse(init.body);
+    requestBodies.push(JSON.parse(init.body));
     return new Response(JSON.stringify({
       choices: [{
         message: {
@@ -260,10 +260,10 @@ test("AI runtime only exposes enabled function tools and queues approval without
     const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Please create a task.", "wamid.test-message-1", "conversation-1", "contact-1");
     assert.match(reply, /owner\/admin approval/);
     assert.ok(reply.includes("awaiting workspace owner/admin approval and have not been executed"));
-    assert.equal(requestBody.tools.length, 1);
-    assert.equal(requestBody.tools[0].function.name, "tasks_create");
-    assert.equal(requestBody.parallel_tool_calls, false);
-    assert.match(requestBody.messages[0].content, /Current conversation ID: conversation-1/);
+    assert.equal(requestBodies[0].tools.length, 1);
+    assert.equal(requestBodies[0].tools[0].function.name, "tasks_create");
+    assert.equal(requestBodies[0].parallel_tool_calls, false);
+    assert.match(requestBodies[1].messages[0].content, /Current conversation ID: conversation-1/);
     assert.match(requestBody.messages[0].content, /Current customer contact ID: contact-1/);
     assert.match(requestBody.messages[0].content, /Ada/);
     const insert = calls.find((call) => call.sql.includes("insert into public.agent_tool_approvals"));
