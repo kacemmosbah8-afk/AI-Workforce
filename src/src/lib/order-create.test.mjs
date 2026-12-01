@@ -17,7 +17,7 @@ function makeClient(options = {}) {
     async query(sql, params = []) {
       const query = String(sql);
       calls.push({ query, params });
-      if (query.includes("select id from public.contacts")) {
+      if (query.includes("from public.contacts")) {
         return { rows: options.contact === false ? [] : [{ id: contactId }] };
       }
       if (query.includes("select id,name,sku,price_minor,currency from public.products")) {
