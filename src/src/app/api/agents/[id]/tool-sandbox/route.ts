@@ -27,10 +27,20 @@ export async function GET(_: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
   if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
-  const length = Number(request.headers.get("content-length") || 0);
-  if (length > 12000) return Response.json({ error: "Sandbox request is too large." }, { status: 413 });
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > 12000) {
+    return Response.json({ error: "Sandbox request is too large." }, { status: 413 });
+  }
   let body: unknown;
-  try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body." }, { status: 400 }); }
+  try {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 12000) {
+      return Response.json({ error: "Sandbox request is too large." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
+  } catch {
+    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Provide a tool_key and input object." }, { status: 400 });
   const payload = body as { tool_key?: unknown; input?: unknown };
   if (typeof payload.tool_key !== "string") return Response.json({ error: "tool_key is required." }, { status: 400 });
