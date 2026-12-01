@@ -53,7 +53,7 @@ test("workflow scheduler migration claims due rows once and preserves timezone r
     await workerA.query("BEGIN");
     await workerA.query("SET ROLE aiw_app");
     await workerB.query("SET ROLE aiw_app");
-    const first = await workerA.query("SELECT id FROM public.claim_due_workflows(10)");
+    const first = await workerA.query("SELECT workflow_id FROM public.claim_due_workflows(10)");
     assert.equal(first.rows.length, 1);
     await workerA.query(
       "UPDATE public.workflows SET next_run_at=public.next_workflow_run(schedule_frequency,schedule_timezone,next_run_at,clock_timestamp()) WHERE id=$1",
