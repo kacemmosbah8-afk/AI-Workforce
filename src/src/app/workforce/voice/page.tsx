@@ -145,7 +145,7 @@ export default function VoicePage() {
             <select aria-label="AI employee" value={selectedAgentId} onChange={(event) => setSelectedAgentId(event.target.value)} required disabled={!employees.length}>
               {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
             </select>
-            <input aria-label="Destination phone number" type="tel" inputMode="tel" placeholder="+15551234567" value={destination} onChange={(event) => setDestination(event.target.value)} pattern="\\+[1-9][0-9]{7,14}" required />
+            <input aria-label="Destination phone number" type="tel" inputMode="tel" placeholder="+15551234567" value={destination} onChange={(event) => setDestination(event.target.value)} pattern="^[+][1-9][0-9]{7,14}$" required />
             <button className="primary-button" disabled={placingCall || !employees.length}>{placingCall ? "Connecting…" : "Place call"}</button>
             <button type="button" className="cancel-button" onClick={() => setNewCallOpen(false)}>Cancel</button>
             {!employees.length && <small>Voice is awaiting platform provisioning. Your team does not need to enter provider IDs or API keys.</small>}
