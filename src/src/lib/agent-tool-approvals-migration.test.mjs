@@ -72,6 +72,22 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         reason text NOT NULL,
         status text NOT NULL
       );
+      CREATE TABLE public.channel_accounts (
+        workspace_id uuid NOT NULL,
+        id uuid NOT NULL,
+        channel text NOT NULL,
+        status text NOT NULL,
+        credential_metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY(workspace_id,id)
+      );
+      CREATE TABLE public.integrations (
+        workspace_id uuid NOT NULL,
+        provider text NOT NULL,
+        status text NOT NULL,
+        config jsonb NOT NULL DEFAULT '{}'::jsonb,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE public.workspace_members (
         workspace_id uuid NOT NULL,
         user_id uuid NOT NULL,
@@ -144,6 +160,8 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       GRANT SELECT ON public.messages TO aiw_app;
       GRANT SELECT ON public.conversations TO aiw_app;
       GRANT SELECT ON public.handoffs TO aiw_app;
+      GRANT SELECT ON public.channel_accounts TO aiw_app;
+      GRANT SELECT ON public.integrations TO aiw_app;
       GRANT SELECT,INSERT,UPDATE ON public.webhook_events TO aiw_app;
     `);
 
@@ -172,6 +190,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(whatsappOutboxMigration);
+    const whatsappWebhookRetryMigration = await readFile(
+      new URL("../../migrations/20261205_whatsapp_webhook_retry_worker.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(whatsappWebhookRetryMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -477,6 +500,123 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     await client.query("SELECT set_config('app.workspace_id',$1,false)", [otherWorkspace]);
     const crossTenantOutboxRead = await client.query("SELECT id FROM public.whatsapp_outbox");
     assert.equal(crossTenantOutboxRead.rowCount, 0);
+    await client.query("RESET ROLE");
+
+    const webhookEventId = "80000000-0000-4000-8000-000000000001";
+    await client.query(
+      `INSERT INTO public.webhook_events(workspace_id,provider,external_event_id,event_type,payload,status)
+       VALUES($1,'whatsapp','wamid_retry_test_001','message',$2::jsonb,'received')`,
+      [workspace, JSON.stringify({ metadata: { phone_number_id: "phone_test" }, messages: [{ id: "wamid_retry_test_001", text: { body: "hello" } }] })],
+    );
+    await client.query("SET ROLE aiw_app");
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)",
+      [owner, workspace],
+    );
+    const claimedWebhook = await client.query(
+      "SELECT * FROM public.claim_whatsapp_webhook_events(5,$1)",
+      ["wamid_retry_test_001"],
+    );
+    assert.equal(claimedWebhook.rowCount, 1);
+    assert.equal(claimedWebhook.rows[0].external_event_id, "wamid_retry_test_001");
+    assert.equal(claimedWebhook.rows[0].owner_user_id, owner);
+    assert.equal(claimedWebhook.rows[0].attempt_count, 1);
+    const replayWebhookClaim = await client.query(
+      "SELECT * FROM public.claim_whatsapp_webhook_events(5,$1)",
+      ["wamid_retry_test_001"],
+    );
+    assert.equal(replayWebhookClaim.rowCount, 0);
+    assert.equal(
+      (await client.query("SELECT public.finish_whatsapp_webhook_event($1,'failed',$2) AS finished", [claimedWebhook.rows[0].event_id, "temporary AI runtime error"])).rows[0]?.finished,
+      true,
+    );
+    await client.query("RESET ROLE");
+    const failedWebhook = await client.query(
+      "SELECT status,attempt_count,next_attempt_at,last_error FROM public.webhook_events WHERE external_event_id='wamid_retry_test_001'",
+    );
+    assert.equal(failedWebhook.rows[0]?.status, "failed");
+    assert.equal(failedWebhook.rows[0]?.attempt_count, 1);
+    assert.equal(failedWebhook.rows[0]?.last_error, "temporary AI runtime error");
+    await client.query(
+      "UPDATE public.webhook_events SET next_attempt_at=now()-interval '1 minute' WHERE external_event_id='wamid_retry_test_001'",
+    );
+    await client.query("SET ROLE aiw_app");
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)",
+      [owner, workspace],
+    );
+    const retriedWebhook = await client.query(
+      "SELECT * FROM public.claim_whatsapp_webhook_events(5,$1)",
+      ["wamid_retry_test_001"],
+    );
+    assert.equal(retriedWebhook.rowCount, 1);
+    assert.equal(retriedWebhook.rows[0].attempt_count, 2);
+    assert.equal(
+      (await client.query("SELECT public.finish_whatsapp_webhook_event($1,'processed',NULL) AS finished", [retriedWebhook.rows[0].event_id])).rows[0]?.finished,
+      true,
+    );
+    const processedWebhook = await client.query(
+      "SELECT status,processed_at FROM public.webhook_events WHERE external_event_id='wamid_retry_test_001'",
+    );
+    assert.equal(processedWebhook.rows[0]?.status, "processed");
+    assert.ok(processedWebhook.rows[0]?.processed_at);
+    await client.query("RESET ROLE");
+
+    const expiredWebhookId = "wamid_retry_expired_001";
+    await client.query(
+      `INSERT INTO public.webhook_events(workspace_id,provider,external_event_id,event_type,payload,status,attempt_count,processing_started_at)
+       VALUES($1,'whatsapp',$2,'message','{"messages":[]}'::jsonb,'processing',2,now()-interval '10 minutes')`,
+      [workspace, expiredWebhookId],
+    );
+    await client.query("SET ROLE aiw_app");
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)",
+      [owner, workspace],
+    );
+    const expiredWebhookClaim = await client.query(
+      "SELECT * FROM public.claim_whatsapp_webhook_events(5,$1)",
+      [expiredWebhookId],
+    );
+    assert.equal(expiredWebhookClaim.rowCount, 0);
+    await client.query("RESET ROLE");
+    const expiredWebhookState = await client.query(
+      "SELECT status,last_error,attempt_count FROM public.webhook_events WHERE external_event_id=$1",
+      [expiredWebhookId],
+    );
+    assert.equal(expiredWebhookState.rows[0]?.status, "failed");
+    assert.equal(expiredWebhookState.rows[0]?.last_error, "Processing lease expired");
+    assert.equal(expiredWebhookState.rows[0]?.attempt_count, 2);
+
+    const channelAccountId = "90000000-0000-4000-8000-000000000001";
+    await client.query(
+      "INSERT INTO public.channel_accounts(workspace_id,id,channel,status,credential_metadata) VALUES($1,$2,'whatsapp','connected','{"waba_id":"waba_test"}'::jsonb)",
+      [workspace, channelAccountId],
+    );
+    await client.query(
+      "INSERT INTO public.integrations(workspace_id,provider,status,config) VALUES($1,'whatsapp','connected','{"waba_id":"waba_test"}'::jsonb)",
+      [workspace],
+    );
+    await client.query("SET ROLE aiw_app");
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)",
+      [owner, workspace],
+    );
+    const accountStatus = await client.query(
+      "SELECT public.apply_whatsapp_account_status('waba_test','disconnected','ACCOUNT_DELETED','policy') AS changed",
+    );
+    assert.equal(accountStatus.rows[0]?.changed, 1);
+    const account = await client.query(
+      "SELECT status,credential_metadata->>'last_account_event' AS last_event FROM public.channel_accounts WHERE id=$1",
+      [channelAccountId],
+    );
+    assert.equal(account.rows[0]?.status, "disconnected");
+    assert.equal(account.rows[0]?.last_event, "ACCOUNT_DELETED");
+    const integration = await client.query("SELECT status FROM public.integrations WHERE provider='whatsapp'");
+    assert.equal(integration.rows[0]?.status, "disconnected");
+    const invalidAccountStatus = await client.query(
+      "SELECT public.apply_whatsapp_account_status('waba_test','disconnected','NOT_A_META_EVENT',NULL) AS changed",
+    );
+    assert.equal(invalidAccountStatus.rows[0]?.changed, 0);
     await client.query("RESET ROLE");
 
     const pausedStatus = await client.query("SELECT 'paused'::text = ANY (ARRAY['trialing','active','past_due','paused','cancelled','expired']) AS allowed");
