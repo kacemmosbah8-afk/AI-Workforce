@@ -37,6 +37,20 @@ CREATE TABLE IF NOT EXISTS public.agent_tool_approvals (
 
 ALTER TABLE public.agent_tool_approvals ADD COLUMN IF NOT EXISTS input_payload jsonb NOT NULL DEFAULT '{}'::jsonb;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname='agent_tool_approvals_input_payload_check'
+       AND conrelid='public.agent_tool_approvals'::regclass
+  ) THEN
+    ALTER TABLE public.agent_tool_approvals
+      ADD CONSTRAINT agent_tool_approvals_input_payload_check
+      CHECK (jsonb_typeof(input_payload)='object');
+  END IF;
+END;
+$$;
+
 CREATE INDEX IF NOT EXISTS idx_agent_tool_approvals_inbox
   ON public.agent_tool_approvals(workspace_id,agent_id,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_agent_tool_approvals_expiry
