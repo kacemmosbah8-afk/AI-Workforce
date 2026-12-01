@@ -237,3 +237,12 @@ td b{color:#26372f}
 .agent-tools-config-notice{margin:0;color:#426b55;font-size:11px}
 .agent-tools-config-empty,.agent-tools-config-footnote{margin:0;color:#849088;font-size:10px;line-height:1.6}
 @media(max-width:680px){.agent-tools-config-card{padding:15px}.agent-tools-config-head{flex-direction:column}.agent-tool-config-row{flex-direction:column}.agent-tool-config-control{display:flex;align-items:center;justify-items:start}}
+
+
+/* Inbox search and channel controls */
+.inbox-filters{display:grid;gap:8px;padding:12px;border-bottom:1px solid #edf0f1;background:#fcfdfd}
+.inbox-filters>input,.inbox-filter-row select{width:100%;height:34px;min-width:0;border:1px solid #e2e8e9;border-radius:7px;background:#fff;padding:0 9px;color:#40545c;font:inherit;font-size:10px;outline:none}
+.inbox-filters>input:focus,.inbox-filter-row select:focus{border-color:#78a991}
+.inbox-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.inbox-filters>.secondary-button{justify-self:start;padding:8px 11px;font-size:9px}
+@media(max-width:680px){.inbox-filters{gap:7px}.inbox-filter-row{grid-template-columns:1fr 1fr}}
