@@ -18,7 +18,7 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
       END IF;
     END $$;`);
     await setup.query(`
-      CREATE TABLE public.plans(plan_key text PRIMARY KEY, features jsonb NOT NULL DEFAULT '{}'::jsonb, is_active boolean NOT NULL DEFAULT true);\n      CREATE TABLE public.workspaces(id uuid PRIMARY KEY, name text NOT NULL, plan_key text NOT NULL);
+      CREATE TABLE public.plans(plan_key text PRIMARY KEY, features jsonb NOT NULL DEFAULT '{}'::jsonb, is_active boolean NOT NULL DEFAULT true);\n      CREATE TABLE public.workspaces(id uuid PRIMARY KEY, name text NOT NULL, plan_key text NOT NULL, deleted_at timestamptz);
       CREATE TABLE public.agents(
         id uuid PRIMARY KEY, workspace_id uuid NOT NULL REFERENCES public.workspaces(id),
         settings jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT now(),
