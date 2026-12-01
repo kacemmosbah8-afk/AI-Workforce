@@ -46,6 +46,14 @@ export async function GET(_: Request, { params }: Context) {
       [workspaceId, id],
     );
     if (!agent.rows[0]) return { missing: true as const };
+    const member = await client.query(
+      `select role from public.workspace_members
+        where workspace_id=$1
+          and user_id::text=current_setting('app.user_id',true)
+          and status='active'
+        limit 1`,
+      [workspaceId],
+    );
     const rows = await client.query(
       `select id, tool_key,
               case when status in ('pending','approved') and expires_at <= now() then 'expired' else status end as status,
@@ -56,11 +64,11 @@ export async function GET(_: Request, { params }: Context) {
         limit 50`,
       [workspaceId, id],
     );
-    return { missing: false as const, approvals: rows.rows };
+    return { missing: false as const, can_approve: ["owner", "admin"].includes(member.rows[0]?.role), approvals: rows.rows };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
   if (result.missing) return Response.json({ error: "Employee not found." }, { status: 404, headers: privateHeaders });
-  return Response.json({ approvals: result.approvals }, { headers: privateHeaders });
+  return Response.json({ approvals: result.approvals, can_approve: result.can_approve }, { headers: privateHeaders });
 }
 
 export async function POST(request: Request, { params }: Context) {
