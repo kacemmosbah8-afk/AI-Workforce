@@ -109,6 +109,8 @@ export async function POST(request: Request, { params }: Context) {
   });
   if (agent === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!agent.agent) return Response.json({ error: "Employee or saved configuration not found." }, { status: 404 });
+  const employee = agent.agent;
+  const knowledgeContext = agent.knowledge.map((source: { title: string; chunk_index: number; content: string }) => ({ title: source.title, chunk_index: source.chunk_index, content: source.content }));
   if (typeof employee.instructions !== "string" || employee.instructions.trim().length < 40) {
     return Response.json({ error: "Save clear operating instructions before testing this employee." }, { status: 409 });
   }
@@ -120,12 +122,12 @@ export async function POST(request: Request, { params }: Context) {
   if (!config) {
     await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_GATEWAY_NOT_CONFIGURED", message: "Live AI testing is not configured. The platform administrator must connect the runtime." });
     return Response.json({
-    error: "Live AI testing is not configured for this environment.",
-    code: "AI_GATEWAY_NOT_CONFIGURED",
-    recovery: "The platform administrator must connect the AI runtime. Customers do not need to configure API keys.",
-  }, { status: 503 });
-  const employee = agent.agent;
-  const knowledgeContext = agent.knowledge.map((source: { title: string; chunk_index: number; content: string }) => ({ title: source.title, chunk_index: source.chunk_index, content: source.content }));
+      error: "Live AI testing is not configured for this environment.",
+      code: "AI_GATEWAY_NOT_CONFIGURED",
+      run_id: runId,
+      recovery: "The platform administrator must connect the AI runtime. Customers do not need to configure API keys.",
+    }, { status: 503 });
+  }
 
   try {
     const catalog = await gatewayRequest<{ data?: GatewayModel[] }>(`${config.base}/v1/models`, config.token);
