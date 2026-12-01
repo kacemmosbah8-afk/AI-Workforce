@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 
-type Agent = {
+type Version = { id: string; version_number: number; model_name: string | null; created_at: string; is_published: boolean };\n\ntype Agent = {
   id: string;
   name: string;
   description: string | null;
@@ -39,7 +39,7 @@ export default function AgentSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState("");\n  const [versions, setVersions] = useState<Version[]>([]);\n  const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);\n  const [restoring, setRestoring] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -50,7 +50,7 @@ export default function AgentSettingsPage() {
         if (!response.ok) throw new Error(data.error || "Could not load employee");
         if (!live) return;
         const a: Agent = data.agent;
-        setAgent(a);
+        setAgent(a);\n        const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`);\n        if (historyResponse.ok) { const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null); }
         setName(a.name || "");
         setDescription(a.description || "");
         setInstructions(a.instructions || "");
@@ -110,7 +110,7 @@ export default function AgentSettingsPage() {
     } finally { setSaving(false); }
   }
 
-  async function archive() {
+  async function restoreVersion(versionId: string) {\n    if (!window.confirm("Restore this version? A new version will be created; existing history will remain unchanged.")) return;\n    setRestoring(versionId); setError(""); setMessage("");\n    try {\n      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version_id: versionId }) });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Could not restore version");\n      const refreshed = await fetch(`/api/agents/${encodeURIComponent(id)}`);\n      const current = await refreshed.json();\n      if (!refreshed.ok) throw new Error(current.error || "Version restored, but employee could not be refreshed");\n      const a: Agent = current.agent; setAgent(a); setName(a.name || ""); setDescription(a.description || ""); setInstructions(a.instructions || ""); setTone(String(a.personality?.tone || "professional")); setLanguage(String(a.personality?.language || "auto")); setModel(a.model_name || "gpt-5-mini"); setTemperature(Number(a.temperature ?? 0.4)); setTokens(Number(a.max_output_tokens ?? 500)); setStatus(a.status || "draft");\n      const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`); const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null);\n      setMessage("Version restored. A new version was created from the selected snapshot.");\n    } catch (e) { setError(e instanceof Error ? e.message : "Could not restore version"); } finally { setRestoring(null); }\n  }\n\n  async function archive() {
     if (!window.confirm("Archive this employee? It will disappear from the active team list.")) return;
     setSaving(true); setError("");
     try {
@@ -180,7 +180,7 @@ export default function AgentSettingsPage() {
           <section className="agent-settings-card compact">
             <div className="agent-card-heading"><div><span>04</span><h2>Lifecycle</h2></div><p>Control whether this employee is available to work.</p></div>
             <label className="agent-field">Employee status<select value={status} onChange={e => setStatus(e.target.value)}><option value="draft">Draft</option><option value="active">Active</option><option value="paused">Paused</option></select></label>
-            <div className="agent-version-note"><b>Configuration versioning</b><p>Saving instructions, personality or model settings records a new configuration version. Full version history and one-click rollback are being added as a separate capability.</p></div>
+            <div className="agent-version-note"><b>Configuration history</b><p>Every saved configuration is preserved. Restoring a snapshot creates a new version instead of overwriting history.</p></div>\n            <div className="agent-history-list"><div className="agent-history-title">Version history <span>{versions.length} versions</span></div>{versions.length === 0 ? <p className="agent-history-empty">No saved versions yet.</p> : versions.map(version => <div className="agent-history-row" key={version.id}><div><b>Version {version.version_number}</b><small>{new Date(version.created_at).toLocaleString()} · {version.model_name || "Default model"}{version.id === currentVersionId ? " · Current" : ""}</small></div>{version.id !== currentVersionId && <button type="button" className="agent-button" disabled={!!restoring || saving} onClick={() => restoreVersion(version.id)}>{restoring === version.id ? "Restoring…" : "Restore"}</button>}</div>)}</div>
           </section>
 
           <div className="agent-save-bar">
@@ -200,7 +200,7 @@ export default function AgentSettingsPage() {
         .agent-form-grid input:disabled{background:#f6f8f9;color:#7d8990}.agent-form-grid small{font-size:10px;line-height:1.5;color:#8a969e;font-weight:400}.agent-instructions{line-height:1.65;resize:vertical;min-height:180px}.agent-field{display:block}.agent-field textarea{margin-top:9px;resize:vertical}.agent-range{padding:0!important;accent-color:#315b70}.agent-range-value{float:right;color:#315b70}
         .agent-button{border:1px solid #dce4e8;background:white;color:#3d5663;border-radius:7px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer}.agent-button.primary{background:#294a5b;border-color:#294a5b;color:white}.agent-button.danger{color:#a04e4e;border-color:#eadada}.agent-button:disabled{opacity:.55;cursor:wait}
         .agent-save-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}.agent-save-bar>div{display:flex;gap:9px}.agent-alert{border-radius:8px;padding:12px 15px;font-size:12px;margin:12px 0}.agent-alert.error{background:#fff2f0;color:#9d4841;border:1px solid #f0d5d1}.agent-alert.success{background:#eef7f1;color:#287a60;border:1px solid #d5eadc}
-        .agent-version-note{margin-top:22px;padding:15px 17px;border-radius:8px;background:#f4f7f8}.agent-version-note b{font-size:12px}.agent-version-note p{font-size:11px;color:#7c8991;line-height:1.6;margin:6px 0 0}.agent-settings-loading{max-width:980px;margin:15vh auto;color:#77858e}
+        .agent-history-list{margin-top:18px;border:1px solid #e8edef;border-radius:9px;overflow:hidden}.agent-history-title{display:flex;justify-content:space-between;padding:13px 15px;font-size:12px;font-weight:700;background:#f8fafb}.agent-history-title span{font-size:10px;color:#83919a;font-weight:500}.agent-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-top:1px solid #edf0f2}.agent-history-row b{display:block;font-size:12px}.agent-history-row small{display:block;color:#87939b;font-size:10px;margin-top:5px}.agent-history-empty{padding:0 15px;color:#87939b;font-size:11px}.agent-version-note{margin-top:22px;padding:15px 17px;border-radius:8px;background:#f4f7f8}.agent-version-note b{font-size:12px}.agent-version-note p{font-size:11px;color:#7c8991;line-height:1.6;margin:6px 0 0}.agent-settings-loading{max-width:980px;margin:15vh auto;color:#77858e}
         @media(max-width:700px){.agent-settings-shell{padding:23px 14px 45px}.agent-settings-heading{align-items:flex-start;flex-direction:column}.agent-settings-heading h1{font-size:26px}.agent-settings-card{padding:20px 17px}.agent-form-grid{grid-template-columns:1fr}.agent-form-grid .full{grid-column:auto}.agent-save-bar{align-items:stretch;flex-direction:column-reverse}.agent-save-bar>div{justify-content:flex-end}.agent-heading-actions{width:100%}}
       `}</style>
     </main>
