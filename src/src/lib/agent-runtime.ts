@@ -223,7 +223,7 @@ export async function makeReply(
           body: JSON.stringify({
             model,
             messages: [
-              { role: "system", content: [agent.system, "You have received the actual results of employee tool calls. Report an action as completed only when its tool result status is succeeded. A pending_approval or approved_not_executed result is NOT completed. If a tool failed, explain that it was not completed and offer a safe next step."].join("\n\n") },
+              { role: "system", content: [agent.system, toolInstructions, conversationContext, customerContext, "You have received the actual results of employee tool calls. Report an action as completed only when its tool result status is succeeded. A pending_approval or approved_not_executed result is NOT completed. If a tool failed, explain that it was not completed and offer a safe next step."].filter(Boolean).join("\n\n") },
               ...conversationMessages,
               { role: "assistant", content: assistant?.content ?? null, tool_calls: toolCalls.map((call, index) => ({ id: call.id || "tool_" + index, type: "function", function: call.function })) },
               ...toolResults,
