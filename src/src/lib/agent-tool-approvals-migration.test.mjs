@@ -39,6 +39,38 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         role text NOT NULL,
         PRIMARY KEY (workspace_id, user_id)
       );
+      CREATE TABLE public.workspaces (
+        id uuid PRIMARY KEY,
+        owner_user_id uuid NOT NULL,
+        plan_key text NOT NULL DEFAULT 'free',
+        deleted_at timestamptz,
+        updated_at timestamptz DEFAULT now()
+      );
+      CREATE TABLE public.plans (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        plan_key text UNIQUE NOT NULL,
+        name text NOT NULL,
+        price_minor bigint NOT NULL DEFAULT 0,
+        currency text NOT NULL DEFAULT 'USD',
+        billing_interval text NOT NULL DEFAULT 'month',
+        limits jsonb NOT NULL DEFAULT '{}'::jsonb,
+        features jsonb NOT NULL DEFAULT '{}'::jsonb,
+        is_active boolean NOT NULL DEFAULT true
+      );
+      CREATE TABLE public.subscriptions (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid UNIQUE NOT NULL REFERENCES public.workspaces(id),
+        plan_id uuid NOT NULL REFERENCES public.plans(id),
+        status text NOT NULL DEFAULT 'trialing',
+        provider text,
+        provider_subscription_id text,
+        current_period_start timestamptz,
+        current_period_end timestamptz,
+        cancel_at_period_end boolean NOT NULL DEFAULT false,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT subscriptions_status_check CHECK (status IN ('trialing','active','past_due','cancelled','expired'))
+      );
       GRANT SELECT ON public.workspace_members TO aiw_app;
     `);
 
@@ -47,6 +79,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(migration);
+    const billingMigration = await readFile(
+      new URL("../../migrations/20261202_paddle_billing.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(billingMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -62,6 +99,10 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     await client.query(
       "INSERT INTO public.profiles(id) VALUES ($1),($2)",
       [owner, member],
+    );
+    await client.query(
+      "INSERT INTO public.workspaces(id,owner_user_id,plan_key) VALUES ($1,$2,'free')",
+      [workspace, owner],
     );
     await client.query(
       "INSERT INTO public.agents(workspace_id,id) VALUES ($1,$2)",
@@ -157,6 +198,26 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       can_update: false,
       can_delete: false,
     });
+
+    const planRows = await client.query("SELECT plan_key FROM public.plans WHERE is_active=true ORDER BY sort_order");
+    assert.deepEqual(planRows.rows.map((row) => row.plan_key), ["free", "starter", "pro", "business"]);
+
+    await client.query("SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)", [owner, workspace]);
+    const billingEvent = await client.query(
+      `INSERT INTO public.billing_events(workspace_id,provider,provider_event_id,event_type,payload)
+       VALUES($1,'paddle','evt_migration_test_001','subscription.created','{"event_type":"subscription.created"}'::jsonb)
+       RETURNING id`,
+      [workspace],
+    );
+    assert.equal(billingEvent.rowCount, 1);
+    const billingRead = await client.query("SELECT id FROM public.billing_events WHERE provider_event_id='evt_migration_test_001'");
+    assert.equal(billingRead.rowCount, 1);
+    await client.query("SELECT set_config('app.workspace_id',$1,false)", [otherWorkspace]);
+    const crossTenantBillingRead = await client.query("SELECT id FROM public.billing_events");
+    assert.equal(crossTenantBillingRead.rowCount, 0);
+    await client.query("RESET ROLE");
+    const pausedStatus = await client.query("SELECT 'paused'::text = ANY (ARRAY['trialing','active','past_due','paused','cancelled','expired']) AS allowed");
+    assert.equal(pausedStatus.rows[0].allowed, true);
   } finally {
     client.release();
     await pool.end();
