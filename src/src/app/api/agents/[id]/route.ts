@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { updateAgent } from "@/lib/agent-update";
+import { getAgentReadiness } from "@/lib/agent-readiness";
 
 export const runtime = "nodejs";
 
@@ -89,10 +90,19 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "No supported fields to update" }, { status: 400 });
   }
 
-  const result = await tenant((client, workspaceId) => updateAgent(client, workspaceId, id, patch));
+  const result = await tenant(async (client, workspaceId) => {
+    if (patch.status === "active") {
+      const readiness = await getAgentReadiness(client, workspaceId, id);
+      if (!readiness) return { kind: "missing" as const };
+      if (!readiness.ready) return { kind: "blocked" as const, readiness };
+    }
+    const agent = await updateAgent(client, workspaceId, id, patch);
+    return agent ? { kind: "updated" as const, agent } : { kind: "missing" as const };
+  });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!result) return Response.json({ error: "Employee not found" }, { status: 404 });
-  return Response.json({ agent: result });
+  if (result.kind === "missing") return Response.json({ error: "Employee not found" }, { status: 404 });
+  if (result.kind === "blocked") return Response.json({ error: "Employee is not ready to activate", readiness: result.readiness }, { status: 409 });
+  return Response.json({ agent: result.agent });
 }
 
 export async function DELETE(_: Request, { params }: Context) {
