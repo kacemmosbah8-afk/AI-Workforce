@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { recordUsage } from "./usage.ts";
+import { assertPlanLimit, recordUsage } from "./usage.ts";
 import { getAgentContext } from "./agent-context.ts";
 import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "./agent-tool-schemas.ts";
 import { hashAgentToolInput } from "./agent-tool-adapters.ts";
@@ -52,6 +52,10 @@ export async function makeReply(
   const customerContext = contact.rows[0]
     ? `Current customer profile: ${JSON.stringify(contact.rows[0])}`
     : "";
+
+  await assertPlanLimit(client, workspaceId, "ai_requests_per_month", "ai_requests", 1);
+  const estimatedTokens = Math.ceil((agent.system.length + message.length) / 4) + 500;
+  await assertPlanLimit(client, workspaceId, "ai_tokens_per_month", "ai_tokens", estimatedTokens);
 
   const model = agent.model && agent.model !== "gpt-4.1-mini"
     ? agent.model
