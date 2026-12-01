@@ -115,15 +115,26 @@ export async function POST(request: Request) {
 
           // A duplicate delivery may retry a previously failed event. Claiming is atomic.
           await pool.query(
-            "update public.webhook_events set status='failed' where provider='whatsapp' and status='processing' and received_at < now()-interval '5 minutes'",
+            `update public.webhook_events
+                set status=case when attempt_count>=5 then 'dead_letter' else 'failed' end,
+                    processing_started_at=null,
+                    last_error='Processing lease expired',
+                    next_attempt_at=now()
+              where provider='whatsapp' and status='processing'
+                and processing_started_at < now()-interval '5 minutes'`,
           );
           const claimed = await pool.query(
             `update public.webhook_events
-                set status='processing'
+                set status='processing',
+                    attempt_count=attempt_count+1,
+                    processing_started_at=now(),
+                    last_error=null
               where provider='whatsapp'
                 and external_event_id=$1
                 and status in ('received','failed')
-              returning id`,
+                and attempt_count<5
+                and next_attempt_at<=now()
+              returning id,attempt_count`,
             [String(message.id)],
           );
           if (!claimed.rows[0]) {
@@ -139,7 +150,7 @@ export async function POST(request: Request) {
 
           if (typeof message?.text?.body !== "string" || !message.text.body.trim()) {
             await pool.query(
-              "update public.webhook_events set status='ignored',processed_at=now() where id=$1 and status='processing'",
+              "update public.webhook_events set status='ignored',processed_at=now(),processing_started_at=null where id=$1 and status='processing'",
               [claimed.rows[0].id],
             );
             continue;
@@ -148,12 +159,17 @@ export async function POST(request: Request) {
           try {
             await inbound(value, message);
             await pool.query(
-              "update public.webhook_events set status='processed',processed_at=now() where id=$1 and status='processing'",
+              "update public.webhook_events set status='processed',processed_at=now(),processing_started_at=null,last_error=null where id=$1 and status='processing'",
               [claimed.rows[0].id],
             );
           } catch (error) {
             await pool.query(
-              "update public.webhook_events set status='failed' where id=$1 and status='processing'",
+              `update public.webhook_events
+                  set status=case when attempt_count>=5 then 'dead_letter' else 'failed' end,
+                      processing_started_at=null,
+                      last_error='Inbound processing failed',
+                      next_attempt_at=now()+make_interval(mins => least(30, power(2,attempt_count)::int))
+                where id=$1 and status='processing'`,
               [claimed.rows[0].id],
             );
             throw error;
