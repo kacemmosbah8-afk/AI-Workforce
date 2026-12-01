@@ -19,10 +19,13 @@ CREATE TABLE IF NOT EXISTS public.agent_test_cases (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT agent_test_cases_agent_fk FOREIGN KEY (workspace_id, agent_id)
     REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
-  CONSTRAINT agent_test_cases_workspace_id_id_key UNIQUE (workspace_id,id)
+  CONSTRAINT agent_test_cases_workspace_id_id_key UNIQUE (workspace_id,id),
+  CONSTRAINT agent_test_cases_workspace_agent_id_key UNIQUE (workspace_id,agent_id,id)
 );
 
 ALTER TABLE public.agent_test_cases ADD COLUMN IF NOT EXISTS knowledge_query text;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_versions_workspace_agent_id ON public.agent_versions(workspace_id,agent_id,id);
 
 CREATE INDEX IF NOT EXISTS idx_agent_test_cases_agent
   ON public.agent_test_cases(workspace_id,agent_id,enabled,severity);
@@ -38,7 +41,8 @@ CREATE TABLE IF NOT EXISTS public.agent_test_suites (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT agent_test_suites_agent_fk FOREIGN KEY (workspace_id,agent_id)
     REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
-  CONSTRAINT agent_test_suites_workspace_id_id_key UNIQUE (workspace_id,id)
+  CONSTRAINT agent_test_suites_workspace_id_id_key UNIQUE (workspace_id,id),
+  CONSTRAINT agent_test_suites_workspace_agent_id_key UNIQUE (workspace_id,agent_id,id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_test_suites_agent
@@ -46,13 +50,14 @@ CREATE INDEX IF NOT EXISTS idx_agent_test_suites_agent
 
 CREATE TABLE IF NOT EXISTS public.agent_test_suite_cases (
   workspace_id uuid NOT NULL,
+  agent_id uuid NOT NULL,
   suite_id uuid NOT NULL,
   case_id uuid NOT NULL,
   position integer NOT NULL DEFAULT 0 CHECK (position >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (workspace_id,suite_id,case_id),
-  FOREIGN KEY (workspace_id,suite_id) REFERENCES public.agent_test_suites(workspace_id,id) ON DELETE CASCADE,
-  FOREIGN KEY (workspace_id,case_id) REFERENCES public.agent_test_cases(workspace_id,id) ON DELETE CASCADE
+  FOREIGN KEY (workspace_id,agent_id,suite_id) REFERENCES public.agent_test_suites(workspace_id,agent_id,id) ON DELETE CASCADE,
+  FOREIGN KEY (workspace_id,agent_id,case_id) REFERENCES public.agent_test_cases(workspace_id,agent_id,id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_test_suite_cases_order
@@ -81,12 +86,12 @@ CREATE TABLE IF NOT EXISTS public.agent_test_runs (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT agent_test_runs_agent_fk FOREIGN KEY (workspace_id,agent_id)
     REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
-  CONSTRAINT agent_test_runs_candidate_version_fk FOREIGN KEY (workspace_id,candidate_version_id)
-    REFERENCES public.agent_versions(workspace_id,id),
-  CONSTRAINT agent_test_runs_baseline_version_fk FOREIGN KEY (workspace_id,baseline_version_id)
-    REFERENCES public.agent_versions(workspace_id,id),
-  CONSTRAINT agent_test_runs_suite_fk FOREIGN KEY (workspace_id,suite_id)
-    REFERENCES public.agent_test_suites(workspace_id,id),
+  CONSTRAINT agent_test_runs_candidate_version_fk FOREIGN KEY (workspace_id,agent_id,candidate_version_id)
+    REFERENCES public.agent_versions(workspace_id,agent_id,id),
+  CONSTRAINT agent_test_runs_baseline_version_fk FOREIGN KEY (workspace_id,agent_id,baseline_version_id)
+    REFERENCES public.agent_versions(workspace_id,agent_id,id),
+  CONSTRAINT agent_test_runs_suite_fk FOREIGN KEY (workspace_id,agent_id,suite_id)
+    REFERENCES public.agent_test_suites(workspace_id,agent_id,id),
   CONSTRAINT agent_test_runs_workspace_id_id_key UNIQUE (workspace_id,id)
 );
 
@@ -121,10 +126,10 @@ CREATE TABLE IF NOT EXISTS public.agent_test_results (
     REFERENCES public.agent_test_runs(workspace_id,id) ON DELETE CASCADE,
   CONSTRAINT agent_test_results_agent_fk FOREIGN KEY (workspace_id,agent_id)
     REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
-  CONSTRAINT agent_test_results_case_fk FOREIGN KEY (workspace_id,case_id)
-    REFERENCES public.agent_test_cases(workspace_id,id) ON DELETE SET NULL (case_id),
-  CONSTRAINT agent_test_results_version_fk FOREIGN KEY (workspace_id,version_id)
-    REFERENCES public.agent_versions(workspace_id,id)
+  CONSTRAINT agent_test_results_case_fk FOREIGN KEY (workspace_id,agent_id,case_id)
+    REFERENCES public.agent_test_cases(workspace_id,agent_id,id) ON DELETE SET NULL (case_id),
+  CONSTRAINT agent_test_results_version_fk FOREIGN KEY (workspace_id,agent_id,version_id)
+    REFERENCES public.agent_versions(workspace_id,agent_id,id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_test_results_run
@@ -210,10 +215,10 @@ CREATE TABLE IF NOT EXISTS public.agent_quality_alerts (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT agent_quality_alerts_agent_fk FOREIGN KEY (workspace_id,agent_id)
     REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
-  CONSTRAINT agent_quality_alerts_baseline_fk FOREIGN KEY (workspace_id,baseline_version_id)
-    REFERENCES public.agent_versions(workspace_id,id),
-  CONSTRAINT agent_quality_alerts_candidate_fk FOREIGN KEY (workspace_id,candidate_version_id)
-    REFERENCES public.agent_versions(workspace_id,id),
+  CONSTRAINT agent_quality_alerts_baseline_fk FOREIGN KEY (workspace_id,agent_id,baseline_version_id)
+    REFERENCES public.agent_versions(workspace_id,agent_id,id),
+  CONSTRAINT agent_quality_alerts_candidate_fk FOREIGN KEY (workspace_id,agent_id,candidate_version_id)
+    REFERENCES public.agent_versions(workspace_id,agent_id,id),
   CONSTRAINT agent_quality_alerts_workspace_id_id_key UNIQUE (workspace_id,id)
 );
 
