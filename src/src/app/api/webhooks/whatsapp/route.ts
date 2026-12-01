@@ -126,7 +126,16 @@ export async function POST(request: Request) {
               returning id`,
             [String(message.id)],
           );
-          if (!claimed.rows[0]) continue;
+          if (!claimed.rows[0]) {
+            const state = await pool.query(
+              "select status from public.webhook_events where provider='whatsapp' and external_event_id=$1 limit 1",
+              [String(message.id)],
+            );
+            if (state.rows[0]?.status === "processing") {
+              throw new Error("WhatsApp event is already being processed.");
+            }
+            continue;
+          }
 
           if (typeof message?.text?.body !== "string" || !message.text.body.trim()) {
             await pool.query(
