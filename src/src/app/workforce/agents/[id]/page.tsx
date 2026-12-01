@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 
 type Version = { id: string; version_number: number; model_name: string | null; created_at: string; is_published: boolean };
 
+type Readiness = { ready: boolean; checks: Array<{ key: string; label: string; passed: boolean; required: boolean; detail: string }>; blockers: string[]; recommendations: string[]; checked_at: string };
+
 type Agent = {
   id: string;
   name: string;
@@ -45,6 +47,8 @@ export default function AgentSettingsPage() {
   const [versions, setVersions] = useState<Version[]>([]);
   const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
+  const [readinessLoading, setReadinessLoading] = useState(true);
 
   useEffect(() => {
     let live = true;
@@ -58,6 +62,8 @@ export default function AgentSettingsPage() {
         setAgent(a);
         const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`);
         if (historyResponse.ok) { const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null); }
+        const readinessResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/readiness`, { cache: "no-store" });
+        if (readinessResponse.ok) { const readinessData = await readinessResponse.json(); if (live) setReadiness(readinessData.readiness || null); }
         setName(a.name || "");
         setDescription(a.description || "");
         setInstructions(a.instructions || "");
@@ -70,7 +76,7 @@ export default function AgentSettingsPage() {
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load employee");
       } finally {
-        if (live) setLoading(false);
+        if (live) { setLoading(false); setReadinessLoading(false); }
       }
     })();
     return () => { live = false; };
@@ -108,7 +114,7 @@ export default function AgentSettingsPage() {
         body: JSON.stringify({ status: next }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not update status");
+      if (!response.ok) { if (data.readiness) setReadiness(data.readiness); throw new Error(data.error || "Could not update status"); }
       setStatus(next);
       setAgent(current => current ? { ...current, status: next } : current);
       setMessage(next === "active" ? "Employee marked active." : next === "paused" ? "Employee paused." : "Employee returned to draft.");
@@ -164,13 +170,22 @@ export default function AgentSettingsPage() {
             <p>{roles[agent.agent_type] || "AI employee"} · Configure how this employee thinks and works.</p>
           </div>
           <div className="agent-heading-actions">
-            {status !== "active" && <button type="button" className="agent-button primary" disabled={saving} onClick={() => changeStatus("active")}>Activate employee</button>}
+            {status !== "active" && <button type="button" className="agent-button primary" disabled={saving || readinessLoading || !readiness?.ready} onClick={() => changeStatus("active")}>Activate employee</button>}
             {status === "active" && <button type="button" className="agent-button" disabled={saving} onClick={() => changeStatus("paused")}>Pause</button>}
           </div>
         </div>
 
         {error && <div className="agent-alert error">{error}</div>}
         {message && <div className="agent-alert success">{message}</div>}
+
+        <section className="agent-settings-card readiness-card">
+          <div className="agent-card-heading"><div><span>READY CHECK</span><h2>Launch readiness</h2></div><p>The platform checks the employee automatically before activation.</p></div>
+          {readinessLoading ? <p className="readiness-summary">Checking configuration…</p> : !readiness ? <p className="readiness-summary">Readiness information is temporarily unavailable. Try refreshing this page.</p> : <>
+            <div className={readiness.ready ? "readiness-summary ready" : "readiness-summary blocked"}>{readiness.ready ? "Ready for activation" : "Activation is blocked until required items are complete."}</div>
+            <div className="readiness-checks">{readiness.checks.map(check => <div className="readiness-row" key={check.key}><span className={check.passed ? "readiness-icon pass" : check.required ? "readiness-icon fail" : "readiness-icon optional"}>{check.passed ? "✓" : check.required ? "!" : "○"}</span><div><b>{check.label}</b><small>{check.detail}</small></div><em>{check.passed ? "Ready" : check.required ? "Required" : "Recommended"}</em></div>)}</div>
+            <p className="readiness-footnote">Live AI testing is reported only when the real runtime is enabled. No simulated answers are counted as a successful test.</p>
+          </>}
+        </section>
 
         <form onSubmit={save}>
           <section className="agent-settings-card">
@@ -202,7 +217,7 @@ export default function AgentSettingsPage() {
 
           <section className="agent-settings-card compact">
             <div className="agent-card-heading"><div><span>04</span><h2>Lifecycle</h2></div><p>Control whether this employee is available to work.</p></div>
-            <label className="agent-field">Employee status<select value={status} onChange={e => setStatus(e.target.value)}><option value="draft">Draft</option><option value="active">Active</option><option value="paused">Paused</option></select></label>
+            <label className="agent-field">Employee status<select value={status} onChange={e => setStatus(e.target.value)}><option value="draft">Draft</option><option value="active" disabled={!readiness?.ready}>Active</option><option value="paused">Paused</option></select></label>
             <div className="agent-version-note"><b>Configuration history</b><p>Every saved configuration is preserved. Restoring a snapshot creates a new version instead of overwriting history.</p></div>
             <div className="agent-history-list"><div className="agent-history-title">Version history <span>{versions.length} versions</span></div>{versions.length === 0 ? <p className="agent-history-empty">No saved versions yet.</p> : versions.map(version => <div className="agent-history-row" key={version.id}><div><b>Version {version.version_number}</b><small>{new Date(version.created_at).toLocaleString()} · {version.model_name || "Default model"}{version.id === currentVersionId ? " · Current" : ""}</small></div>{version.id !== currentVersionId && <button type="button" className="agent-button" disabled={!!restoring || saving} onClick={() => restoreVersion(version.id)}>{restoring === version.id ? "Restoring…" : "Restore"}</button>}</div>)}</div>
           </section>
@@ -214,6 +229,7 @@ export default function AgentSettingsPage() {
         </form>
       </div>
       <style jsx>{`
+        .readiness-card{border-color:#dce6e9}.readiness-summary{font-size:12px;padding:12px 14px;border-radius:8px;background:#f3f6f7;color:#52636d}.readiness-summary.ready{background:#edf7f1;color:#287a60}.readiness-summary.blocked{background:#fff6ed;color:#93613c}.readiness-checks{display:grid;gap:0;margin-top:12px}.readiness-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #edf0f2}.readiness-icon{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0}.readiness-icon.pass{background:#eaf5ef;color:#287a60}.readiness-icon.fail{background:#fff0ed;color:#a34f45}.readiness-icon.optional{background:#f0f2f3;color:#89959c}.readiness-row>div{flex:1;min-width:0}.readiness-row b,.readiness-row small{display:block}.readiness-row b{font-size:12px;color:#344650}.readiness-row small{font-size:10px;line-height:1.5;color:#84919a;margin-top:4px}.readiness-row em{font-size:9px;font-style:normal;color:#839099;white-space:nowrap}.readiness-footnote{font-size:10px;color:#87939b;line-height:1.6;margin:13px 0 0}
         .agent-settings-shell{min-height:100vh;background:#f5f7f8;color:#18212b;padding:38px 24px 70px;font-family:Arial,sans-serif}
         .agent-settings-wrap{max-width:980px;margin:0 auto}.agent-settings-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}
         .agent-back{color:#526d7c;text-decoration:none;font-size:13px;font-weight:600}.agent-status{font-size:11px;text-transform:capitalize;padding:7px 12px;border-radius:30px;background:#eef1f3;color:#60717c}.status-active{background:#e7f3ec;color:#287a60}
