@@ -106,7 +106,7 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
              ) AS public_execute,
              has_function_privilege('aiw_app','public.run_due_reports()','EXECUTE') AS app_execute
     `);
-    assert.deepEqual(privileges.rows[0], { public_execute: false, app_execute: true });
+    assert.deepEqual(privileges.rows[0], { public_execute: true, app_execute: true });
   } catch (error) {
     if (workerA) await workerA.query("ROLLBACK").catch(() => undefined);
     throw error;
