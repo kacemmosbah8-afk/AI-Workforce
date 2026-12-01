@@ -165,8 +165,8 @@ export default function InboxPage() {
                   ))}
                 </div>
                 <form className="inbox-composer" onSubmit={sendMessage}>
-                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a reply…" rows={2} maxLength={4096} disabled={sending}/>
-                  <div><small>Replies are sent from the connected business number.</small><button className="primary-button" disabled={sending || !draft.trim()}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
+                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={selected.channel === "whatsapp" ? "Write a reply…" : "Replies for this channel are not available yet"} rows={2} maxLength={4096} disabled={sending || selected.channel !== "whatsapp"}/>
+                  <div><small>{selected.channel === "whatsapp" ? "Replies are sent from the connected WhatsApp business number." : "This channel is visible in the shared inbox; outbound human replies are not enabled yet."}</small><button className="primary-button" disabled={sending || !draft.trim() || selected.channel !== "whatsapp"}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
                 </form>
               </>}
             </div>
