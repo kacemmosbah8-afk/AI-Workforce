@@ -183,4 +183,13 @@ CREATE POLICY agent_test_results_tenant_access ON public.agent_test_results
     AND EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.workspace_id=agent_test_results.workspace_id
       AND m.user_id::text=current_setting('app.user_id',true) AND m.status='active'));
 
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_test_cases TO aiw_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_test_suites TO aiw_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.agent_test_suite_cases TO aiw_app;
+GRANT SELECT, INSERT, UPDATE ON public.agent_test_runs TO aiw_app;
+REVOKE DELETE, TRUNCATE ON public.agent_test_runs FROM aiw_app;
+GRANT SELECT, INSERT ON public.agent_test_results TO aiw_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.agent_test_results FROM aiw_app;
+
 COMMIT;
