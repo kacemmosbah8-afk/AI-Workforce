@@ -193,7 +193,7 @@ test("database adapters reject missing or conflicting workspace records before w
   const actorId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   const contactId = "123e4567-e89b-42d3-a456-426614174000";
   const productId = "123e4567-e89b-42d3-a456-426614174001";
-  const missingContactClient = { async query(sql) { return { rows: [] }; } };
+  const missingContactClient = { async query(sql) { if (String(sql).includes("from public.agents where workspace_id=$1 and id=$2")) return { rows: [{ id: agentId }] }; return { rows: [] }; } };
   const missingContactAdapters = createDatabaseAgentToolAdapters(missingContactClient, workspaceId, agentId, actorId);
   await assert.rejects(
     missingContactAdapters["orders.create"].execute({ contact_id: contactId, items: [{ product_id: productId, quantity: 1 }], shipping_minor: 0 }),
