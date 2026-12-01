@@ -64,6 +64,8 @@ function parseEvaluation(raw: string): { score: number; passed: boolean; summary
 
 export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 4096) return Response.json({ error: "Test request is too large." }, { status: 413 });
   let body: unknown;
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body) || typeof (body as { scenario_id?: unknown }).scenario_id !== "string") {
@@ -115,6 +117,7 @@ export async function POST(request: Request, { params }: Context) {
       "Do not invent company facts, prices, availability, completed actions, or human handoffs.",
       "If information is missing, say so and ask a useful follow-up question.",
       "This is a test only. Do not claim that any real-world action has been performed.",
+      "This test evaluates instruction-following only. Do not claim to have retrieved company knowledge, executed tools, contacted channels, or completed transactions; those systems are not connected to this test run.",
       employee.personality ? `Communication preferences: ${JSON.stringify(employee.personality)}` : "",
     ].filter(Boolean).join("\n");
     const generated = await gatewayRequest<ChatResponse>(`${config.base}/v1/chat/completions`, config.token, {
@@ -161,6 +164,7 @@ export async function POST(request: Request, { params }: Context) {
         evaluation_warning: evaluationWarning,
         model: agent.model_name,
         live_inference: true,
+        test_scope: "instruction_following_only",
         persisted: false,
         tested_at: new Date().toISOString(),
       },
