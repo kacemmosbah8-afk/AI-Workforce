@@ -23,10 +23,10 @@ function gatewayConfig() {
   return { base, token };
 }
 
-async function gatewayRequest<T>(url: string, token: string, init?: RequestInit): Promise<T> {
+async function gatewayRequest<T>(url: string, token: string, init?: RequestInit, timeoutMs = 20000): Promise<T> {
   const response = await fetch(url, {
     ...init,
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { Authorization: `Bearer ${token}`, ...(init?.headers || {}) },
     cache: "no-store",
   });
@@ -163,7 +163,7 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   try {
-    const catalog = await gatewayRequest<{ data?: GatewayModel[] }>(`${config.base}/v1/models`, config.token);
+    const catalog = await gatewayRequest<{ data?: GatewayModel[] }>(`${config.base}/v1/models`, config.token, undefined, 8000);
     const available = (catalog.data || []).some((model) => model.id === employee.model_name && model.enabled === true);
     if (!available) {
       await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_MODEL_UNAVAILABLE", message: "The selected model is not enabled or funded." });
@@ -199,7 +199,7 @@ export async function POST(request: Request, { params }: Context) {
         max_tokens: Math.min(Number(employee.max_output_tokens ?? 500), 700),
         messages: [{ role: "system", content: system }, { role: "user", content: customerMessage }],
       }),
-    });
+    }, 20000);
     const reply = messageText(generated.choices?.[0]?.message?.content);
     if (!reply) {
       await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_EMPTY_RESPONSE", message: "The AI runtime returned an empty response." });
@@ -222,7 +222,7 @@ export async function POST(request: Request, { params }: Context) {
             { role: "user", content: JSON.stringify({ employee: employee.name, scenario: scenario.title, objective: scenario.objective, criteria: scenario.evaluationCriteria, approved_knowledge: knowledgeContext, customer_message: customerMessage, response_language: language, employee_reply: reply }) },
           ],
         }),
-      });
+      }, 15000);
       evaluatorUsage = judged.usage;
       evaluation = parseEvaluation(messageText(judged.choices?.[0]?.message?.content));
       if (!evaluation) evaluationWarning = "The response was generated, but the evaluator returned an unreadable result. Review it manually.";
@@ -273,7 +273,7 @@ export async function POST(request: Request, { params }: Context) {
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const status = Number((error as Error & { status?: number }).status || 0);
-    if (status === 403) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_GATEWAY_CREDITS_UNAVAILABLE", message: "AI Gateway credits or model access are unavailable." }); return Response.json({ error: "AI Gateway credits or model access are unavailable. No simulated response was used.", code: "AI_GATEWAY_CREDITS_UNAVAILABLE", run_id: runId }, { status: 503 }); }
+    if (status === 402 || status === 403) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_GATEWAY_CREDITS_UNAVAILABLE", message: "AI Gateway credits or model access are unavailable." }); return Response.json({ error: "AI Gateway credits or model access are unavailable. No simulated response was used.", code: "AI_GATEWAY_CREDITS_UNAVAILABLE", run_id: runId }, { status: 503 }); }
     if (status === 401 || status === 404) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_GATEWAY_AUTH_ERROR", message: "The AI Gateway credentials or endpoint are invalid." }); return Response.json({ error: "The AI Gateway credentials or endpoint are not valid for this environment.", code: "AI_GATEWAY_AUTH_ERROR", run_id: runId }, { status: 503 }); }
     if (status === 429) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_GATEWAY_RATE_LIMITED", message: "The AI Gateway is rate-limiting requests." }); return Response.json({ error: "The AI Gateway is rate-limiting requests. Please try again shortly.", code: "AI_GATEWAY_RATE_LIMITED", run_id: runId }, { status: 503 }); }
     await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, caseId: typeof requestBody.case_id === "string" ? requestBody.case_id : null, language, customerMessage, code: "AI_TEST_FAILED", message: "The live AI test could not be completed. It was not marked as passed." });
