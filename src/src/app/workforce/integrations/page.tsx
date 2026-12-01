@@ -24,15 +24,15 @@ export default function IntegrationsPage() {
       integrationsResponse.json(), retellResponse.json(),
     ]);
     if ([integrationsResponse, retellResponse].some((response) => !response.ok)) {
-      throw new Error(integrations.error || retell.error || agents.error || "Could not load integrations.");
+      throw new Error(integrations.error || retell.error || "Could not load integrations.");
     }
     setChannels(integrations.channels || []);
     setRetellConfigured(retell.api_key_configured === true);
     setVoiceEmployees(retell.employees || []);
-  }, [agentId]);
+  }, []);
 
   useEffect(() => {
-    void refresh().catch((cause) => setError(cause.message || "Could not load integrations."))
+    void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Could not load integrations."))
       .finally(() => setLoading(false));
   }, [refresh]);
 
