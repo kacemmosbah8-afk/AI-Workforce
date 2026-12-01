@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS public.agent_test_cases (
   category text NOT NULL DEFAULT 'custom',
   customer_message text NOT NULL CHECK (length(btrim(customer_message)) BETWEEN 1 AND 8000),
   customer_message_ar text CHECK (customer_message_ar IS NULL OR length(customer_message_ar) <= 8000),
+  knowledge_query text CHECK (knowledge_query IS NULL OR length(knowledge_query) <= 500),
   expected_behaviors jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(expected_behaviors) = 'array'),
   severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical','high','medium','low')),
   enabled boolean NOT NULL DEFAULT true,
@@ -21,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.agent_test_cases (
   CONSTRAINT agent_test_cases_workspace_id_id_key UNIQUE (workspace_id,id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_agent_test_cases_agent
+ALTER TABLE public.agent_test_cases ADD COLUMN IF NOT EXISTS knowledge_query text;\n\nCREATE INDEX IF NOT EXISTS idx_agent_test_cases_agent
   ON public.agent_test_cases(workspace_id,agent_id,enabled,severity);
 
 CREATE TABLE IF NOT EXISTS public.agent_test_suites (
