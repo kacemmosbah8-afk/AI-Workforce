@@ -28,7 +28,7 @@ export function buildConversationHistory(
   }
   if (!recent.length || recent[recent.length - 1].role !== "user" ||
       recent[recent.length - 1].content !== fallbackMessage.trim()) {
-    recent.push({ role: "user", content: fallbackMessage.trim().slice(0, 4000) });
+    recent.push({ id: undefined, role: "user", content: fallbackMessage.trim().slice(0, 4000) });
   }
   return recent.slice(-Math.max(1, Math.min(limit, 20))).map(({ role, content }) => ({ role, content }));
 }
