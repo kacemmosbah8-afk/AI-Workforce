@@ -42,6 +42,15 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
     items.push({ product_id: productId, quantity });
   }
 
+  if (agentId !== null) {
+    if (!uuid.test(agentId)) throw new OrderValidationError("AI employee identity is invalid.");
+    const agent = await client.query(
+      "select id from public.agents where workspace_id=$1 and id=$2 and deleted_at is null limit 1",
+      [workspaceId, agentId],
+    );
+    if (!agent.rows[0]) throw new OrderValidationError("AI employee not found in this workspace.");
+  }
+
   const contact = await client.query(
     "select id,name,phone from public.contacts where workspace_id=$1 and id=$2 limit 1",
     [workspaceId, contactId],
@@ -96,8 +105,8 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
   }
 
   const order = await client.query(
-    "insert into public.orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11) returning *",
-    [workspaceId, contactId, "ORD-" + randomUUID().slice(0, 8).toUpperCase(), currency, subtotal, shipping, total, customerName, customerPhone, JSON.stringify(address), notes || null],
+    "insert into public.orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes,source,created_by_agent_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13) returning *",
+    [workspaceId, contactId, "ORD-" + randomUUID().slice(0, 8).toUpperCase(), currency, subtotal, shipping, total, customerName, customerPhone, JSON.stringify(address), notes || null, agentId ? "ai_employee" : "manual", agentId],
   );
 
   for (const item of pricedItems) {
