@@ -15,7 +15,9 @@ function isoOrNull(value: unknown) {
 function mapSubscriptionStatus(eventType: string, status: unknown) {
   if (eventType === "subscription.canceled") return "cancelled";
   if (eventType === "subscription.paused") return "paused";
-  if (eventType === "subscription.resumed") return "active";
+  if (eventType === "subscription.resumed" || eventType === "subscription.activated") return "active";
+  if (eventType === "subscription.past_due") return "past_due";
+  if (eventType === "subscription.trialing") return "trialing";
   if (status === "active" || status === "trialing" || status === "past_due" || status === "paused") return status;
   if (status === "canceled" || status === "cancelled") return "cancelled";
   return "expired";
@@ -46,6 +48,9 @@ export async function POST(request: Request) {
   const data = event?.data || {};
   const supported = new Set([
     "subscription.created",
+    "subscription.activated",
+    "subscription.past_due",
+    "subscription.trialing",
     "subscription.updated",
     "subscription.canceled",
     "subscription.paused",
