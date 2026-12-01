@@ -9,17 +9,17 @@ type Field = { name: string; type: "string" | "uuid" | "integer" | "array"; requ
 type Definition = { key: SandboxToolKey; label: string; description: string; fields: Field[] };
 
 export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
-  { key: "crm.contact.update", label: "Update CRM contact", description: "Preview a contact-field update without changing the CRM.", fields: [
+  { key: "crm.contact.update", label: "Update CRM contact", description: "Update a customer contact in the workspace CRM. Automatic execution is available when explicitly enabled by an owner/admin.", fields: [
     { name: "contact_id", type: "uuid", required: true, description: "Existing contact identifier" },
     { name: "name", type: "string", required: false, description: "New contact name" },
     { name: "email", type: "string", required: false, description: "New contact email" },
     { name: "phone", type: "string", required: false, description: "New contact phone" },
   ] },
-  { key: "orders.create", label: "Create order", description: "Preview the order payload; live catalog pricing and totals are deliberately deferred.", fields: [
+  { key: "orders.create", label: "Create order", description: "Create an order using trusted catalog pricing. Owner/admin approval is always required.", fields: [
     { name: "contact_id", type: "uuid", required: true, description: "Customer contact identifier" },
     { name: "items", type: "array", required: true, description: "Items: [{ product_id, quantity }]" },
   ] },
-  { key: "appointments.book", label: "Book appointment", description: "Preview an appointment booking; no calendar or appointment record is changed.", fields: [
+  { key: "appointments.book", label: "Book appointment", description: "Book an appointment after checking for conflicting workspace bookings. Automatic execution requires explicit owner/admin enablement.", fields: [
     { name: "customer_name", type: "string", required: true, description: "Customer name" },
     { name: "contact_id", type: "uuid", required: false, description: "Link to the current workspace customer contact" },
     { name: "service_name", type: "string", required: true, description: "Requested service" },
@@ -27,13 +27,13 @@ export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
     { name: "ends_at", type: "string", required: true, description: "ISO 8601 end timestamp with timezone" },
     { name: "timezone", type: "string", required: true, description: "IANA timezone" },
   ] },
-  { key: "tasks.create", label: "Create task", description: "Preview a task assignment; no task is created.", fields: [
+  { key: "tasks.create", label: "Create task", description: "Create an internal task. Automatic execution requires explicit owner/admin enablement.", fields: [
     { name: "title", type: "string", required: true, description: "Task title" },
     { name: "description", type: "string", required: false, description: "Task details" },
     { name: "due_at", type: "string", required: false, description: "ISO 8601 due timestamp" },
     { name: "assignee_id", type: "uuid", required: false, description: "Workspace member identifier" },
   ] },
-  { key: "conversations.handoff", label: "Human handoff", description: "Preview a handoff request; no conversation is reassigned or changed.", fields: [
+  { key: "conversations.handoff", label: "Human handoff", description: "Hand an active customer conversation to a human. Automatic execution requires explicit owner/admin enablement.", fields: [
     { name: "conversation_id", type: "uuid", required: true, description: "Conversation identifier" },
     { name: "reason", type: "string", required: true, description: "Why a human should take over" },
   ] },
