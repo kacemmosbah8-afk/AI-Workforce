@@ -87,6 +87,23 @@ export async function POST(request: Request) {
         }
         if (change?.field !== "messages") continue;
 
+        for (const providerStatus of value?.statuses || []) {
+          const status = ["sent", "delivered", "read", "failed"].includes(providerStatus?.status)
+            ? providerStatus.status
+            : null;
+          if (!status || typeof providerStatus?.id !== "string") continue;
+          await pool.query(
+            `update public.messages
+                set status=$2,
+                    metadata=metadata || jsonb_build_object(
+                      'provider_status_at',now(),
+                      'provider_errors',$3::jsonb
+                    )
+              where external_message_id=$1 and direction='outbound'`,
+            [providerStatus.id, status, JSON.stringify(providerStatus.errors || [])],
+          );
+        }
+
         const phoneNumberId = String(value?.metadata?.phone_number_id || "");
         for (const message of value?.messages || []) {
           if (!phoneNumberId || !message?.id) continue;
