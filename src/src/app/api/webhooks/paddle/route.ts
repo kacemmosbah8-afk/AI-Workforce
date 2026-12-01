@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     : null;
   const planKey = getPaddlePlanForPrice(priceId) || customPlanKey;
   const status = mapSubscriptionStatus(eventType, data.status);
-  if (!status) throw new Error("Paddle subscription status is unsupported.");
+  if (!status) return Response.json({ received: true, ignored: true, reason: "unsupported_subscription_status" }, { headers });
   const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
 
   const client = await pool.connect();
