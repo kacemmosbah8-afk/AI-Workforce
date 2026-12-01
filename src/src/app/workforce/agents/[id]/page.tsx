@@ -9,6 +9,8 @@ type Version = { id: string; version_number: number; model_name: string | null; 
 type Readiness = { ready: boolean; checks: Array<{ key: string; label: string; passed: boolean; required: boolean; detail: string }>; blockers: string[]; recommendations: string[]; checked_at: string };
 type TestResult = { scenario: { id: string; title: string; objective: string; criteria: string[]; language: string }; customer_message: string; employee_reply: string; evaluation: { score: number; passed: boolean; summary: string; strengths: string[]; issues: string[] } | null; evaluation_warning: string | null; model: string; live_inference: boolean; persisted: boolean; test_scope: string; response_language: string; retrieved_sources: Array<{ title: string; chunk_index: number }>; knowledge_available: boolean; metrics: { latency_ms: number; generation_prompt_tokens: number | null; generation_completion_tokens: number | null; generation_total_tokens: number | null; evaluation_prompt_tokens: number | null; evaluation_completion_tokens: number | null; evaluation_total_tokens: number | null }; tested_at: string };
 
+type TestCase = { id: string; name: string; category: string; customer_message: string; customer_message_ar: string | null; expected_behaviors: string[]; severity: string; enabled: boolean };
+type TestRun = { id: string; status: string; run_type: string; candidate_version_number: number; average_score: number | null; total_count: number; passed_count: number; failed_count: number; blocked_count: number; created_at: string };
 type Agent = {
   id: string;
   name: string;
@@ -56,6 +58,23 @@ export default function AgentSettingsPage() {
   const [testRunning, setTestRunning] = useState(false);
   const [testError, setTestError] = useState("");
   const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [testRuns, setTestRuns] = useState<TestRun[]>([]);
+  const [testCases, setTestCases] = useState<TestCase[]>([]);
+  const [customName, setCustomName] = useState("");
+  const [customMessage, setCustomMessage] = useState("");
+  const [customMessageAr, setCustomMessageAr] = useState("");
+  const [customCriteria, setCustomCriteria] = useState("");
+  const [customSeverity, setCustomSeverity] = useState("medium");
+  const [customKnowledgeQuery, setCustomKnowledgeQuery] = useState("");
+  const [creatingCase, setCreatingCase] = useState(false);
+  const [caseError, setCaseError] = useState("");
+  const [selectedSuiteCases, setSelectedSuiteCases] = useState<string[]>([]);
+  const [suiteName, setSuiteName] = useState("");
+  const [suiteCount, setSuiteCount] = useState(0);
+  const [baselineVersionId, setBaselineVersionId] = useState("");
+  const [candidateVersionId, setCandidateVersionId] = useState("");
+  const [comparison, setComparison] = useState<{ summary: { regressions: number; improvements: number; verdict: string }; scenarios: Array<{ scenario_id: string; score_delta: number | null; regressed: boolean; improved: boolean }> } | null>(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -80,6 +99,7 @@ export default function AgentSettingsPage() {
         setTemperature(Number(a.temperature ?? 0.4));
         setTokens(Number(a.max_output_tokens ?? 500));
         setStatus(a.status || "draft");
+        await refreshQualityData();
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load employee");
       } finally {
@@ -126,11 +146,73 @@ export default function AgentSettingsPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The test could not be completed.");
       setTestResult(data.result as TestResult);
+      await refreshQualityData();
     } catch (e) {
       setTestError(e instanceof Error ? e.message : "The test could not be completed.");
     } finally {
       setTestRunning(false);
     }
+  }
+
+  async function runCustomCase(caseId: string) {
+    setTestRunning(true); setTestError(""); setTestResult(null);
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ case_id: caseId, language: testLanguage }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The custom test could not be completed.");
+      setTestResult(data.result as TestResult);
+      await refreshQualityData();
+    } catch (e) { setTestError(e instanceof Error ? e.message : "The custom test could not be completed."); }
+    finally { setTestRunning(false); }
+  }
+
+  async function createCustomCase(event: FormEvent) {
+    event.preventDefault(); setCreatingCase(true); setCaseError("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test-cases`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: customName, customer_message: customMessage, customer_message_ar: customMessageAr || null,
+          expected_behaviors: customCriteria.split("\\n").map(x => x.trim()).filter(Boolean),
+          severity: customSeverity, knowledge_query: customKnowledgeQuery || null,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save test case.");
+      setCustomName(""); setCustomMessage(""); setCustomMessageAr(""); setCustomCriteria(""); setCustomKnowledgeQuery("");
+      await refreshQualityData();
+    } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not save test case."); }
+    finally { setCreatingCase(false); }
+  }
+
+  async function createTestSuite() {
+    if (!suiteName.trim() || selectedSuiteCases.length === 0) return;
+    setCaseError("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test-suites`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: suiteName, case_ids: selectedSuiteCases }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not create test suite.");
+      setSuiteName(""); setSuiteCount(Number(data.case_count || 0)); setSelectedSuiteCases([]);
+    } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not create test suite."); }
+  }
+
+  async function compareVersions() {
+    if (!baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId) return;
+    setComparisonLoading(true); setComparison(null); setCaseError("");
+    try {
+      const query = new URLSearchParams({ baseline_version_id: baselineVersionId, candidate_version_id: candidateVersionId });
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/quality/compare?${query}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not compare versions.");
+      setComparison(data);
+    } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not compare versions."); }
+    finally { setComparisonLoading(false); }
   }
 
   async function changeStatus(next: "active" | "paused" | "draft") {
@@ -238,7 +320,7 @@ export default function AgentSettingsPage() {
               {testResult.evaluation.issues.length > 0 && <><small>Issues to address</small><ul>{testResult.evaluation.issues.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
             </div>}
             {testResult.evaluation_warning && <p className="test-lab-note">{testResult.evaluation_warning}</p>}
-            <p className="test-lab-note">AI-generated evaluation · {testResult.test_scope === "knowledge_grounding" ? "Knowledge-grounding test" : "Instruction-following test"} · No tools or customer channels executed · Test result is not persisted</p>
+            <p className="test-lab-note">AI-generated evaluation · {testResult.test_scope === "knowledge_grounding" ? "Knowledge-grounding test" : "Instruction-following test"} · No tools or customer channels executed · Saved to employee quality history</p>
           </div>}
         </section>
 
