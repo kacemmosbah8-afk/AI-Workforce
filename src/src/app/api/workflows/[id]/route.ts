@@ -50,14 +50,14 @@ export async function DELETE(_: Request, { params }: Context) {
       [workspaceId],
     );
     if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
-    const deleted = await client.query(
-      "delete from public.workflows where workspace_id=$1 and id=$2 returning id",
+    const paused = await client.query(
+      "update public.workflows set enabled=false,updated_at=now() where workspace_id=$1 and id=$2 returning id",
       [workspaceId, id],
     );
-    return deleted.rows[0] ? { deleted: true as const } : { missing: true as const };
+    return paused.rows[0] ? { paused: true as const } : { missing: true as const };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
-  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can delete automations." }, { status: 403, headers });
+  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can pause automations." }, { status: 403, headers });
   if ("missing" in result) return Response.json({ error: "Workflow not found." }, { status: 404, headers });
-  return Response.json({ deleted: true }, { headers });
+  return Response.json({ paused: true, history_preserved: true }, { headers });
 }
