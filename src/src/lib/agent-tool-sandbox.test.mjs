@@ -73,7 +73,7 @@ test("live dispatch fails closed unless tool, exact-input approval and one-time 
   };
   const approved = { ...base, approval };
   assert.deepEqual(await dispatchAgentTool("tasks.create", input, approved), {
-    mode: "live", status: "blocked", reason: "approval_scope_mismatch",
+    mode: "live", status: "blocked", reason: "adapter_unavailable",
   });
   const mismatched = { ...approved, approval: { ...approval, workspace_id: "workspace-b" } };
   assert.deepEqual(await dispatchAgentTool("tasks.create", input, mismatched), {
