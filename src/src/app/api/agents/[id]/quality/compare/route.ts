@@ -50,7 +50,7 @@ export async function GET(request: Request, { params }: Context) {
       improvements: improvements.length,
       missing_baseline: scenarios.filter((s) => !s.baseline).length,
       missing_candidate: scenarios.filter((s) => !s.candidate).length,
-      verdict: regressions.length ? "regression_detected" : comparable.length ? "no_regression_detected" : "insufficient_evidence",
+      verdict: regressions.length ? "regression_detected" : comparable.length && scenarios.every(s => s.baseline && s.candidate) ? "no_regression_detected" : "insufficient_evidence",
     },
     note: "Comparison uses the latest persisted result for each scenario and version. A missing test is not treated as a pass.",
   }, { headers: { "Cache-Control": "private, no-store" } });
