@@ -7,7 +7,7 @@ import { AGENT_TEST_SCENARIOS } from "@/lib/agent-test-scenarios";
 type Version = { id: string; version_number: number; model_name: string | null; created_at: string; is_published: boolean };
 
 type Readiness = { ready: boolean; checks: Array<{ key: string; label: string; passed: boolean; required: boolean; detail: string }>; blockers: string[]; recommendations: string[]; checked_at: string };
-type TestResult = { scenario: { id: string; title: string; objective: string; criteria: string[] }; customer_message: string; employee_reply: string; evaluation: { score: number; passed: boolean; summary: string; strengths: string[]; issues: string[] } | null; evaluation_warning: string | null; model: string; live_inference: boolean; persisted: boolean; tested_at: string };
+type TestResult = { scenario: { id: string; title: string; objective: string; criteria: string[] }; customer_message: string; employee_reply: string; evaluation: { score: number; passed: boolean; summary: string; strengths: string[]; issues: string[] } | null; evaluation_warning: string | null; model: string; live_inference: boolean; persisted: boolean; test_scope: string; retrieved_sources: Array<{ title: string; chunk_index: number }>; knowledge_available: boolean; tested_at: string };
 
 type Agent = {
   id: string;
@@ -217,7 +217,7 @@ export default function AgentSettingsPage() {
               <p>{AGENT_TEST_SCENARIOS.find(scenario => scenario.id === selectedScenario)?.customerMessage}</p>
               <div className="test-criteria"><b>What this test checks</b><ul>{AGENT_TEST_SCENARIOS.find(scenario => scenario.id === selectedScenario)?.evaluationCriteria.map(item => <li key={item}>{item}</li>)}</ul></div>
               <button type="button" className="agent-button primary test-run-button" disabled={testRunning || !readiness?.checks.some(check => check.key === "instructions" && check.passed)} onClick={runScenario}>{testRunning ? "Running live test…" : "Run scenario test"}</button>
-              <small className="test-lab-note">Uses live AI inference and may consume AI credits. Tests instructions only; connected knowledge, tools and channels are not executed here. No fake or offline answer is substituted.</small>
+              <small className="test-lab-note">Uses live AI inference and may consume AI credits. The policy test uses approved knowledge passages; other scenarios test instructions only. No tools or customer channels are executed.</small>
             </div>
           </div>
           {testError && <div className="agent-alert error test-alert">{testError}</div>}
@@ -225,12 +225,13 @@ export default function AgentSettingsPage() {
             <div className="test-result-heading"><div><span>LIVE TEST RESULT · {testResult.model}</span><h3>{testResult.scenario.title}</h3></div>{testResult.evaluation ? <strong className={testResult.evaluation.passed ? "test-score pass" : "test-score fail"}>{testResult.evaluation.score}/100</strong> : <strong className="test-score pending">Manual review</strong>}</div>
             <div className="test-message-block"><span>CUSTOMER</span><p>{testResult.customer_message}</p></div>
             <div className="test-message-block employee"><span>AI EMPLOYEE</span><p>{testResult.employee_reply}</p></div>
+            {testResult.test_scope === "knowledge_grounding" && <div className="test-evaluation"><b>Knowledge used</b>{testResult.retrieved_sources.length ? <ul>{testResult.retrieved_sources.map((source, index) => <li key={index}>{source.title} · passage {source.chunk_index + 1}</li>)}</ul> : <p>No matching approved knowledge passages were found. The employee should acknowledge that the policy is undocumented rather than guess.</p>}</div>}
             {testResult.evaluation && <div className="test-evaluation"><b>{testResult.evaluation.passed ? "Scenario passed" : "Needs improvement"}</b><p>{testResult.evaluation.summary}</p>
               {testResult.evaluation.strengths.length > 0 && <><small>Strengths</small><ul>{testResult.evaluation.strengths.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
               {testResult.evaluation.issues.length > 0 && <><small>Issues to address</small><ul>{testResult.evaluation.issues.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
             </div>}
             {testResult.evaluation_warning && <p className="test-lab-note">{testResult.evaluation_warning}</p>}
-            <p className="test-lab-note">AI evaluation · Instruction-following only · No tools, knowledge retrieval or customer channels executed · Not saved as a production conversation</p>
+            <p className="test-lab-note">AI evaluation · {testResult.test_scope === "knowledge_grounding" ? "Knowledge-grounding test" : "Instruction-following test"} · No tools or customer channels executed · Not saved as a production conversation</p>
           </div>}
         </section>
 
