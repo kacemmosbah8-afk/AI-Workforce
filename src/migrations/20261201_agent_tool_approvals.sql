@@ -100,7 +100,7 @@ DECLARE
   actor_id uuid;
 BEGIN
   actor_id := NULLIF(current_setting('app.user_id',true),'')::uuid;
-  IF actor_id IS NULL OR NOT EXISTS (
+  IF actor_id IS NULL OR p_workspace_id::text IS DISTINCT FROM current_setting('app.workspace_id',true) OR NOT EXISTS (
     SELECT 1 FROM public.workspace_members m
      WHERE m.workspace_id=p_workspace_id AND m.user_id=actor_id AND m.status='active'
   ) THEN
@@ -196,7 +196,8 @@ DECLARE
   actor_id uuid;
 BEGIN
   actor_id := NULLIF(current_setting('app.user_id',true),'')::uuid;
-  IF actor_id IS NULL OR p_action NOT IN ('approve','reject') OR NOT EXISTS (
+  IF actor_id IS NULL OR p_workspace_id::text IS DISTINCT FROM current_setting('app.workspace_id',true)
+     OR p_action NOT IN ('approve','reject') OR NOT EXISTS (
     SELECT 1 FROM public.workspace_members m
      WHERE m.workspace_id=p_workspace_id AND m.user_id=actor_id
        AND m.status='active' AND m.role IN ('owner','admin')
