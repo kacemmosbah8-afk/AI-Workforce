@@ -1,0 +1,84 @@
+# AI Workforce — Platform Environment Setup
+
+This is the platform-owner setup checklist. Customers must not be asked to paste API keys, database URLs, webhooks, or provider credentials into their workspace.
+
+## Rules
+
+- Add secrets only to Vercel Project → Settings → Environment Variables.
+- Use encrypted/sensitive variables for every secret. Never commit .env.local.
+- Set credentials for Preview first and verify the provider sandbox. Promote the same reviewed configuration to Production only during an approved release.
+- The app must use the least-privilege Neon runtime role (aiw_app) through DATABASE_URL, not a database-owner connection.
+- Keep all customer provider tokens encrypted in Neon; never store them in Vercel environment variables.
+- Do not mark a provider connected until its server-to-server handshake succeeds.
+
+## Environment variables
+
+| Variable | Required for | Format / source |
+|---|---|---|
+| DATABASE_URL | All application data | Neon pooled connection string using aiw_app |
+| NEON_AUTH_BASE_URL | Login and sessions | Neon Auth endpoint |
+| NEON_AUTH_COOKIE_SECRET | Session cookie protection | Random secret, at least 32 characters |
+| NEON_AI_GATEWAY_BASE_URL | AI Employee inference | Neon AI Gateway endpoint |
+| NEON_AI_GATEWAY_TOKEN | AI Employee inference | Neon AI Gateway credential |
+| NEON_AI_MODEL | Default model | Default: gpt-5-mini |
+| APP_ENCRYPTION_KEY | Encrypting tenant provider credentials | Exactly 64 hex characters (32 random bytes) |
+| META_APP_ID | WhatsApp Embedded Signup v4 | Meta App ID |
+| META_APP_SECRET | WhatsApp token exchange and webhook signature verification | Meta App Secret |
+| WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID | WhatsApp customer onboarding | Facebook Login for Business configuration ID using Embedded Signup v4 |
+| WHATSAPP_VERIFY_TOKEN | Meta webhook verification | Random high-entropy string chosen by platform owner |
+| META_GRAPH_API_VERSION | Meta Graph API calls | Current supported version; default v27.0 |
+| AWS_ACCESS_KEY_ID | Private knowledge-file storage | Neon Object Storage S3 access key |
+| AWS_SECRET_ACCESS_KEY | Private knowledge-file storage | Neon Object Storage S3 secret |
+| AWS_ENDPOINT_URL_S3 | Private knowledge-file storage | Neon Object Storage S3 endpoint |
+| AWS_REGION | Private knowledge-file storage | Current bucket region, currently us-east-2 |
+| AIW_KNOWLEDGE_BUCKET | Private knowledge-file storage | Bucket name |
+| RETELL_API_KEY | Voice calling | Retell API key |
+| CRON_SECRET | Scheduled reports and internal cron endpoints | Random high-entropy bearer secret |
+
+## Current integration readiness
+
+The existing Vercel project environment was inspected without retrieving secret values. The following items still require platform-owner attention:
+
+- **Neon AI Gateway:** endpoint and default model are present, but the gateway token is not populated; the readiness flags currently indicate that credits/billing are not ready.
+- **Neon Auth:** the Auth endpoint is present; verify/set the cookie secret before expecting sign-in to work.
+- **Credential encryption:** APP_ENCRYPTION_KEY is not populated. WhatsApp tokens cannot be stored until it is set.
+- **Meta / WhatsApp:** add App ID, App Secret, Embedded Signup v4 configuration ID, and webhook verify token. The current project only has a Graph API version value.
+- **Knowledge storage:** endpoint and region are present; add the S3 access key and secret and confirm the bucket exists.
+- **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
+- **Scheduled reports:** populate CRON_SECRET; the current variable exists but is blank.
+- **Billing:** no payment-provider adapter or checkout/webhook integration is complete yet. Select a merchant/payment provider before enabling paid plans. Do not advertise paid checkout as active until signed webhook and subscription lifecycle tests pass.
+
+## Meta App setup for WhatsApp Embedded Signup v4
+
+1. The platform business must be approved as a Meta Tech Provider or Solution Partner.
+2. Create a Facebook Login for Business configuration with Embedded Signup v4 and the WhatsApp Cloud API product.
+3. Enable the required advanced access permissions: whatsapp_business_management and whatsapp_business_messaging.
+4. Add the production and preview application domains to Meta's allowed domains and valid OAuth redirect/domain settings, with HTTPS enabled.
+5. Subscribe the Meta app to the WhatsApp messages and account_update webhook fields.
+6. Set the webhook callback to https://YOUR_APP_DOMAIN/api/webhooks/whatsapp and use the exact same WHATSAPP_VERIFY_TOKEN value in Meta.
+7. Complete Meta App Review / business verification and test with a business number before enabling customer onboarding.
+
+The customer flow is designed to be non-technical: select an AI employee, sign in to Meta in the embedded flow, and enter the six-digit WhatsApp two-step verification PIN. The platform exchanges the temporary code server-side, subscribes the WABA, registers the number, encrypts the business token, and links the number to the selected employee.
+
+## Secret generation
+
+Generate values locally or in a trusted secret manager. Do not paste secret values into chat or commit them to Git.
+
+- APP_ENCRYPTION_KEY: 32 cryptographically random bytes encoded as lowercase hex (64 characters).
+- NEON_AUTH_COOKIE_SECRET: at least 32 cryptographically random bytes, encoded as base64url.
+- CRON_SECRET and WHATSAPP_VERIFY_TOKEN: at least 32 cryptographically random bytes, encoded as base64url.
+
+## Release gate
+
+Before enabling Production:
+- all required variables exist in the intended Vercel environment;
+- the Neon runtime role can access only tenant-authorized data;
+- login and workspace creation pass end-to-end tests;
+- AI Gateway live inference and evaluator calls pass with funded credits;
+- Meta Embedded Signup v4, WABA subscription, phone registration, signed webhooks, inbound/outbound messages and reconnect flows pass;
+- private file upload, retrieval and deletion pass against the configured bucket;
+- voice provider sandbox tests pass;
+- billing provider checkout, signed webhook replay, cancellation, failed-payment recovery and entitlement enforcement pass;
+- CI, database migrations, tenant isolation, rollback, and staging E2E checks pass.
+
+A green build alone is not a production-readiness signal.
