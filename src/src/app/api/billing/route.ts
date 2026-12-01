@@ -40,40 +40,9 @@ export async function GET() {
           (select count(*)::bigint from public.workflows where workspace_id=$1) as workflows,
           (select count(*)::bigint from public.workspace_members where workspace_id=$1 and status='active') as team_members,
           (select count(*)::bigint from public.agent_channels where workspace_id=$1 and is_enabled=true) as channels,
-          (select coalesce(sum(case when metadata->>'size_bytes' ~ '^[0-9]+
-  });
-
-  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
-
-  const config = getPaddleConfig();
-  const providerReady = Boolean(config.apiKey && config.clientToken && config.webhookSecret);
-  const plans = await Promise.all(result.plans.map(async (plan: any) => {
-    if (plan.plan_key === "free") return { ...plan, checkout_ready: false, price: null };
-    const priceId = getPaddlePriceId(plan.plan_key);
-    let price = null;
-    if (priceId && config.apiKey) {
-      try { price = await getPaddlePrice(priceId); } catch { price = null; }
-    }
-    return {
-      ...plan,
-      checkout_ready: providerReady && Boolean(priceId),
-      price_id_configured: Boolean(priceId),
-      price,
-    };
-  }));
-
-  return Response.json({
-    plans,
-    subscription: result.subscription,
-    current_plan: result.current_plan,
-    usage: result.usage,
-    payment_provider: "paddle",
-    payment_environment: config.environment,
-    payment_provider_ready: providerReady,
-    paddle_client_token: providerReady ? config.clientToken : null,
-  }, { headers });
-}
- then (metadata->>'size_bytes')::bigint else 0 end),0)::bigint
+          (select coalesce(sum(case
+             when metadata->>'size_bytes' ~ '^[0-9]+$' then (metadata->>'size_bytes')::bigint
+             else 0 end),0)::bigint
              from public.agent_knowledge where workspace_id=$1) as knowledge_storage_bytes`,
         [workspaceId],
       ),
@@ -87,6 +56,7 @@ export async function GET() {
         [workspaceId],
       ),
     ]);
+
     return {
       plans: plans.rows,
       transactions: transactions.rows,
@@ -120,6 +90,7 @@ export async function GET() {
 
   return Response.json({
     plans,
+    transactions: result.transactions,
     subscription: result.subscription,
     current_plan: result.current_plan,
     usage: result.usage,
