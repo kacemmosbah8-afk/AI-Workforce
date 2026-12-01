@@ -1,7 +1,7 @@
 name: Build verification
 on:
   push:
-    branches: [main]
+    branches: [main, feat/employee-readiness-gate]
   pull_request:
     branches: [main]
   workflow_dispatch:
