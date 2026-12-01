@@ -159,6 +159,8 @@ BEGIN
 END;
 $;
 
+DROP TRIGGER IF EXISTS agent_tool_approvals_transition_guard ON public.agent_tool_approvals;
+
 CREATE TRIGGER agent_tool_approvals_transition_guard
 BEFORE UPDATE ON public.agent_tool_approvals
 FOR EACH ROW EXECUTE FUNCTION public.guard_agent_tool_approval_transition();
