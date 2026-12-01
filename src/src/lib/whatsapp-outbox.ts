@@ -62,7 +62,7 @@ async function recordFailure(
   }
 }
 
-async function recordRetry(client: any, item: ClaimedMessage, code: string) {
+async function recordRetry(client: any, item: ClaimedMessage, code: string): Promise<"queued" | "dead_letter"> {
   await client.query(
     `update public.whatsapp_outbox
         set status=case when attempt_count>=5 then 'dead_letter' else 'queued' end,
@@ -70,9 +70,11 @@ async function recordRetry(client: any, item: ClaimedMessage, code: string) {
             next_attempt_at=now()+make_interval(mins => least(30,power(2,attempt_count)::int)),
             last_error_code=$3,
             updated_at=now()
-      where workspace_id=$1 and id=$2 and status='processing'`,
+      where workspace_id=$1 and id=$2 and status='processing'
+      returning status`,
     [item.workspace_id, item.outbox_id, code],
   );
+  return updated.rows[0]?.status === "dead_letter" ? "dead_letter" : "queued";
 }
 
 async function recordSuccess(client: any, item: ClaimedMessage, providerMessageId: string | null) {
@@ -151,8 +153,13 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
       }
 
       if (delivery?.retryable) {
-        await recordRetry(client, item, delivery.error_code ? String(delivery.error_code) : "provider_temporary_rejection");
-        summary.retried += 1;
+        const retryStatus = await recordRetry(client, item, delivery.error_code ? String(delivery.error_code) : "provider_temporary_rejection");
+        if (retryStatus === "dead_letter") {
+          await recordFailure(client, item, "failed", "retry_limit_reached");
+          summary.failed += 1;
+        } else {
+          summary.retried += 1;
+        }
         continue;
       }
 
