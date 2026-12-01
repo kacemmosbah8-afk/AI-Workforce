@@ -159,7 +159,7 @@ CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
-AS $
+AS $$
 DECLARE
   v_workspace_id uuid;
   v_message_id uuid;
@@ -199,7 +199,7 @@ BEGIN
 
   RETURN true;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb) TO aiw_app;
