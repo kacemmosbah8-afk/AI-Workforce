@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { assertPlanFeature, assertPlanLimit, PlanLimitError, recordUsage } from "@/lib/usage";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,11 @@ export async function POST(
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const result = await tenant(async (client: any, workspaceId: string) => {
+  let result: any;
+  try {
+    result = await tenant(async (client: any, workspaceId: string) => {
+    await assertPlanFeature(client, workspaceId, "basic_automation");
+    await assertPlanLimit(client, workspaceId, "workflow_runs_per_month", "workflow_runs", 1);
     const workflow = (
       await client.query(
         "select * from workflows where workspace_id=$1 and id=$2",
@@ -36,6 +41,8 @@ export async function POST(
         [workspaceId, id, JSON.stringify(input)]
       )
     ).rows[0];
+
+    await recordUsage(client, workspaceId, null, "workflow_runs", 1, "run");
 
     // A workflow is one logical unit: do not commit early steps if a later step fails.
     await client.query("SAVEPOINT workflow_actions");
@@ -117,7 +124,16 @@ export async function POST(
       );
       return { run_id: run.id, status: "failed", error: message, output: [] };
     }
-  });
+    });
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402 });
+    }
+    if (error && typeof error === "object" && "code" in error && error.code === "PLAN_FEATURE_REQUIRED") {
+      return Response.json({ error: "Your current plan does not include workflow automation.", code: "PLAN_FEATURE_REQUIRED" }, { status: 402 });
+    }
+    throw error;
+  }
 
   if (result === null) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
