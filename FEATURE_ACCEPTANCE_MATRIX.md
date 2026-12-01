@@ -4,7 +4,7 @@
 
 | Domain | Required capability | Existing evidence / known baseline | Initial status | Acceptance evidence required |
 |---|---|---|---|---|
-| AI Employees | Employee CRUD, role templates, custom roles | CRUD APIs, settings page, tenant-scoped version history/restore, 10 curated templates and authenticated template creation flow; latest template build pending | PARTIAL | Full CRUD, validation, role templates, permissions, version publish/rollback, DB-backed E2E and authorization tests |
+| AI Employees | Employee CRUD, role templates, custom roles | CRUD APIs, settings page, tenant-scoped version history/restore, 10 curated templates and authenticated template creation flow; launch-readiness API/UI and server-side activation gate added | PARTIAL | DB-backed E2E, activation-block/allow tests, tenant-isolation tests, full employee runtime and publish/rollback verification |
 | AI Employees | Employee runtime, tool execution, evaluations | AI gateway configured; live inference not verified and credits not ready | BLOCKED | Live non-prod inference, tool sandbox, traces, evaluations, failure handling |
 | Channels | Unified inbox, normalized messages, assignment | conversations, messages, agent_channels, handoffs exist | PARTIAL | End-to-end inbox flows, filters, assignment, notes, human takeover |
 | WhatsApp | Embedded signup and real message send/receive | Webhook foundation exists; required Meta app/WABA credentials and approvals absent | BLOCKED | Embedded signup, verified webhook, sandbox send/receive, token refresh and reconnect |
@@ -27,7 +27,7 @@
 | Integrations | Google Calendar | Appointment foundation only | BLOCKED | OAuth, scopes, token refresh, bidirectional sync and conflict handling |
 | Integrations | Public API and outbound webhooks | Not verified | NOT STARTED | Scoped API keys, signing, delivery retries, logs, revocation and docs |
 | Experience | Professional responsive design | Existing UI has been rejected by product owner | NEEDS REDESIGN | Approved design system, responsive screens, accessibility and usability review |
-| Quality | CI/build and runtime verification | Build workflow added; successful CI build not confirmed | BLOCKED | Green CI, clean install/build, route smoke tests, staging E2E |
+| Quality | CI/build and runtime verification | GitHub Actions build passed on readiness feature PR #1 (run 46593323797); no staging runtime or DB-backed E2E yet | PARTIAL | Route smoke tests, staging E2E, provider sandbox tests and security regression suite |
 | Security | Tenant isolation and authorization | RLS enabled on public tables; app-role behavior needs systematic validation | NEEDS AUDIT | Cross-tenant negative tests, API auth matrix, secret and webhook review |
 
 ## Execution tracking
