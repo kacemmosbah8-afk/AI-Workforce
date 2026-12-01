@@ -10,7 +10,8 @@ import {
 
 test("usage limits allow actions below the monthly allowance", async () => {
   let calls = 0;
-  const client = { async query() {
+  const client = { async query(sql) {
+    if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limits: { ai_requests_per_month: 10 } }] };
     return { rows: [{ used: "8" }] };
@@ -33,7 +34,7 @@ test("usage limits fail closed at the exact quota boundary", async () => {
 });
 
 test("missing plan limits fail closed rather than granting unlimited usage", async () => {
-  const client = { async query() { return { rows: [{ limits: {} }] }; } };
+  const client = { async query(sql) { return String(sql).includes("pg_advisory_xact_lock") ? { rows: [] } : { rows: [{ limits: {} }] }; } };
   await assert.rejects(
     () => assertPlanLimit(client, "workspace", "ai_requests_per_month", "ai_requests", 1),
     /not configured/,
