@@ -82,7 +82,10 @@ export async function POST(request: Request) {
   }
 
   const priceId = String(data.items?.[0]?.price?.id || data.items?.[0]?.price_id || "");
-  const planKey = getPaddlePlanForPrice(priceId);
+  const customPlanKey = ["starter", "pro", "business"].includes(String(customData.plan_key))
+    ? String(customData.plan_key)
+    : null;
+  const planKey = getPaddlePlanForPrice(priceId) || customPlanKey;
   const status = mapSubscriptionStatus(eventType, data.status);
 
   const client = await pool.connect();
