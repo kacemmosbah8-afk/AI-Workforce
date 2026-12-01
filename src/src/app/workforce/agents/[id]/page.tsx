@@ -1,0 +1,208 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
+
+type Agent = {
+  id: string;
+  name: string;
+  description: string | null;
+  agent_type: string;
+  status: "draft" | "active" | "paused" | "archived";
+  instructions: string | null;
+  personality: Record<string, unknown> | null;
+  model_name: string | null;
+  temperature: number | null;
+  max_output_tokens: number | null;
+};
+
+const roles: Record<string, string> = {
+  sales: "Sales", customer_support: "Customer support", reception: "Reception",
+  appointment_booking: "Appointment booking", operations: "Operations",
+  marketing: "Marketing", custom: "Custom employee", whatsapp_sales: "WhatsApp sales",
+};
+
+export default function AgentSettingsPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const id = params.id;
+  const [agent, setAgent] = useState<Agent | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [tone, setTone] = useState("professional");
+  const [language, setLanguage] = useState("auto");
+  const [model, setModel] = useState("gpt-5-mini");
+  const [temperature, setTemperature] = useState(0.4);
+  const [tokens, setTokens] = useState(500);
+  const [status, setStatus] = useState("draft");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const response = await fetch(`/api/agents/${encodeURIComponent(id)}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load employee");
+        if (!live) return;
+        const a: Agent = data.agent;
+        setAgent(a);
+        setName(a.name || "");
+        setDescription(a.description || "");
+        setInstructions(a.instructions || "");
+        setTone(String(a.personality?.tone || "professional"));
+        setLanguage(String(a.personality?.language || "auto"));
+        setModel(a.model_name || "gpt-5-mini");
+        setTemperature(Number(a.temperature ?? 0.4));
+        setTokens(Number(a.max_output_tokens ?? 500));
+        setStatus(a.status || "draft");
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : "Could not load employee");
+      } finally {
+        if (live) setLoading(false);
+      }
+    })();
+    return () => { live = false; };
+  }, [id]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name, description, instructions, model_name: model,
+          temperature, max_output_tokens: tokens, status,
+          personality: { ...(agent?.personality || {}), tone, language },
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save changes");
+      setAgent((current) => current ? { ...current, ...data.agent, instructions, model_name: model, temperature, max_output_tokens: tokens, status } : data.agent);
+      setMessage("Changes saved. A new employee configuration version was recorded.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save changes");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function changeStatus(next: "active" | "paused" | "draft") {
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update status");
+      setStatus(next);
+      setAgent(current => current ? { ...current, status: next } : current);
+      setMessage(next === "active" ? "Employee marked active." : next === "paused" ? "Employee paused." : "Employee returned to draft.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update status");
+    } finally { setSaving(false); }
+  }
+
+  async function archive() {
+    if (!window.confirm("Archive this employee? It will disappear from the active team list.")) return;
+    setSaving(true); setError("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not archive employee");
+      router.push("/workforce");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not archive employee");
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <main className="agent-settings-shell"><div className="agent-settings-loading">Loading employee workspace…</div></main>;
+  if (!agent) return <main className="agent-settings-shell"><div className="agent-settings-wrap"><div className="agent-alert error">{error || "Employee not found"}</div><a className="agent-back" href="/workforce">← Back to workforce</a></div></main>;
+
+  return (
+    <main className="agent-settings-shell">
+      <div className="agent-settings-wrap">
+        <header className="agent-settings-top">
+          <a className="agent-back" href="/workforce">← Workforce</a>
+          <span className={`agent-status status-${status}`}>{status}</span>
+        </header>
+        <div className="agent-settings-heading">
+          <div>
+            <div className="agent-kicker">AI EMPLOYEE / CONFIGURATION</div>
+            <h1>{agent.name}</h1>
+            <p>{roles[agent.agent_type] || "AI employee"} · Configure how this employee thinks and works.</p>
+          </div>
+          <div className="agent-heading-actions">
+            {status !== "active" && <button type="button" className="agent-button primary" disabled={saving} onClick={() => changeStatus("active")}>Activate employee</button>}
+            {status === "active" && <button type="button" className="agent-button" disabled={saving} onClick={() => changeStatus("paused")}>Pause</button>}
+          </div>
+        </div>
+
+        {error && <div className="agent-alert error">{error}</div>}
+        {message && <div className="agent-alert success">{message}</div>}
+
+        <form onSubmit={save}>
+          <section className="agent-settings-card">
+            <div className="agent-card-heading"><div><span>01</span><h2>Identity & role</h2></div><p>Define the employee's place in your company.</p></div>
+            <div className="agent-form-grid">
+              <label>Employee name<input value={name} onChange={e => setName(e.target.value)} minLength={2} maxLength={80} required /></label>
+              <label>Role<input value={roles[agent.agent_type] || agent.agent_type} disabled /></label>
+              <label className="full">Description<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={2000} rows={3} placeholder="What is this employee responsible for?" /></label>
+            </div>
+          </section>
+
+          <section className="agent-settings-card">
+            <div className="agent-card-heading"><div><span>02</span><h2>Instructions & behaviour</h2></div><p>Give the employee clear operating rules and a consistent voice.</p></div>
+            <label className="agent-field">Core instructions<textarea className="agent-instructions" value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={20000} rows={10} placeholder={"You are an AI employee at our company.\n\nYour responsibilities:\n- ...\n\nRules:\n- ...\n\nWhen you do not know an answer, ask for clarification or hand over to a human."} /></label>
+            <div className="agent-form-grid two">
+              <label>Communication style<select value={tone} onChange={e => setTone(e.target.value)}><option value="professional">Professional</option><option value="friendly">Friendly & warm</option><option value="concise">Concise & direct</option><option value="consultative">Consultative</option><option value="empathetic">Empathetic</option></select></label>
+              <label>Response language<select value={language} onChange={e => setLanguage(e.target.value)}><option value="auto">Detect customer language</option><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="ar,en">Arabic & English</option><option value="ar,fr">Arabic & French</option></select></label>
+            </div>
+          </section>
+
+          <section className="agent-settings-card">
+            <div className="agent-card-heading"><div><span>03</span><h2>AI model configuration</h2></div><p>Control response generation and output limits.</p></div>
+            <div className="agent-form-grid">
+              <label>Model<select value={model} onChange={e => setModel(e.target.value)}><option value="gpt-5-mini">GPT-5 mini</option><option value="gpt-5">GPT-5</option><option value="gpt-4.1-mini">GPT-4.1 mini</option></select><small>Availability depends on the connected AI provider and workspace plan.</small></label>
+              <label>Maximum output tokens<input type="number" min={1} max={16000} value={tokens} onChange={e => setTokens(Number(e.target.value))} /></label>
+              <label className="full">Creativity <strong className="agent-range-value">{temperature.toFixed(1)}</strong><input className="agent-range" type="range" min={0} max={2} step={0.1} value={temperature} onChange={e => setTemperature(Number(e.target.value))} /><small>Lower values produce more consistent answers. Higher values allow more variation.</small></label>
+            </div>
+          </section>
+
+          <section className="agent-settings-card compact">
+            <div className="agent-card-heading"><div><span>04</span><h2>Lifecycle</h2></div><p>Control whether this employee is available to work.</p></div>
+            <label className="agent-field">Employee status<select value={status} onChange={e => setStatus(e.target.value)}><option value="draft">Draft</option><option value="active">Active</option><option value="paused">Paused</option></select></label>
+            <div className="agent-version-note"><b>Configuration versioning</b><p>Saving instructions, personality or model settings records a new configuration version. Full version history and one-click rollback are being added as a separate capability.</p></div>
+          </section>
+
+          <div className="agent-save-bar">
+            <button type="button" className="agent-button danger" disabled={saving} onClick={archive}>Archive employee</button>
+            <div><button type="button" className="agent-button" onClick={() => router.push("/workforce")}>Cancel</button><button type="submit" className="agent-button primary" disabled={saving}>{saving ? "Saving…" : "Save configuration"}</button></div>
+          </div>
+        </form>
+      </div>
+      <style jsx>{`
+        .agent-settings-shell{min-height:100vh;background:#f5f7f8;color:#18212b;padding:38px 24px 70px;font-family:Arial,sans-serif}
+        .agent-settings-wrap{max-width:980px;margin:0 auto}.agent-settings-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}
+        .agent-back{color:#526d7c;text-decoration:none;font-size:13px;font-weight:600}.agent-status{font-size:11px;text-transform:capitalize;padding:7px 12px;border-radius:30px;background:#eef1f3;color:#60717c}.status-active{background:#e7f3ec;color:#287a60}
+        .agent-settings-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px}.agent-kicker{font-size:10px;letter-spacing:1.7px;font-weight:700;color:#8a969e}.agent-settings-heading h1{font-size:32px;letter-spacing:-1px;margin:10px 0 7px}.agent-settings-heading p{color:#77858e;font-size:13px;margin:0}
+        .agent-heading-actions{display:flex;gap:9px}.agent-settings-card{background:white;border:1px solid #e5eaed;border-radius:12px;padding:25px 27px;margin:15px 0}.agent-card-heading{margin-bottom:22px}.agent-card-heading>div{display:flex;align-items:center;gap:12px}.agent-card-heading span{font-size:10px;color:#8297a2;font-weight:700}.agent-card-heading h2{font-size:17px;margin:0;letter-spacing:-.3px}.agent-card-heading p{font-size:12px;color:#87939b;margin:7px 0 0 25px}
+        .agent-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.agent-form-grid.two{margin-top:19px}.agent-form-grid label,.agent-field{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:700;color:#44545e}.agent-form-grid .full{grid-column:1/-1}
+        .agent-form-grid input,.agent-form-grid select,.agent-form-grid textarea,.agent-field select,.agent-field textarea{width:100%;border:1px solid #dfe6e9;border-radius:7px;padding:11px 12px;background:#fff;color:#24333c;font:13px Arial,sans-serif;outline:none}.agent-form-grid input:focus,.agent-form-grid select:focus,.agent-form-grid textarea:focus,.agent-field select:focus{border-color:#7595a5;box-shadow:0 0 0 3px #edf3f5}
+        .agent-form-grid input:disabled{background:#f6f8f9;color:#7d8990}.agent-form-grid small{font-size:10px;line-height:1.5;color:#8a969e;font-weight:400}.agent-instructions{line-height:1.65;resize:vertical;min-height:180px}.agent-field{display:block}.agent-field textarea{margin-top:9px;resize:vertical}.agent-range{padding:0!important;accent-color:#315b70}.agent-range-value{float:right;color:#315b70}
+        .agent-button{border:1px solid #dce4e8;background:white;color:#3d5663;border-radius:7px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer}.agent-button.primary{background:#294a5b;border-color:#294a5b;color:white}.agent-button.danger{color:#a04e4e;border-color:#eadada}.agent-button:disabled{opacity:.55;cursor:wait}
+        .agent-save-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}.agent-save-bar>div{display:flex;gap:9px}.agent-alert{border-radius:8px;padding:12px 15px;font-size:12px;margin:12px 0}.agent-alert.error{background:#fff2f0;color:#9d4841;border:1px solid #f0d5d1}.agent-alert.success{background:#eef7f1;color:#287a60;border:1px solid #d5eadc}
+        .agent-version-note{margin-top:22px;padding:15px 17px;border-radius:8px;background:#f4f7f8}.agent-version-note b{font-size:12px}.agent-version-note p{font-size:11px;color:#7c8991;line-height:1.6;margin:6px 0 0}.agent-settings-loading{max-width:980px;margin:15vh auto;color:#77858e}
+        @media(max-width:700px){.agent-settings-shell{padding:23px 14px 45px}.agent-settings-heading{align-items:flex-start;flex-direction:column}.agent-settings-heading h1{font-size:26px}.agent-settings-card{padding:20px 17px}.agent-form-grid{grid-template-columns:1fr}.agent-form-grid .full{grid-column:auto}.agent-save-bar{align-items:stretch;flex-direction:column-reverse}.agent-save-bar>div{justify-content:flex-end}.agent-heading-actions{width:100%}}
+      `}</style>
+    </main>
+  );
+}
