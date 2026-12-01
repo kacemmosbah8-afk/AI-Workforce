@@ -141,7 +141,7 @@ export async function POST(request: Request, { params }: Context) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: agent.model_name,
+          model: employee.model_name,
           temperature: 0,
           max_tokens: 350,
           messages: [
@@ -163,7 +163,7 @@ export async function POST(request: Request, { params }: Context) {
         employee_reply: reply,
         evaluation,
         evaluation_warning: evaluationWarning,
-        model: agent.model_name,
+        model: employee.model_name,
         live_inference: true,
         test_scope: "instruction_following_only",
         persisted: false,
