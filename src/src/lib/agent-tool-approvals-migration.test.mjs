@@ -32,6 +32,19 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         id uuid NOT NULL,
         PRIMARY KEY (workspace_id, id)
       );
+      CREATE TABLE public.contacts (
+        workspace_id uuid NOT NULL,
+        id uuid NOT NULL,
+        PRIMARY KEY (workspace_id,id)
+      );
+      CREATE TABLE public.appointments (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid NOT NULL,
+        contact_id uuid,
+        agent_id uuid,
+        starts_at timestamptz NOT NULL,
+        ends_at timestamptz NOT NULL
+      );
       CREATE TABLE public.workspace_members (
         workspace_id uuid NOT NULL,
         user_id uuid NOT NULL,
@@ -119,6 +132,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(webhookMigration);
+    const toolRuntimeMigration = await readFile(
+      new URL("../../migrations/20261201_agent_tool_runtime_hardening.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(toolRuntimeMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -142,6 +160,14 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     await client.query(
       "INSERT INTO public.agents(workspace_id,id) VALUES ($1,$2)",
       [workspace, agent],
+    );
+    await client.query(
+      "INSERT INTO public.agents(workspace_id,id) VALUES ($1,$2)",
+      [otherWorkspace, "20000000-0000-4000-8000-000000000002"],
+    );
+    await client.query(
+      "INSERT INTO public.contacts(workspace_id,id) VALUES ($1,$2),($3,$4)",
+      [workspace, "50000000-0000-4000-8000-000000000001", otherWorkspace, "50000000-0000-4000-8000-000000000002"],
     );
     await client.query(
       "INSERT INTO public.workspace_members(workspace_id,user_id,status,role) VALUES ($1,$2,'active','owner'),($1,$3,'active','member')",
@@ -299,6 +325,37 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     const crossTenantTransactionRead = await client.query("SELECT id FROM public.billing_transactions");
     assert.equal(crossTenantTransactionRead.rowCount, 0);
     await client.query("RESET ROLE");
+
+    const validAppointment = await client.query(
+      `INSERT INTO public.appointments(workspace_id,contact_id,agent_id,starts_at,ends_at)
+       VALUES($1,$2,$3,now()+interval '1 day',now()+interval '1 day 1 hour') RETURNING id`,
+      [workspace, "50000000-0000-4000-8000-000000000001", agent],
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO public.appointments(workspace_id,contact_id,agent_id,starts_at,ends_at)
+         VALUES($1,$2,$3,now()+interval '2 days',now()+interval '2 days 1 hour')`,
+        [workspace, "50000000-0000-4000-8000-000000000002", agent],
+      ),
+      /appointments_workspace_contact_fk/,
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO public.appointments(workspace_id,contact_id,agent_id,starts_at,ends_at)
+         VALUES($1,$2,$3,now()+interval '3 days',now()+interval '3 days 1 hour')`,
+        [workspace, "50000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002"],
+      ),
+      /appointments_workspace_agent_fk/,
+    );
+    await client.query("DELETE FROM public.contacts WHERE workspace_id=$1 AND id=$2", [workspace, "50000000-0000-4000-8000-000000000001"]);
+    const retainedAppointment = await client.query(
+      "SELECT workspace_id,contact_id,agent_id FROM public.appointments WHERE id=$1",
+      [validAppointment.rows[0].id],
+    );
+    assert.equal(retainedAppointment.rows[0].workspace_id, workspace);
+    assert.equal(retainedAppointment.rows[0].contact_id, null);
+    assert.equal(retainedAppointment.rows[0].agent_id, agent);
+
     const pausedStatus = await client.query("SELECT 'paused'::text = ANY (ARRAY['trialing','active','past_due','paused','cancelled','expired']) AS allowed");
     assert.equal(pausedStatus.rows[0].allowed, true);
   } finally {
