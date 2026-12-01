@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: Context) {
   const name = typeof value.name === "string" ? value.name.trim() : "";
   const description = typeof value.description === "string" ? value.description.trim().slice(0,1000) : null;
   const caseIds = Array.isArray(value.case_ids) ? [...new Set(value.case_ids)] : [];
-  if (name.length < 2 || name.length > 120 || caseIds.length > 100 || caseIds.some(x => typeof x !== "string")) {
+  if (name.length < 2 || name.length > 120 || caseIds.length > 100 || caseIds.some(x => typeof x !== "string" || !uuid.test(x))) {
     return Response.json({ error: "Provide a suite name and up to 100 valid test case IDs." }, { status: 400 });
   }
   const result = await tenant(async (client, workspaceId) => {
