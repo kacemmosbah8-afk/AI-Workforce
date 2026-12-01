@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS public.agent_test_cases (
   CONSTRAINT agent_test_cases_workspace_id_id_key UNIQUE (workspace_id,id)
 );
 
-ALTER TABLE public.agent_test_cases ADD COLUMN IF NOT EXISTS knowledge_query text;\n\nCREATE INDEX IF NOT EXISTS idx_agent_test_cases_agent
+ALTER TABLE public.agent_test_cases ADD COLUMN IF NOT EXISTS knowledge_query text;
+
+CREATE INDEX IF NOT EXISTS idx_agent_test_cases_agent
   ON public.agent_test_cases(workspace_id,agent_id,enabled,severity);
 
 CREATE TABLE IF NOT EXISTS public.agent_test_suites (
