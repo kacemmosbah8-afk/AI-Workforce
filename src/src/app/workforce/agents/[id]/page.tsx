@@ -245,6 +245,36 @@ export default function AgentSettingsPage() {
     } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not create test suite."); }
   }
 
+  async function runCurrentVersionSuite() {
+    const suiteCases = [
+      ...AGENT_TEST_SCENARIOS.map(scenario => ({ scenario_id: scenario.id, label: scenario.title })),
+      ...selectedSuiteCases.map(caseId => ({ case_id: caseId, label: testCases.find(item => item.id === caseId)?.name || "Custom test" })),
+    ];
+    if (!suiteCases.length) return;
+    if (!window.confirm(`Run ${suiteCases.length} live tests on the current employee version? This may make up to ${suiteCases.length * 2} AI calls and consume credits. No real customer actions will be performed.`)) return;
+    setRegressionRunning(true); setRegressionProgress("Starting current-version QA suite…"); setCaseError("");
+    let completed = 0;
+    try {
+      for (const testCase of suiteCases) {
+        setRegressionProgress(`Current version · ${completed + 1}/${suiteCases.length} · ${testCase.label}`);
+        const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...testCase, language: testLanguage }),
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          setRegressionProgress(`Attempt ${completed + 1}: ${data.code || "blocked"} — continuing.`);
+        }
+        completed += 1;
+      }
+      await refreshQualityData();
+      setRegressionProgress(`Completed ${completed} current-version test attempts. Refresh readiness to see the quality gate result.`);
+      const readinessResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/readiness`, { cache: "no-store" });
+      if (readinessResponse.ok) { const data = await readinessResponse.json(); setReadiness(data.readiness || null); }
+    } catch (e) { setCaseError(e instanceof Error ? e.message : "Current-version QA suite failed."); }
+    finally { setRegressionRunning(false); }
+  }
+
   async function runRegressionSuite() {
     if (!baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId) return;
     const regressionCases = [
@@ -470,6 +500,7 @@ export default function AgentSettingsPage() {
             <div className="quality-compare-controls">
               <label>Baseline<select value={baselineVersionId} onChange={e => setBaselineVersionId(e.target.value)}><option value="">Select version</option>{versions.map(v => <option key={v.id} value={v.id}>Version {v.version_number}</option>)}</select></label>
               <label>Candidate<select value={candidateVersionId} onChange={e => setCandidateVersionId(e.target.value)}><option value="">Select version</option>{versions.map(v => <option key={v.id} value={v.id}>Version {v.version_number}</option>)}</select></label>
+              <button type="button" className="agent-button" disabled={regressionRunning || testRunning} onClick={runCurrentVersionSuite}>{regressionRunning ? "Running QA…" : "Run current-version QA"}</button>
               <button type="button" className="agent-button primary" disabled={comparisonLoading || !baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId} onClick={compareVersions}>{comparisonLoading ? "Comparing…" : "Compare quality"}</button>
               <button type="button" className="agent-button" disabled={regressionRunning || comparisonLoading || !baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId} onClick={runRegressionSuite}>{regressionRunning ? "Running regression…" : "Run full regression"}</button>
             </div>
