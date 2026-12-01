@@ -18,7 +18,6 @@ export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
   { key: "orders.create", label: "Create order", description: "Preview the order payload; live catalog pricing and totals are deliberately deferred.", fields: [
     { name: "contact_id", type: "uuid", required: true, description: "Customer contact identifier" },
     { name: "items", type: "array", required: true, description: "Items: [{ product_id, quantity }]" },
-    { name: "shipping_minor", type: "integer", required: false, description: "Shipping fee in the currency's minor unit" },
   ] },
   { key: "appointments.book", label: "Book appointment", description: "Preview an appointment booking; no calendar or appointment record is changed.", fields: [
     { name: "customer_name", type: "string", required: true, description: "Customer name" },
@@ -85,9 +84,7 @@ export function validateSandboxInput(toolKey: string, raw: unknown): { key: Sand
       return { product_id: item.product_id, quantity: item.quantity };
     });
     if (new Set(items.map((item) => item.product_id)).size !== items.length) throw new Error("Each product may appear only once in the preview. Combine duplicate quantities.");
-    const shipping = raw.shipping_minor === undefined ? 0 : raw.shipping_minor;
-    if (!Number.isSafeInteger(shipping) || Number(shipping) < 0 || Number(shipping) > 100000000) throw new Error('"shipping_minor" must be a non-negative integer.');
-    input.contact_id = raw.contact_id; input.items = items; input.shipping_minor = shipping;
+    input.contact_id = raw.contact_id; input.items = items;
   } else if (definition.key === "appointments.book") {
     input.customer_name = cleanString(raw.customer_name, "customer_name", 120);
     if (raw.contact_id !== undefined) {
