@@ -3,7 +3,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 
-type Version = { id: string; version_number: number; model_name: string | null; created_at: string; is_published: boolean };\n\ntype Agent = {
+type Version = { id: string; version_number: number; model_name: string | null; created_at: string; is_published: boolean };
+
+type Agent = {
   id: string;
   name: string;
   description: string | null;
@@ -39,7 +41,10 @@ export default function AgentSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");\n  const [versions, setVersions] = useState<Version[]>([]);\n  const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);\n  const [restoring, setRestoring] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [versions, setVersions] = useState<Version[]>([]);
+  const [currentVersionId, setCurrentVersionId] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -50,7 +55,9 @@ export default function AgentSettingsPage() {
         if (!response.ok) throw new Error(data.error || "Could not load employee");
         if (!live) return;
         const a: Agent = data.agent;
-        setAgent(a);\n        const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`);\n        if (historyResponse.ok) { const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null); }
+        setAgent(a);
+        const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`);
+        if (historyResponse.ok) { const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null); }
         setName(a.name || "");
         setDescription(a.description || "");
         setInstructions(a.instructions || "");
@@ -110,7 +117,23 @@ export default function AgentSettingsPage() {
     } finally { setSaving(false); }
   }
 
-  async function restoreVersion(versionId: string) {\n    if (!window.confirm("Restore this version? A new version will be created; existing history will remain unchanged.")) return;\n    setRestoring(versionId); setError(""); setMessage("");\n    try {\n      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version_id: versionId }) });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Could not restore version");\n      const refreshed = await fetch(`/api/agents/${encodeURIComponent(id)}`);\n      const current = await refreshed.json();\n      if (!refreshed.ok) throw new Error(current.error || "Version restored, but employee could not be refreshed");\n      const a: Agent = current.agent; setAgent(a); setName(a.name || ""); setDescription(a.description || ""); setInstructions(a.instructions || ""); setTone(String(a.personality?.tone || "professional")); setLanguage(String(a.personality?.language || "auto")); setModel(a.model_name || "gpt-5-mini"); setTemperature(Number(a.temperature ?? 0.4)); setTokens(Number(a.max_output_tokens ?? 500)); setStatus(a.status || "draft");\n      const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`); const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null);\n      setMessage("Version restored. A new version was created from the selected snapshot.");\n    } catch (e) { setError(e instanceof Error ? e.message : "Could not restore version"); } finally { setRestoring(null); }\n  }\n\n  async function archive() {
+  async function restoreVersion(versionId: string) {
+    if (!window.confirm("Restore this version? A new version will be created; existing history will remain unchanged.")) return;
+    setRestoring(versionId); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version_id: versionId }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not restore version");
+      const refreshed = await fetch(`/api/agents/${encodeURIComponent(id)}`);
+      const current = await refreshed.json();
+      if (!refreshed.ok) throw new Error(current.error || "Version restored, but employee could not be refreshed");
+      const a: Agent = current.agent; setAgent(a); setName(a.name || ""); setDescription(a.description || ""); setInstructions(a.instructions || ""); setTone(String(a.personality?.tone || "professional")); setLanguage(String(a.personality?.language || "auto")); setModel(a.model_name || "gpt-5-mini"); setTemperature(Number(a.temperature ?? 0.4)); setTokens(Number(a.max_output_tokens ?? 500)); setStatus(a.status || "draft");
+      const historyResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/versions`); const history = await historyResponse.json(); setVersions(history.versions || []); setCurrentVersionId(history.current_version_id || null);
+      setMessage("Version restored. A new version was created from the selected snapshot.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not restore version"); } finally { setRestoring(null); }
+  }
+
+  async function archive() {
     if (!window.confirm("Archive this employee? It will disappear from the active team list.")) return;
     setSaving(true); setError("");
     try {
@@ -161,7 +184,15 @@ export default function AgentSettingsPage() {
 
           <section className="agent-settings-card">
             <div className="agent-card-heading"><div><span>02</span><h2>Instructions & behaviour</h2></div><p>Give the employee clear operating rules and a consistent voice.</p></div>
-            <label className="agent-field">Core instructions<textarea className="agent-instructions" value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={20000} rows={10} placeholder={"You are an AI employee at our company.\n\nYour responsibilities:\n- ...\n\nRules:\n- ...\n\nWhen you do not know an answer, ask for clarification or hand over to a human."} /></label>
+            <label className="agent-field">Core instructions<textarea className="agent-instructions" value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={20000} rows={10} placeholder={"You are an AI employee at our company.
+
+Your responsibilities:
+- ...
+
+Rules:
+- ...
+
+When you do not know an answer, ask for clarification or hand over to a human."} /></label>
             <div className="agent-form-grid two">
               <label>Communication style<select value={tone} onChange={e => setTone(e.target.value)}><option value="professional">Professional</option><option value="friendly">Friendly & warm</option><option value="concise">Concise & direct</option><option value="consultative">Consultative</option><option value="empathetic">Empathetic</option></select></label>
               <label>Response language<select value={language} onChange={e => setLanguage(e.target.value)}><option value="auto">Detect customer language</option><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="ar,en">Arabic & English</option><option value="ar,fr">Arabic & French</option></select></label>
@@ -180,7 +211,8 @@ export default function AgentSettingsPage() {
           <section className="agent-settings-card compact">
             <div className="agent-card-heading"><div><span>04</span><h2>Lifecycle</h2></div><p>Control whether this employee is available to work.</p></div>
             <label className="agent-field">Employee status<select value={status} onChange={e => setStatus(e.target.value)}><option value="draft">Draft</option><option value="active">Active</option><option value="paused">Paused</option></select></label>
-            <div className="agent-version-note"><b>Configuration history</b><p>Every saved configuration is preserved. Restoring a snapshot creates a new version instead of overwriting history.</p></div>\n            <div className="agent-history-list"><div className="agent-history-title">Version history <span>{versions.length} versions</span></div>{versions.length === 0 ? <p className="agent-history-empty">No saved versions yet.</p> : versions.map(version => <div className="agent-history-row" key={version.id}><div><b>Version {version.version_number}</b><small>{new Date(version.created_at).toLocaleString()} · {version.model_name || "Default model"}{version.id === currentVersionId ? " · Current" : ""}</small></div>{version.id !== currentVersionId && <button type="button" className="agent-button" disabled={!!restoring || saving} onClick={() => restoreVersion(version.id)}>{restoring === version.id ? "Restoring…" : "Restore"}</button>}</div>)}</div>
+            <div className="agent-version-note"><b>Configuration history</b><p>Every saved configuration is preserved. Restoring a snapshot creates a new version instead of overwriting history.</p></div>
+            <div className="agent-history-list"><div className="agent-history-title">Version history <span>{versions.length} versions</span></div>{versions.length === 0 ? <p className="agent-history-empty">No saved versions yet.</p> : versions.map(version => <div className="agent-history-row" key={version.id}><div><b>Version {version.version_number}</b><small>{new Date(version.created_at).toLocaleString()} · {version.model_name || "Default model"}{version.id === currentVersionId ? " · Current" : ""}</small></div>{version.id !== currentVersionId && <button type="button" className="agent-button" disabled={!!restoring || saving} onClick={() => restoreVersion(version.id)}>{restoring === version.id ? "Restoring…" : "Restore"}</button>}</div>)}</div>
           </section>
 
           <div className="agent-save-bar">
