@@ -185,13 +185,13 @@ export async function PATCH(request: Request, { params }: Context) {
       );
       const enabledTools = configured.rows.map((row: { tool_key: string }) => row.tool_key as SandboxToolKey);
       const approvalContext = await getAgentToolApprovalContext(
-        client, workspaceId, id, parsed.body.approval_id, toolKey,
+        client, workspaceId, id, parsed.body.approval_id as string, toolKey,
       );
       if (!approvalContext.approval || !approvalContext.input) {
         throw new Error("Approval payload failed integrity validation.");
       }
 
-      const adapters = createDatabaseAgentToolAdapters(client, workspaceId, id, member.rows[0].user_id);
+      const adapters = createDatabaseAgentToolAdapters(client, workspaceId, id, String(member.rows[0].user_id));
       const execution = await dispatchAgentTool(
         toolKey,
         approvalContext.input,
@@ -205,8 +205,8 @@ export async function PATCH(request: Request, { params }: Context) {
         },
         adapters,
       );
-      if (execution.status !== "executed") {
-        throw new Error("Tool execution blocked: " + execution.reason);
+      if (execution.mode !== "live" || execution.status !== "executed") {
+        throw new Error("Tool execution blocked by policy.");
       }
       const finalApproval = await client.query(
         "select id,status,approved_at,consumed_at,expires_at from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3",
