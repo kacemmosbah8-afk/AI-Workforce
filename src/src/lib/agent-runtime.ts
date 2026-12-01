@@ -39,7 +39,7 @@ export async function makeReply(
   conversationId?: string,
   contactId?: string,
 ): Promise<string> {
-  const agent = await getAgentContext(client, workspaceId, agentId);
+  const agent = await getAgentContext(client, workspaceId, agentId, message);
   const token = process.env.NEON_AI_GATEWAY_TOKEN;
   const base = process.env.NEON_AI_GATEWAY_BASE_URL;
   if (!token || !base) throw new AgentRuntimeError("AI gateway is not configured.", false, "AI_GATEWAY_NOT_CONFIGURED");
