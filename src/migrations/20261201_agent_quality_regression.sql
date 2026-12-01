@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS public.agent_test_runs (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_test_runs_idempotency
-  ON public.agent_test_runs(workspace_id,request_key) WHERE request_key IS NOT NULL;
+  ON public.agent_test_runs(workspace_id,agent_id,request_key) WHERE request_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_agent_test_runs_agent_history
   ON public.agent_test_runs(workspace_id,agent_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_agent_test_runs_regression
