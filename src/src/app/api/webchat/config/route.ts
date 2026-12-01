@@ -1,0 +1,169 @@
+import { createHash, randomBytes } from "node:crypto";
+import { tenant } from "@/lib/tenant";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const headers = { "Cache-Control": "private, no-store" };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function normalizeOrigins(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > 30) return null;
+  const origins = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== "string" || raw.length > 300) return null;
+    try {
+      const url = new URL(raw.includes("://") ? raw : "https://" + raw);
+      if (!["https:", "http:"].includes(url.protocol) ||
+          (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname)) ||
+          url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+      origins.add(url.origin);
+    } catch { return null; }
+  }
+  return [...origins];
+}
+
+function isSameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
+  try { return new URL(origin).origin === new URL(request.url).origin; }
+  catch { return false; }
+}
+
+async function memberRole(client: any, workspaceId: string) {
+  const result = await client.query(
+    "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
+    [workspaceId],
+  );
+  return result.rows[0]?.role as string | undefined;
+}
+
+export async function GET() {
+  const result = await tenant(async (client, workspaceId) => {
+    const row = await client.query(
+      `select c.id,c.agent_id,c.public_key_prefix,c.allowed_origins,c.display_name,
+              c.welcome_message,c.accent_color,c.launcher_position,c.locale,c.is_enabled,
+              a.name as agent_name,a.status as agent_status
+         from public.webchat_configs c
+         join public.agents a on a.workspace_id=c.workspace_id and a.id=c.agent_id
+        where c.workspace_id=$1 limit 1`,
+      [workspaceId],
+    );
+    return row.rows[0] || null;
+  });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  return Response.json({ config: result }, { headers });
+}
+
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return Response.json({ error: "Cross-origin request denied." }, { status: 403, headers });
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 8000) return Response.json({ error: "Request too large." }, { status: 413, headers });
+    body = JSON.parse(raw);
+  } catch { return Response.json({ error: "Invalid JSON body." }, { status: 400, headers }); }
+
+  const agentId = typeof body?.agent_id === "string" ? body.agent_id : "";
+  const origins = normalizeOrigins(body?.allowed_origins);
+  const displayName = typeof body?.display_name === "string" ? body.display_name.trim() : "Support";
+  const welcome = typeof body?.welcome_message === "string" ? body.welcome_message.trim() : "Hi! How can we help?";
+  const color = typeof body?.accent_color === "string" ? body.accent_color : "#315b4c";
+  const position = body?.launcher_position === "left" ? "left" : "right";
+  const locale = ["en","ar","fr","auto"].includes(body?.locale) ? body.locale : "auto";
+  if (!uuid.test(agentId) || !origins || origins.length === 0 ||
+      displayName.length < 1 || displayName.length > 60 ||
+      welcome.length < 1 || welcome.length > 500 ||
+      !/^#[0-9a-f]{6}$/i.test(color)) {
+    return Response.json({ error: "Check the employee, allowed website origins, and widget appearance settings." }, { status: 400, headers });
+  }
+
+  const result = await tenant(async (client, workspaceId) => {
+    const role = await memberRole(client, workspaceId);
+    if (!["owner","admin","manager"].includes(role || "")) return { forbidden: true as const };
+    const agent = await client.query(
+      "select id,name,status from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
+      [workspaceId, agentId],
+    );
+    if (!agent.rows[0]) return { missing: true as const };
+    if (agent.rows[0].status !== "active") return { inactive: true as const };
+
+    const existing = await client.query(
+      "select id from public.webchat_configs where workspace_id=$1 limit 1",
+      [workspaceId],
+    );
+    if (existing.rows[0]) {
+      const updated = await client.query(
+        `update public.webchat_configs
+            set agent_id=$2,allowed_origins=$3,display_name=$4,welcome_message=$5,
+                accent_color=$6,launcher_position=$7,locale=$8,updated_at=now()
+          where workspace_id=$1
+          returning id,agent_id,public_key_prefix,allowed_origins,display_name,welcome_message,
+                    accent_color,launcher_position,locale,is_enabled`,
+        [workspaceId,agentId,origins,displayName,welcome,color,position,locale],
+      );
+      return { config: updated.rows[0], public_key: null };
+    }
+
+    const publicKey = "aw_live_" + randomBytes(32).toString("base64url");
+    const publicKeyHash = createHash("sha256").update(publicKey).digest("hex");
+    const prefix = publicKey.slice(0, 16);
+    const account = await client.query(
+      `insert into public.channel_accounts
+         (workspace_id,channel,display_name,external_account_id,status,credential_metadata)
+       values($1,'webchat',$2,$3,'connected','{}'::jsonb)
+       returning id`,
+      [workspaceId,displayName,"webchat:"+workspaceId],
+    );
+    const created = await client.query(
+      `insert into public.webchat_configs
+         (workspace_id,channel_account_id,agent_id,public_key_hash,public_key_prefix,
+          allowed_origins,display_name,welcome_message,accent_color,launcher_position,locale,is_enabled)
+       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true)
+       returning id,agent_id,public_key_prefix,allowed_origins,display_name,welcome_message,
+                 accent_color,launcher_position,locale,is_enabled`,
+      [workspaceId,account.rows[0].id,agentId,publicKeyHash,prefix,origins,displayName,welcome,color,position,locale],
+    );
+    return { config: created.rows[0], public_key: publicKey };
+  });
+
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  if ("forbidden" in result) return Response.json({ error: "Workspace manager access is required." }, { status: 403, headers });
+  if ("missing" in result) return Response.json({ error: "Choose an employee in this workspace." }, { status: 404, headers });
+  if ("inactive" in result) return Response.json({ error: "Activate and complete the employee readiness checks before publishing Live Chat." }, { status: 409, headers });
+  return Response.json(result, { status: result.public_key ? 201 : 200, headers });
+}
+
+export async function PATCH(request: Request) {
+  if (!isSameOrigin(request)) return Response.json({ error: "Cross-origin request denied." }, { status: 403, headers });
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 2000) return Response.json({ error: "Request too large." }, { status: 413, headers });
+    body = JSON.parse(raw);
+  } catch { return Response.json({ error: "Invalid JSON body." }, { status: 400, headers }); }
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some((key) => key !== "is_enabled")) {
+    return Response.json({ error: "Only the publish state can be changed here." }, { status: 400, headers });
+  }
+  if (typeof body.is_enabled !== "boolean") return Response.json({ error: "is_enabled must be boolean." }, { status: 400, headers });
+  const result = await tenant(async (client, workspaceId) => {
+    const role = await memberRole(client, workspaceId);
+    if (!["owner","admin","manager"].includes(role || "")) return { forbidden: true as const };
+    const updated = await client.query(
+      `update public.webchat_configs c
+          set is_enabled=$2,updated_at=now()
+        where c.workspace_id=$1
+          and ($2=false or exists (
+            select 1 from public.agents a
+             where a.workspace_id=c.workspace_id and a.id=c.agent_id
+               and a.status='active' and a.deleted_at is null
+          ))
+        returning c.id,c.is_enabled`,
+      [workspaceId,body.is_enabled],
+    );
+    return updated.rows[0] || null;
+  });
+  if (result === null) return Response.json({ error: "Unauthorized or no Live Chat configuration exists." }, { status: 404, headers });
+  if ("forbidden" in result) return Response.json({ error: "Workspace manager access is required." }, { status: 403, headers });
+  return Response.json({ config: result }, { headers });
+}
