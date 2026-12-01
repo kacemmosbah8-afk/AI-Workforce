@@ -3,7 +3,7 @@ type KnowledgeChunk = {
   source_type: string;
   chunk_index: number;
   content: string;
-  updated_at: string;
+  updated_at: string | Date;
 };
 
 const STOP_WORDS = new Set([
@@ -47,7 +47,7 @@ function rankKnowledge(chunks: KnowledgeChunk[], query: string) {
 
   const relevant = ranked
     .filter((item) => item.matched > 0)
-    .sort((a, b) => b.score - a.score || b.chunk.updated_at.localeCompare(a.chunk.updated_at) || a.index - b.index)
+    .sort((a, b) => b.score - a.score || new Date(b.chunk.updated_at).getTime() - new Date(a.chunk.updated_at).getTime() || a.index - b.index)
     .slice(0, 8);
   return relevant.length ? relevant.map((item) => item.chunk) : chunks.slice(0, 4);
 }
