@@ -53,6 +53,9 @@ export async function POST(req: Request) {
                 count(*) filter(where status='delivered')::int as delivered_orders,
                 count(*) filter(where status='cancelled')::int as cancelled_orders,
                 count(*) filter(where status='returned')::int as returned_orders,
+                count(*) filter(where source='ai_employee')::int as ai_created_orders,
+                count(*) filter(where source='ai_employee' and status='delivered')::int as ai_delivered_orders,
+                coalesce(sum(total_minor) filter(where source='ai_employee' and status='delivered'),0)::bigint as ai_delivered_value_minor,
                 coalesce(sum(total_minor) filter(where status in ('new','confirmed','processing','shipped','delivered')),0)::bigint as pipeline_value_minor,
                 coalesce(sum(total_minor) filter(where status='delivered'),0)::bigint as delivered_value_minor,
                 coalesce(sum(total_minor) filter(where status='returned'),0)::bigint as returned_value_minor,
@@ -88,7 +91,7 @@ export async function POST(req: Request) {
       sales: {
         currencies: sales.rows,
         top_products: topProducts.rows,
-        revenue_definition: "Pipeline value includes new, confirmed, processing, shipped and delivered orders. Delivered value includes delivered orders only. Cancelled and returned orders are excluded from pipeline value.",
+        revenue_definition: "Pipeline value includes new, confirmed, processing, shipped and delivered orders. Delivered value includes delivered orders only. Cancelled and returned orders are excluded from pipeline value. AI-created figures count orders created by an AI employee tool; they do not claim that AI caused the sale.",
       },
     };
     const saved = await client.query(
