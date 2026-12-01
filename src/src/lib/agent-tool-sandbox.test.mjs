@@ -18,7 +18,12 @@ test("validates all five supported tool contracts", () => {
   for (const [key, input] of validInputs) {
     const result = validateSandboxInput(key, input);
     assert.equal(result.key, key);
-    assert.deepEqual(result.input, input);
+    const expected = { ...input };
+    if (key === "appointments.book") {
+      expected.starts_at = new Date(input.starts_at).toISOString();
+      expected.ends_at = new Date(input.ends_at).toISOString();
+    }
+    assert.deepEqual(result.input, expected);
   }
 });
 
