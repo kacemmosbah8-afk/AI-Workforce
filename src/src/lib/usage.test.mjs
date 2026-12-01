@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  assertPlanLimit,
+  assertActiveAgentLimit,
+  assertWorkflowCountLimit,
+  assertKnowledgeStorageLimit,
+  PlanLimitError,
+} from "./usage.ts";
+
+test("usage limits allow actions below the monthly allowance", async () => {
+  let calls = 0;
+  const client = { async query() {
+    calls += 1;
+    if (calls === 1) return { rows: [{ limits: { ai_requests_per_month: 10 } }] };
+    return { rows: [{ used: "8" }] };
+  } };
+  const result = await assertPlanLimit(client, "workspace", "ai_requests_per_month", "ai_requests", 2);
+  assert.equal(result.remaining, 2);
+});
+
+test("usage limits fail closed at the exact quota boundary", async () => {
+  let calls = 0;
+  const client = { async query() {
+    calls += 1;
+    if (calls === 1) return { rows: [{ limits: { ai_requests_per_month: 10 } }] };
+    return { rows: [{ used: "10" }] };
+  } };
+  await assert.rejects(
+    () => assertPlanLimit(client, "workspace", "ai_requests_per_month", "ai_requests", 1),
+    (error) => error instanceof PlanLimitError && error.limit === 10 && error.used === 10,
+  );
+});
+
+test("missing plan limits fail closed rather than granting unlimited usage", async () => {
+  const client = { async query() { return { rows: [{ limits: {} }] }; } };
+  await assert.rejects(
+    () => assertPlanLimit(client, "workspace", "ai_requests_per_month", "ai_requests", 1),
+    /not configured/,
+  );
+});
+
+test("active employee count is checked before creating another employee", async () => {
+  let calls = 0;
+  const client = { async query() {
+    calls += 1;
+    if (calls === 1) return { rows: [{ limit_value: "1" }] };
+    return { rows: [{ used: 1 }] };
+  } };
+  await assert.rejects(
+    () => assertActiveAgentLimit(client, "workspace"),
+    (error) => error instanceof PlanLimitError && error.limitKey === "active_agents",
+  );
+});
+
+test("workflow count is checked against the plan maximum", async () => {
+  let calls = 0;
+  const client = { async query() {
+    calls += 1;
+    if (calls === 1) return { rows: [{ limit_value: "2" }] };
+    return { rows: [{ used: 2 }] };
+  } };
+  await assert.rejects(
+    () => assertWorkflowCountLimit(client, "workspace"),
+    (error) => error instanceof PlanLimitError && error.limitKey === "max_workflows",
+  );
+});
+
+test("knowledge storage quota includes existing tenant storage", async () => {
+  let calls = 0;
+  const client = { async query() {
+    calls += 1;
+    if (calls === 1) return { rows: [{ limit_value: "1000" }] };
+    return { rows: [{ used: "900" }] };
+  } };
+  await assert.rejects(
+    () => assertKnowledgeStorageLimit(client, "workspace", 101),
+    (error) => error instanceof PlanLimitError && error.limitKey === "knowledge_storage_bytes",
+  );
+});
