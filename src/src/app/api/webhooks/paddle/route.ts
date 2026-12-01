@@ -55,9 +55,23 @@ export async function POST(request: Request) {
     return Response.json({ received: true, ignored: true }, { headers });
   }
 
+  const subscriptionId = typeof data.id === "string" ? data.id : "";
+  const customerId = typeof data.customer_id === "string" ? data.customer_id : "";
+  if (!subscriptionId.startsWith("sub_") || !customerId.startsWith("ctm_")) {
+    return Response.json({ received: true, ignored: true, reason: "invalid_subscription_payload" }, { headers });
+  }
+
   const customData = data.custom_data || {};
-  const workspaceId = String(customData.workspace_id || "");
-  const ownerUserId = String(customData.owner_user_id || "");
+  let workspaceId = String(customData.workspace_id || "");
+  let ownerUserId = String(customData.owner_user_id || "");
+  if (!uuid.test(workspaceId) || !uuid.test(ownerUserId)) {
+    const resolved = await pool.query(
+      "select workspace_id,owner_user_id from public.resolve_paddle_subscription_workspace($1)",
+      [subscriptionId],
+    );
+    workspaceId = String(resolved.rows[0]?.workspace_id || "");
+    ownerUserId = String(resolved.rows[0]?.owner_user_id || "");
+  }
   if (!uuid.test(workspaceId) || !uuid.test(ownerUserId)) {
     return Response.json({ received: true, ignored: true, reason: "missing_workspace_context" }, { headers });
   }
@@ -65,11 +79,6 @@ export async function POST(request: Request) {
   const priceId = String(data.items?.[0]?.price?.id || data.items?.[0]?.price_id || "");
   const planKey = getPaddlePlanForPrice(priceId);
   const status = mapSubscriptionStatus(eventType, data.status);
-  const subscriptionId = typeof data.id === "string" ? data.id : "";
-  const customerId = typeof data.customer_id === "string" ? data.customer_id : "";
-  if (!subscriptionId.startsWith("sub_") || !customerId.startsWith("ctm_")) {
-    return Response.json({ received: true, ignored: true, reason: "invalid_subscription_payload" }, { headers });
-  }
 
   const client = await pool.connect();
   try {
