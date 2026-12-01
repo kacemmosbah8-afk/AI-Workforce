@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 type VoiceCall = {
   id: string;
-  agent_id: string | null;
+  agent_id: string | null;\n  agent_name?: string | null;\n  contact_name?: string | null;
   provider_call_id: string | null;
   direction: "inbound" | "outbound";
   from_number: string | null;
@@ -112,7 +112,7 @@ export default function VoicePage() {
               <div className="table-scroll"><table><thead><tr><th>CALL</th><th>DIRECTION</th><th>STATUS</th><th>DURATION</th><th>DATE</th><th>DETAILS</th></tr></thead>
                 <tbody>{filtered.map((call) => (
                   <tr key={call.id}>
-                    <td><b>{call.direction === "inbound" ? call.from_number || "Unknown caller" : call.to_number || "Unknown destination"}</b><small className="crm-subcell">{call.provider_call_id || "Provider call"}</small></td>
+                    <td><b>{call.contact_name || (call.direction === "inbound" ? call.from_number || "Unknown caller" : call.to_number || "Unknown destination")}</b><small className="crm-subcell">{call.agent_name || "AI employee"} · {call.provider_call_id || "Provider call"}</small></td>
                     <td>{call.direction === "inbound" ? "Incoming" : "Outgoing"}</td>
                     <td><span className={`status-pill ${statusClass(call.status)}`}>{call.status.replaceAll("_", " ")}</span></td>
                     <td>{duration(call.duration_seconds)}</td>
