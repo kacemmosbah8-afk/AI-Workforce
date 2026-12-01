@@ -75,6 +75,8 @@ export default function AgentSettingsPage() {
   const [candidateVersionId, setCandidateVersionId] = useState("");
   const [comparison, setComparison] = useState<{ summary: { regressions: number; improvements: number; verdict: string }; scenarios: Array<{ scenario_id: string; score_delta: number | null; regressed: boolean; improved: boolean }> } | null>(null);
   const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [regressionRunning, setRegressionRunning] = useState(false);
+  const [regressionProgress, setRegressionProgress] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -200,6 +202,36 @@ export default function AgentSettingsPage() {
       if (!response.ok) throw new Error(data.error || "Could not create test suite.");
       setSuiteName(""); setSuiteCount(Number(data.case_count || 0)); setSelectedSuiteCases([]);
     } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not create test suite."); }
+  }
+
+  async function runRegressionSuite() {
+    if (!baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId) return;
+    const count = AGENT_TEST_SCENARIOS.length * 2;
+    if (!window.confirm(`Run ${count} live scenario tests across both selected versions? This makes up to ${count * 2} AI model calls and may consume credits. No customer channels or business actions will be triggered.`)) return;
+    setRegressionRunning(true); setRegressionProgress("Preparing regression run…"); setComparison(null); setCaseError("");
+    let completed = 0;
+    try {
+      for (const versionId of [baselineVersionId, candidateVersionId]) {
+        for (const scenario of AGENT_TEST_SCENARIOS) {
+          setRegressionProgress(`Testing version ${versionId === baselineVersionId ? "baseline" : "candidate"} · ${completed + 1}/${count} · ${scenario.title}`);
+          try {
+            await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ scenario_id: scenario.id, language: testLanguage, version_id: versionId }),
+            });
+          } finally { completed += 1; }
+        }
+      }
+      await refreshQualityData();
+      const query = new URLSearchParams({ baseline_version_id: baselineVersionId, candidate_version_id: candidateVersionId });
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/quality/compare?${query}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Regression comparison could not be completed.");
+      setComparison(data);
+      setRegressionProgress(`Completed ${completed} test attempts. Review blocked or missing evidence before making a release decision.`);
+    } catch (e) {
+      setCaseError(e instanceof Error ? e.message : "Regression run failed.");
+    } finally { setRegressionRunning(false); }
   }
 
   async function compareVersions() {
@@ -358,7 +390,9 @@ export default function AgentSettingsPage() {
               <label>Baseline<select value={baselineVersionId} onChange={e => setBaselineVersionId(e.target.value)}><option value="">Select version</option>{versions.map(v => <option key={v.id} value={v.id}>Version {v.version_number}</option>)}</select></label>
               <label>Candidate<select value={candidateVersionId} onChange={e => setCandidateVersionId(e.target.value)}><option value="">Select version</option>{versions.map(v => <option key={v.id} value={v.id}>Version {v.version_number}</option>)}</select></label>
               <button type="button" className="agent-button primary" disabled={comparisonLoading || !baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId} onClick={compareVersions}>{comparisonLoading ? "Comparing…" : "Compare quality"}</button>
+              <button type="button" className="agent-button" disabled={regressionRunning || comparisonLoading || !baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId} onClick={runRegressionSuite}>{regressionRunning ? "Running regression…" : "Run full regression"}</button>
             </div>
+            {regressionProgress && <p className="test-lab-note" aria-live="polite">{regressionProgress}</p>}
             {comparison && <div className="comparison-summary"><b>{comparison.summary.verdict.replaceAll("_"," ")}</b><span>{comparison.summary.regressions} regressions</span><span>{comparison.summary.improvements} improvements</span><div>{comparison.scenarios.map(s => <small key={s.scenario_id}>{s.scenario_id}: {s.score_delta === null ? "No comparable score" : (s.score_delta > 0 ? "+" : "") + s.score_delta + " points"} {s.regressed ? "· Regression" : s.improved ? "· Improved" : ""}</small>)}</div></div>}
           </div>
         </section>
