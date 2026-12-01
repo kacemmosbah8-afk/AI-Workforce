@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { recordUsage } from "@/lib/usage";
-import { getAgentContext } from "@/lib/agent-context";
-import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "@/lib/agent-tool-schemas";
-import { hashAgentToolInput } from "@/lib/agent-tool-adapters";
-import { validateSandboxInput } from "@/lib/agent-tool-sandbox";
+import { recordUsage } from "./usage.ts";
+import { getAgentContext } from "./agent-context.ts";
+import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "./agent-tool-schemas.ts";
+import { hashAgentToolInput } from "./agent-tool-adapters.ts";
+import { validateSandboxInput } from "./agent-tool-sandbox.ts";
 
 type GatewayReply = {
   choices?: Array<{
