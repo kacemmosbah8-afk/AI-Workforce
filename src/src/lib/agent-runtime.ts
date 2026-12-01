@@ -218,7 +218,7 @@ export async function makeReply(
     let finalReply = typeof assistant?.content === "string" ? assistant.content.trim() : "";
     if (toolResults.length) {
       try {
-        const followup = await fetch(base.replace(/\\/+$/, "") + "/v1/chat/completions", {
+        const followup = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
           cache: "no-store",
