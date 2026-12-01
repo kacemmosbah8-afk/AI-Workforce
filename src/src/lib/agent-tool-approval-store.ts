@@ -8,24 +8,33 @@ export async function getAgentToolApprovalContext(
   agentId: string,
   approvalId: string,
   toolKey: string,
-  rawInput: unknown,
 ): Promise<{
   approval: AgentToolApproval | null;
+  input: Record<string, unknown> | null;
   consumeApproval: (id: string, inputHash: string) => Promise<boolean>;
 }> {
-  const validated = validateSandboxInput(toolKey, rawInput);
-  const inputHash = hashAgentToolInput(validated.input);
   const result = await client.query(
-    `select id, workspace_id, agent_id, tool_key, input_hash, approved_by, expires_at
+    `select id, workspace_id, agent_id, tool_key, input_hash, input_payload, approved_by, expires_at
        from public.agent_tool_approvals
       where workspace_id=$1 and agent_id=$2 and id=$3
-        and tool_key=$4 and input_hash=$5
-        and status='approved' and expires_at > now()
+        and tool_key=$4 and status='approved' and expires_at > now()
       limit 1`,
-    [workspaceId, agentId, approvalId, validated.key, inputHash],
+    [workspaceId, agentId, approvalId, toolKey],
   );
   const row = result.rows[0];
-  const approval: AgentToolApproval | null = row ? {
+  if (!row || !row.input_payload || typeof row.input_payload !== "object" || Array.isArray(row.input_payload)) {
+    return { approval: null, input: null, consumeApproval: async () => false };
+  }
+
+  let validated: ReturnType<typeof validateSandboxInput>;
+  try { validated = validateSandboxInput(row.tool_key, row.input_payload); }
+  catch { return { approval: null, input: null, consumeApproval: async () => false }; }
+  const inputHash = hashAgentToolInput(validated.input);
+  if (inputHash !== row.input_hash) {
+    return { approval: null, input: null, consumeApproval: async () => false };
+  }
+
+  const approval: AgentToolApproval = {
     approved: true,
     approval_id: row.id,
     approved_by: row.approved_by,
@@ -34,10 +43,11 @@ export async function getAgentToolApprovalContext(
     tool_key: row.tool_key,
     input_hash: row.input_hash,
     expires_at: new Date(row.expires_at).toISOString(),
-  } : null;
+  };
 
   return {
     approval,
+    input: validated.input,
     consumeApproval: async (id, hash) => {
       if (id !== approvalId || hash !== inputHash) return false;
       const consumed = await client.query(
