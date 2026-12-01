@@ -292,6 +292,7 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     assert.equal(resolvedSubscription.rows[0]?.workspace_id, workspace);
     assert.equal(resolvedSubscription.rows[0]?.owner_user_id, owner);
 
+    await client.query("SET ROLE aiw_app");
     await client.query("SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)", [owner, workspace]);
     const billingEvent = await client.query(
       `INSERT INTO public.billing_events(workspace_id,provider,provider_event_id,event_type,payload)
