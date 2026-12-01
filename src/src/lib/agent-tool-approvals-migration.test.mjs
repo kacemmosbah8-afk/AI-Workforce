@@ -85,6 +85,7 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         CONSTRAINT webhook_events_status_check CHECK (status IN ('received','processing','processed','failed','ignored'))
       );
       GRANT SELECT ON public.workspace_members TO aiw_app;
+      GRANT SELECT,INSERT,UPDATE ON public.webhook_events TO aiw_app;
     `);
 
     const migration = await readFile(
