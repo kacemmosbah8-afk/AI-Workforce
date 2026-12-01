@@ -37,6 +37,7 @@ test("workflow scheduler migration claims due rows once and preserves timezone r
       "utf8",
     );
     await setup.query(migration);
+    await setup.query("GRANT SELECT, UPDATE ON public.workflows TO aiw_app");
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const workflowId = "20000000-0000-4000-8000-000000000001";
