@@ -68,6 +68,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
         additionalProperties: false,
         properties: {
           customer_name: { type: "string", maxLength: 120 },
+          contact_id: { type: "string", format: "uuid", description: "Optional current workspace customer contact ID" },
           service_name: { type: "string", maxLength: 160 },
           starts_at: { type: "string", description: "ISO 8601 timestamp with explicit timezone" },
           ends_at: { type: "string", description: "ISO 8601 timestamp with explicit timezone" },
