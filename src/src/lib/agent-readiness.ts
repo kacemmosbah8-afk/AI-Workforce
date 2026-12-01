@@ -52,7 +52,7 @@ export async function getAgentReadiness(
               select distinct on (r.scenario_id) r.scenario_id,r.status
                 from agent_test_results r
                where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id
-                 and (r.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.id=r.case_id and tc.enabled=true))
+                 and (r.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.id=r.case_id and tc.enabled=true and r.created_at>=tc.updated_at))
                order by r.scenario_id,r.created_at desc
             ) latest) as quality_total,
             (select count(*)::int from (
@@ -71,7 +71,7 @@ export async function getAgentReadiness(
                order by r.case_id,r.created_at desc
             ) latest where latest.status='passed' and exists (
               select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id
-                and tc.id=latest.case_id and tc.enabled=true and tc.severity='critical'
+                and tc.id=latest.case_id and tc.enabled=true and latest.case_id is not null and tc.severity='critical'
             )) as critical_cases_passed,
             (select count(*)::int from agent_channels ac
               join channel_accounts ca on ca.workspace_id=ac.workspace_id and ca.id=ac.channel_account_id
