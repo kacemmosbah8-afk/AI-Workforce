@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS public.voice_call_events (
   CONSTRAINT voice_call_events_once UNIQUE(provider,provider_call_id,event_type)
 );
 
+ALTER TABLE public.voice_call_events
+  DROP CONSTRAINT IF EXISTS voice_call_events_event_type_check;
+ALTER TABLE public.voice_call_events
+  ADD CONSTRAINT voice_call_events_event_type_check
+  CHECK (event_type IN ('call_inbound','call_started','call_ended','call_analyzed'));
+
 CREATE INDEX IF NOT EXISTS idx_voice_call_events_workspace_received
   ON public.voice_call_events(workspace_id,received_at DESC);
 
@@ -192,5 +198,112 @@ $voice$;
 
 REVOKE ALL ON FUNCTION public.ingest_retell_call_event(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ingest_retell_call_event(jsonb) TO aiw_app;
+
+
+-- Resolve inbound numbers to exactly one entitled tenant employee. Unknown or
+-- ambiguous numbers are rejected rather than falling back to another tenant's agent.
+CREATE OR REPLACE FUNCTION public.resolve_retell_inbound_call(p_payload jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $inbound$
+DECLARE
+  v_event text := p_payload->>'event';
+  v_call jsonb := p_payload->'call_inbound';
+  v_call_id text := p_payload#>>'{call_inbound,call_id}';
+  v_from text := p_payload#>>'{call_inbound,from_number}';
+  v_to text := p_payload#>>'{call_inbound,to_number}';
+  v_mapping_count integer;
+  v_workspace_id uuid;
+  v_agent_id uuid;
+  v_retell_agent_id text;
+  v_workspace_name text;
+  v_contact_id uuid;
+  v_contact_name text;
+  v_inserted uuid;
+BEGIN
+  IF v_event <> 'call_inbound'
+     OR jsonb_typeof(v_call) <> 'object'
+     OR v_call_id IS NULL OR length(v_call_id) NOT BETWEEN 1 AND 256
+     OR v_from !~ '^\\+[1-9][0-9]{7,14}
+
+     OR v_to !~ '^\\+[1-9][0-9]{7,14}
+ THEN
+    RAISE EXCEPTION 'Invalid Retell inbound call payload';
+  END IF;
+
+  SELECT count(*)::integer INTO v_mapping_count
+    FROM public.agents a
+    JOIN public.workspaces w ON w.id=a.workspace_id AND w.deleted_at IS NULL
+    JOIN public.plans p ON p.plan_key=w.plan_key AND p.is_active=true
+   WHERE a.settings->>'retell_from_number'=v_to
+     AND a.deleted_at IS NULL
+     AND nullif(a.settings->>'retell_agent_id','') IS NOT NULL
+     AND coalesce((p.features->>'voice')::boolean,false)=true;
+
+  IF v_mapping_count <> 1 THEN
+    RETURN jsonb_build_object('call_inbound',jsonb_build_object('reject',true));
+  END IF;
+
+  SELECT a.workspace_id,a.id,a.settings->>'retell_agent_id',w.name
+    INTO v_workspace_id,v_agent_id,v_retell_agent_id,v_workspace_name
+    FROM public.agents a
+    JOIN public.workspaces w ON w.id=a.workspace_id AND w.deleted_at IS NULL
+    JOIN public.plans p ON p.plan_key=w.plan_key AND p.is_active=true
+   WHERE a.settings->>'retell_from_number'=v_to
+     AND a.deleted_at IS NULL
+     AND nullif(a.settings->>'retell_agent_id','') IS NOT NULL
+     AND coalesce((p.features->>'voice')::boolean,false)=true
+   LIMIT 1;
+
+  SELECT c.id,c.name INTO v_contact_id,v_contact_name
+    FROM public.contacts c
+   WHERE c.workspace_id=v_workspace_id AND c.phone=v_from
+   ORDER BY c.updated_at DESC,c.id
+   LIMIT 1;
+
+  INSERT INTO public.voice_call_events(workspace_id,provider,provider_call_id,event_type)
+  VALUES(v_workspace_id,'retell',v_call_id,'call_inbound')
+  ON CONFLICT(provider,provider_call_id,event_type) DO NOTHING
+  RETURNING id INTO v_inserted;
+
+  INSERT INTO public.voice_calls
+    (workspace_id,agent_id,contact_id,provider,provider_call_id,direction,
+     from_number,to_number,status,metadata,last_event_at)
+  VALUES
+    (v_workspace_id,v_agent_id,v_contact_id,'retell',v_call_id,'inbound',
+     v_from,v_to,'ringing',
+     jsonb_build_object('retell_agent_id',v_retell_agent_id,'inbound_webhook_received',true),
+     clock_timestamp())
+  ON CONFLICT(provider,provider_call_id) WHERE provider_call_id IS NOT NULL
+  DO UPDATE SET
+    agent_id=excluded.agent_id,
+    contact_id=coalesce(excluded.contact_id,voice_calls.contact_id),
+    from_number=excluded.from_number,
+    to_number=excluded.to_number,
+    status=CASE WHEN voice_calls.status IN ('completed','failed','no_answer','transferred')
+                THEN voice_calls.status ELSE 'ringing' END,
+    metadata=voice_calls.metadata || excluded.metadata,
+    last_event_at=clock_timestamp();
+
+  RETURN jsonb_build_object('call_inbound',jsonb_build_object(
+    'override_agent_id',v_retell_agent_id,
+    'dynamic_variables',jsonb_build_object(
+      'customer_name',coalesce(nullif(v_contact_name,''),'there'),
+      'customer_phone',v_from,
+      'business_name',v_workspace_name
+    ),
+    'metadata',jsonb_build_object(
+      'aiw_workspace_id',v_workspace_id::text,
+      'aiw_agent_id',v_agent_id::text,
+      'aiw_call_id',v_call_id
+    )
+  ));
+END;
+$inbound$;
+
+REVOKE ALL ON FUNCTION public.resolve_retell_inbound_call(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.resolve_retell_inbound_call(jsonb) TO aiw_app;
 
 COMMIT;
