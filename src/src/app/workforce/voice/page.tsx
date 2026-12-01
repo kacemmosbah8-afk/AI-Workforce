@@ -3,6 +3,8 @@
 import WorkspaceIdentity from "@/components/workspace-identity";
 import { useEffect, useMemo, useState } from "react";
 
+type VoiceEmployee = { id: string; name: string; retell_agent_id?: string | null; retell_from_number?: string | null };
+
 type VoiceCall = {
   id: string;
   agent_id: string | null;
@@ -38,6 +40,12 @@ const statusClass = (status: string) =>
 
 export default function VoicePage() {
   const [calls, setCalls] = useState<VoiceCall[]>([]);
+  const [employees, setEmployees] = useState<VoiceEmployee[]>([]);
+  const [newCallOpen, setNewCallOpen] = useState(false);
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [destination, setDestination] = useState("");
+  const [placingCall, setPlacingCall] = useState(false);
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
@@ -45,21 +53,56 @@ export default function VoicePage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/voice/calls?limit=100", { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 401) {
-          window.location.href = "/auth/sign-in";
-          return null;
-        }
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Could not load voice calls.");
-        return body;
-      })
-      .then((body) => { if (active && body) setCalls(Array.isArray(body.calls) ? body.calls : []); })
-      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load voice calls."); })
-      .finally(() => { if (active) setLoading(false); });
+    Promise.all([
+      fetch("/api/voice/calls?limit=100", { cache: "no-store" }),
+      fetch("/api/integrations/retell", { cache: "no-store" }),
+    ]).then(async ([callsResponse, integrationResponse]) => {
+      if (callsResponse.status === 401 || integrationResponse.status === 401) {
+        window.location.href = "/auth/sign-in";
+        return null;
+      }
+      const [callsBody, integrationBody] = await Promise.all([callsResponse.json(), integrationResponse.json()]);
+      if (!callsResponse.ok) throw new Error(callsBody.error || "Could not load voice calls.");
+      if (!integrationResponse.ok) throw new Error(integrationBody.error || "Could not load voice employees.");
+      return { callsBody, integrationBody };
+    }).then((result) => {
+      if (!active || !result) return;
+      setCalls(Array.isArray(result.callsBody.calls) ? result.callsBody.calls : []);
+      const configured = (result.integrationBody.employees || []).filter((employee: VoiceEmployee) => employee.retell_agent_id && employee.retell_from_number);
+      setEmployees(configured);
+      if (configured.length) setSelectedAgentId((current) => current || configured[0].id);
+    }).catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : "Could not load voice calls.");
+    }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  async function placeCall(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPlacingCall(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/voice/calls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agent_id: selectedAgentId, to_number: destination.trim() }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not start the call.");
+      if (body.call) {
+        const employee = employees.find((item) => item.id === selectedAgentId);
+        setCalls((current) => [{ ...body.call, agent_name: employee?.name || "AI employee" }, ...current]);
+      }
+      setDestination("");
+      setNewCallOpen(false);
+      setNotice("Call request sent. The call will update as Retell reports its status.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start the call.");
+    } finally {
+      setPlacingCall(false);
+    }
+  }
 
   const filtered = useMemo(() => calls.filter((call) => {
     const matchesFilter = filter === "all" || (filter === "inbound" || filter === "outbound"
@@ -93,9 +136,20 @@ export default function VoicePage() {
         <div className="page-content">
           <div className="page-heading">
             <div><div className="eyebrow">CUSTOMER CONVERSATIONS</div><h1>Voice calls</h1><p>Inbound and outbound calls, recordings, transcripts and AI-generated summaries.</p></div>
-            <a className="secondary-button" href="/workforce/integrations">Voice provider settings ↗</a>
+            <div className="heading-actions"><a className="secondary-button" href="/workforce/integrations">Provider status</a><button className="primary-button" onClick={() => setNewCallOpen((value) => !value)}>＋ New outbound call</button></div>
           </div>
           {error && <div className="notice compact" role="alert">{error}</div>}
+          {notice && <div className="notice compact" role="status">{notice}</div>}
+          {newCallOpen && <form className="inline-create" onSubmit={placeCall}>
+            <div><b>Start an outbound call</b><small>Choose a provisioned AI employee and enter the customer's phone number.</small></div>
+            <select aria-label="AI employee" value={selectedAgentId} onChange={(event) => setSelectedAgentId(event.target.value)} required disabled={!employees.length}>
+              {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+            </select>
+            <input aria-label="Destination phone number" type="tel" inputMode="tel" placeholder="+15551234567" value={destination} onChange={(event) => setDestination(event.target.value)} pattern="\\+[1-9][0-9]{7,14}" required />
+            <button className="primary-button" disabled={placingCall || !employees.length}>{placingCall ? "Connecting…" : "Place call"}</button>
+            <button type="button" className="cancel-button" onClick={() => setNewCallOpen(false)}>Cancel</button>
+            {!employees.length && <small>Voice is awaiting platform provisioning. Your team does not need to enter provider IDs or API keys.</small>}
+          </form>}
           <div className="crm-summary-grid">
             <article><span>Total calls</span><strong>{calls.length.toLocaleString()}</strong><small>Latest 100 calls</small></article>
             <article><span>Completed calls</span><strong>{completed.toLocaleString()}</strong><small>{calls.length ? Math.round(completed / calls.length * 100) : 0}% of listed calls</small></article>
