@@ -1,1 +1,52 @@
-import {unseal} from "@/lib/crypto";import {recordUsage} from "@/lib/usage";export async function sendText(c:any,w:string,id:string,text:string){const q=await c.query("select co.agent_id,ca.external_account_id,ct.phone,cc.encrypted_access_token,cc.iv,cc.auth_tag from conversations co join contacts ct on ct.workspace_id=co.workspace_id and ct.id=co.contact_id join channel_accounts ca on ca.workspace_id=co.workspace_id and ca.id=co.channel_account_id and ca.status='connected' join channel_credentials cc on cc.workspace_id=ca.workspace_id and cc.channel_account_id=ca.id where co.workspace_id=$1 and co.id=$2",[w,id]),a=q.rows[0];if(!a?.phone)return null;const token=unseal(a.encrypted_access_token,a.iv,a.auth_tag),r=await fetch("https://graph.facebook.com/"+(process.env.META_GRAPH_API_VERSION||"v27.0")+"/"+a.external_account_id+"/messages",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:a.phone,type:"text",text:{body:text}})}),d=await r.json();if(r.ok)await recordUsage(c,w,a.agent_id,"whatsapp_messages",1,"message");return{ok:r.ok,id:d.messages?.[0]?.id||null}}
+import { unseal } from "@/lib/crypto";
+import { recordUsage } from "@/lib/usage";
+
+export async function sendText(client: any, workspaceId: string, conversationId: string, text: string) {
+  const result = await client.query(
+    `select co.agent_id,ca.external_account_id,ct.phone,
+            cc.encrypted_access_token,cc.iv,cc.auth_tag
+       from public.conversations co
+       join public.contacts ct on ct.workspace_id=co.workspace_id and ct.id=co.contact_id
+       join public.channel_accounts ca
+         on ca.workspace_id=co.workspace_id and ca.id=co.channel_account_id
+        and ca.status='connected' and ca.channel='whatsapp'
+       join public.channel_credentials cc
+         on cc.workspace_id=ca.workspace_id and cc.channel_account_id=ca.id
+      where co.workspace_id=$1 and co.id=$2
+      limit 1`,
+    [workspaceId, conversationId],
+  );
+  const account = result.rows[0];
+  if (!account?.phone) return null;
+
+  const token = unseal(account.encrypted_access_token, account.iv, account.auth_tag);
+  const version = process.env.META_GRAPH_API_VERSION || "v27.0";
+  const response = await fetch(
+    "https://graph.facebook.com/" + version + "/" + account.external_account_id + "/messages",
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: account.phone,
+        type: "text",
+        text: { body: text },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const retryable = response.status === 429 || response.status >= 500 || data?.error?.is_transient === true;
+    return {
+      ok: false,
+      retryable,
+      id: null,
+      error_code: typeof data?.error?.code === "number" ? data.error.code : null,
+    };
+  }
+  await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
+  return { ok: true, retryable: false, id: data?.messages?.[0]?.id || null, error_code: null };
+}
