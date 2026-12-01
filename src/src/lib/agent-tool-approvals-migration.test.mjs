@@ -42,10 +42,26 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       CREATE TABLE public.workspaces (
         id uuid PRIMARY KEY,
         owner_user_id uuid NOT NULL,
+        name text NOT NULL DEFAULT 'Test workspace',
+        slug text,
         plan_key text NOT NULL DEFAULT 'free',
+        timezone text NOT NULL DEFAULT 'UTC',
+        settings jsonb NOT NULL DEFAULT '{}'::jsonb,
         deleted_at timestamptz,
+        created_at timestamptz DEFAULT now(),
         updated_at timestamptz DEFAULT now()
       );
+      ALTER TABLE public.workspaces ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY workspaces_member_read ON public.workspaces
+        FOR SELECT USING (
+          EXISTS (
+            SELECT 1 FROM public.workspace_members m
+            WHERE m.workspace_id=workspaces.id
+              AND m.user_id::text=current_setting('app.user_id',true)
+              AND m.status='active'
+          )
+        );
+      GRANT SELECT,UPDATE ON public.workspaces TO aiw_app;
       CREATE TABLE public.plans (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         plan_key text UNIQUE NOT NULL,
@@ -143,6 +159,18 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "SELECT set_config('app.workspace_id',$1,false), set_config('app.user_id',$2,false)",
       [workspace, owner],
     );
+    const ownerWorkspaceUpdate = await client.query(
+      "UPDATE public.workspaces SET name='Updated test workspace',timezone='Africa/Algiers' WHERE id=$1 RETURNING name,timezone",
+      [workspace],
+    );
+    assert.equal(ownerWorkspaceUpdate.rowCount, 1);
+    await client.query("SELECT set_config('app.user_id',$1,false)", [member]);
+    const memberWorkspaceUpdate = await client.query(
+      "UPDATE public.workspaces SET name='Unauthorized update' WHERE id=$1",
+      [workspace],
+    );
+    assert.equal(memberWorkspaceUpdate.rowCount, 0);
+    await client.query("SELECT set_config('app.user_id',$1,false)", [owner]);
     await client.query(
       `INSERT INTO public.agent_tool_approvals
         (id,workspace_id,agent_id,tool_key,input_hash,input_payload,request_key,requested_by,expires_at)
