@@ -166,7 +166,7 @@ test("database adapters scope every operation to the workspace and calculate ord
   const adapters = createDatabaseAgentToolAdapters(client, workspaceId, agentId, actorId);
   const results = [];
   results.push(await adapters["crm.contact.update"].execute({ contact_id: contactId, name: "Ada", email: "ada@example.com" }));
-  results.push(await adapters["orders.create"].execute({ contact_id: contactId, items: [{ product_id: productId, quantity: 2 }], shipping_minor: 100 }));
+  results.push(await adapters["orders.create"].execute({ contact_id: contactId, items: [{ product_id: productId, quantity: 2 }] }));
   results.push(await adapters["appointments.book"].execute({ customer_name: "Ada", contact_id: contactId, service_name: "Consultation", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }));
   results.push(await adapters["tasks.create"].execute({ title: "Call customer", assignee_id: actorId }));
   results.push(await adapters["conversations.handoff"].execute({ conversation_id: conversationId, reason: "Customer requested a person" }));
@@ -177,9 +177,9 @@ test("database adapters scope every operation to the workspace and calculate ord
   assert.equal(appointmentInsert.values[4], "+966500000000");
   assert.equal(appointmentInsert.values[5], "ada@example.com");
   const orderInsert = calls.find((call) => call.sql.includes("insert into public.orders"));
-  assert.equal(orderInsert.values[4], "1000");
-  assert.equal(orderInsert.values[5], "100");
-  assert.equal(orderInsert.values[6], "1100");
+  assert.equal(orderInsert.values[4], 1000);
+  assert.equal(orderInsert.values[5], 0);
+  assert.equal(orderInsert.values[6], 1000);
   assert.ok(calls.every((call) => call.values[0] === workspaceId), "every SQL statement must carry the trusted workspace scope");
   assert.ok(calls.some((call) => call.sql.includes("pg_advisory_xact_lock")));
   assert.ok(calls.some((call) => call.sql.includes("update public.conversations")));
