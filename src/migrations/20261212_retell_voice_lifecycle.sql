@@ -267,6 +267,13 @@ BEGIN
   VALUES(v_workspace_id,'retell',v_call_id,'call_inbound')
   ON CONFLICT(provider,provider_call_id,event_type) DO NOTHING
   RETURNING id INTO v_inserted;
+  IF v_inserted IS NULL AND NOT EXISTS (
+    SELECT 1 FROM public.voice_calls vc
+     WHERE vc.provider='retell' AND vc.provider_call_id=v_call_id
+       AND vc.workspace_id=v_workspace_id AND vc.agent_id=v_agent_id
+  ) THEN
+    RETURN jsonb_build_object('call_inbound',jsonb_build_object('reject',true));
+  END IF;
 
   INSERT INTO public.voice_calls
     (workspace_id,agent_id,contact_id,provider,provider_call_id,direction,
