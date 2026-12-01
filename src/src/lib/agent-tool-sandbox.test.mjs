@@ -9,7 +9,7 @@ const conversation = "123e4567-e89b-42d3-a456-426614174002";
 const validInputs = [
   ["crm.contact.update", { contact_id: contact, name: "Ada", email: "ada@example.com" }],
   ["orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 2 }], shipping_minor: 0 }],
-  ["appointments.book", { customer_name: "Ada", service_name: "Consultation", starts_at: "2027-01-01T10:00:00+01:00", ends_at: "2027-01-01T11:00:00+01:00", timezone: "Africa/Algiers" }],
+  ["appointments.book", { customer_name: "Ada", contact_id: contact, service_name: "Consultation", starts_at: "2027-01-01T10:00:00+01:00", ends_at: "2027-01-01T11:00:00+01:00", timezone: "Africa/Algiers" }],
   ["tasks.create", { title: "Call customer", due_at: "2027-01-01T10:00:00Z" }],
   ["conversations.handoff", { conversation_id: conversation, reason: "Customer requested a person" }],
 ];
@@ -151,6 +151,7 @@ test("database adapters scope every operation to the workspace and calculate ord
       calls.push({ sql: String(sql), values });
       if (String(sql).includes("update public.contacts")) return { rows: [{ id: contactId, name: "Ada", email: "ada@example.com", phone: null }] };
       if (String(sql).includes("select id,name,phone from public.contacts")) return { rows: [{ id: contactId, name: "Ada", phone: "+966500000000" }] };
+      if (String(sql).includes("select id,phone,email from public.contacts")) return { rows: [{ id: contactId, phone: "+966500000000", email: "ada@example.com" }] };
       if (String(sql).includes("select id,name,sku,price_minor,currency from public.products")) return { rows: [{ id: productId, name: "Widget", sku: "W-1", price_minor: "500", currency: "SAR" }] };
       if (String(sql).includes("insert into public.orders")) return { rows: [{ id: "order-1", order_number: "AIW-TEST", status: "new", currency: "SAR", subtotal_minor: "1000", shipping_minor: "100", total_minor: "1100" }] };
       if (String(sql).includes("insert into public.appointments")) return { rows: [{ id: "appointment-1", status: "pending" }] };
@@ -166,11 +167,15 @@ test("database adapters scope every operation to the workspace and calculate ord
   const results = [];
   results.push(await adapters["crm.contact.update"].execute({ contact_id: contactId, name: "Ada", email: "ada@example.com" }));
   results.push(await adapters["orders.create"].execute({ contact_id: contactId, items: [{ product_id: productId, quantity: 2 }], shipping_minor: 100 }));
-  results.push(await adapters["appointments.book"].execute({ customer_name: "Ada", service_name: "Consultation", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }));
+  results.push(await adapters["appointments.book"].execute({ customer_name: "Ada", contact_id: contactId, service_name: "Consultation", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }));
   results.push(await adapters["tasks.create"].execute({ title: "Call customer", assignee_id: actorId }));
   results.push(await adapters["conversations.handoff"].execute({ conversation_id: conversationId, reason: "Customer requested a person" }));
   assert.equal(results.length, 5);
   assert.ok(results.every((result) => result.status === "succeeded"));
+  const appointmentInsert = calls.find((call) => call.sql.includes("insert into public.appointments"));
+  assert.equal(appointmentInsert.values[2], contactId);
+  assert.equal(appointmentInsert.values[4], "+966500000000");
+  assert.equal(appointmentInsert.values[5], "ada@example.com");
   const orderInsert = calls.find((call) => call.sql.includes("insert into public.orders"));
   assert.equal(orderInsert.values[4], "1000");
   assert.equal(orderInsert.values[5], "100");
