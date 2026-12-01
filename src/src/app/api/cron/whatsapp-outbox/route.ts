@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
   try {
-    const result = await dispatchWhatsAppOutbox(50);
+    const result = await dispatchWhatsAppOutbox(2);
     return Response.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "WhatsApp outbox dispatch failed." }, { status: 500, headers: { "Cache-Control": "no-store" } });
