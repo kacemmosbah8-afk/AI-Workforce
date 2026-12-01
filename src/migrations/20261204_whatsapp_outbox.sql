@@ -150,4 +150,58 @@ $$;
 REVOKE ALL ON FUNCTION public.claim_whatsapp_outbox(integer,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.claim_whatsapp_outbox(integer,uuid) TO aiw_app;
 
+
+CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
+  p_external_message_id text,
+  p_status text,
+  p_errors jsonb DEFAULT '[]'::jsonb
+) RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $
+DECLARE
+  v_workspace_id uuid;
+  v_message_id uuid;
+BEGIN
+  IF p_status NOT IN ('sent','delivered','read','failed')
+     OR p_external_message_id IS NULL OR length(p_external_message_id)>256 THEN
+    RETURN false;
+  END IF;
+
+  SELECT m.workspace_id,m.id
+    INTO v_workspace_id,v_message_id
+    FROM public.messages m
+   WHERE m.external_message_id=p_external_message_id
+     AND m.direction='outbound'
+   ORDER BY m.created_at DESC
+   LIMIT 1
+   FOR UPDATE;
+
+  IF v_message_id IS NULL THEN RETURN false; END IF;
+
+  UPDATE public.messages
+     SET status=p_status,
+         metadata=metadata || jsonb_build_object(
+           'provider_status_at',clock_timestamp(),
+           'provider_errors',coalesce(p_errors,'[]'::jsonb)
+         )
+   WHERE workspace_id=v_workspace_id AND id=v_message_id;
+
+  UPDATE public.whatsapp_outbox
+     SET status=CASE WHEN p_status='failed' THEN 'failed' ELSE 'sent' END,
+         provider_message_id=p_external_message_id,
+         processing_started_at=NULL,
+         last_error_code=CASE WHEN p_status='failed' THEN 'provider_delivery_failed' ELSE NULL END,
+         updated_at=clock_timestamp()
+   WHERE workspace_id=v_workspace_id AND message_id=v_message_id
+     AND status IN ('processing','sent','unknown','failed');
+
+  RETURN true;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb) TO aiw_app;
+
 COMMIT;
