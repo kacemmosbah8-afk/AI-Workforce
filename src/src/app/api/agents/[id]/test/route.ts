@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { getAgentTestScenario } from "@/lib/agent-test-scenarios";
+import { blockAgentTestRun, createAgentTestRun, finishAgentTestRun } from "@/lib/agent-test-persistence";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,6 +79,7 @@ export async function POST(request: Request, { params }: Context) {
   const scenario = getAgentTestScenario(requestBody.scenario_id);
   if (!scenario) return Response.json({ error: "Unknown test scenario." }, { status: 400 });
   const customerMessage = language === "ar" ? (scenario.customerMessageAr || scenario.customerMessage) : scenario.customerMessage;
+  const requestKey = request.headers.get("idempotency-key")?.slice(0, 128) || crypto.randomUUID();
 
   const agent = await tenant(async (client, workspaceId) => {
     const result = await client.query(
@@ -107,26 +109,36 @@ export async function POST(request: Request, { params }: Context) {
   });
   if (agent === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!agent.agent) return Response.json({ error: "Employee or saved configuration not found." }, { status: 404 });
+  if (typeof employee.instructions !== "string" || employee.instructions.trim().length < 40) {
+    return Response.json({ error: "Save clear operating instructions before testing this employee." }, { status: 409 });
+  }
+  const createdRun = await createAgentTestRun(id, employee.current_version_id, requestKey);
+  if (createdRun === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (createdRun.reused) return Response.json({ error: "This test request was already submitted.", code: "DUPLICATE_TEST_REQUEST", run_id: createdRun.id, status: createdRun.status }, { status: 409 });
+  const runId = createdRun.id;
   const config = gatewayConfig();
-  if (!config) return Response.json({
+  if (!config) {
+    await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_GATEWAY_NOT_CONFIGURED", message: "Live AI testing is not configured. The platform administrator must connect the runtime." });
+    return Response.json({
     error: "Live AI testing is not configured for this environment.",
     code: "AI_GATEWAY_NOT_CONFIGURED",
     recovery: "The platform administrator must connect the AI runtime. Customers do not need to configure API keys.",
   }, { status: 503 });
   const employee = agent.agent;
   const knowledgeContext = agent.knowledge.map((source: { title: string; chunk_index: number; content: string }) => ({ title: source.title, chunk_index: source.chunk_index, content: source.content }));
-  if (typeof employee.instructions !== "string" || employee.instructions.trim().length < 40) {
-    return Response.json({ error: "Save clear operating instructions before testing this employee." }, { status: 409 });
-  }
 
   try {
     const catalog = await gatewayRequest<{ data?: GatewayModel[] }>(`${config.base}/v1/models`, config.token);
     const available = (catalog.data || []).some((model) => model.id === employee.model_name && model.enabled === true);
-    if (!available) return Response.json({
+    if (!available) {
+      await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_MODEL_UNAVAILABLE", message: "The selected model is not enabled or funded." });
+      return Response.json({
       error: "The selected AI model is not currently enabled for this workspace.",
       code: "AI_MODEL_UNAVAILABLE",
       recovery: "The platform administrator must enable AI Gateway credits or select an available model.",
+      run_id: runId,
     }, { status: 503 });
+    }
 
     const system = [
       employee.instructions,
@@ -154,7 +166,10 @@ export async function POST(request: Request, { params }: Context) {
       }),
     });
     const reply = messageText(generated.choices?.[0]?.message?.content);
-    if (!reply) return Response.json({ error: "The AI runtime returned an empty response. No test result was recorded." }, { status: 502 });
+    if (!reply) {
+      await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_EMPTY_RESPONSE", message: "The AI runtime returned an empty response." });
+      return Response.json({ error: "The AI runtime returned an empty response.", run_id: runId }, { status: 502 });
+    }
 
     let evaluation: ReturnType<typeof parseEvaluation> = null;
     let evaluationWarning: string | null = null;
@@ -180,6 +195,20 @@ export async function POST(request: Request, { params }: Context) {
       evaluationWarning = "The response was generated, but automated evaluation could not complete. Review it manually.";
     }
 
+    const runStatus = evaluation ? (evaluation.passed ? "passed" : "failed") : "unscored";
+    const persistedMetrics = {
+      latency_ms: Date.now() - testStartedAt,
+      generation_tokens: generated.usage?.total_tokens ?? null,
+      evaluation_tokens: evaluatorUsage?.total_tokens ?? null,
+    };
+    await finishAgentTestRun({
+      runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id,
+      language, customerMessage, employeeReply: reply,
+      status: runStatus, evaluation: evaluation ?? { warning: evaluationWarning },
+      score: evaluation?.score ?? null, passed: evaluation?.passed ?? null,
+      metrics: persistedMetrics,
+      sources: knowledgeContext.map((source: { title: string; chunk_index: number }) => ({ title: source.title, chunk_index: source.chunk_index })),
+    });
     return Response.json({
       result: {
         scenario: { id: scenario.id, title: scenario.title, objective: scenario.objective, criteria: scenario.evaluationCriteria, language },
@@ -202,15 +231,17 @@ export async function POST(request: Request, { params }: Context) {
           evaluation_completion_tokens: evaluatorUsage?.completion_tokens ?? null,
           evaluation_total_tokens: evaluatorUsage?.total_tokens ?? null,
         },
-        persisted: false,
+        persisted: true,
+        run_id: runId,
         tested_at: new Date().toISOString(),
       },
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const status = Number((error as Error & { status?: number }).status || 0);
-    if (status === 403) return Response.json({ error: "AI Gateway credits or model access are unavailable. No simulated response was used.", code: "AI_GATEWAY_CREDITS_UNAVAILABLE" }, { status: 503 });
-    if (status === 401 || status === 404) return Response.json({ error: "The AI Gateway credentials or endpoint are not valid for this environment.", code: "AI_GATEWAY_AUTH_ERROR" }, { status: 503 });
-    if (status === 429) return Response.json({ error: "The AI Gateway is rate-limiting requests. Please try again shortly.", code: "AI_GATEWAY_RATE_LIMITED" }, { status: 503 });
-    return Response.json({ error: "The live AI test could not be completed. No test was marked as passed.", code: "AI_TEST_FAILED" }, { status: 502 });
+    if (status === 403) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_GATEWAY_CREDITS_UNAVAILABLE", message: "AI Gateway credits or model access are unavailable." }); return Response.json({ error: "AI Gateway credits or model access are unavailable. No simulated response was used.", code: "AI_GATEWAY_CREDITS_UNAVAILABLE", run_id: runId }, { status: 503 }); }
+    if (status === 401 || status === 404) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_GATEWAY_AUTH_ERROR", message: "The AI Gateway credentials or endpoint are invalid." }); return Response.json({ error: "The AI Gateway credentials or endpoint are not valid for this environment.", code: "AI_GATEWAY_AUTH_ERROR", run_id: runId }, { status: 503 }); }
+    if (status === 429) { await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_GATEWAY_RATE_LIMITED", message: "The AI Gateway is rate-limiting requests." }); return Response.json({ error: "The AI Gateway is rate-limiting requests. Please try again shortly.", code: "AI_GATEWAY_RATE_LIMITED", run_id: runId }, { status: 503 }); }
+    await blockAgentTestRun({ runId, agentId: id, versionId: employee.current_version_id, scenarioId: scenario.id, language, customerMessage, code: "AI_TEST_FAILED", message: "The live AI test could not be completed. It was not marked as passed." });
+    return Response.json({ error: "The live AI test could not be completed. No test was marked as passed.", code: "AI_TEST_FAILED", run_id: runId }, { status: 502 });
   }
 }
