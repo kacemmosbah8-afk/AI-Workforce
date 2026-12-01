@@ -143,7 +143,7 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
         </label>
         <div className="agent-knowledge-submit">
           <small>Text is split into searchable chunks and made available to this employee at runtime.</small>
-          <button type="submit" disabled={saving || (!file && content.trim().length < 10) || (file && file.size > 10 * 1024 * 1024)}>
+          <button type="submit" disabled={saving || (!file && content.trim().length < 10) || (!!file && file.size > 10 * 1024 * 1024)}>
             {saving ? "Processing…" : "＋ Add to knowledge"}
           </button>
         </div>
