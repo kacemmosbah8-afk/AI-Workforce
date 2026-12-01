@@ -8,11 +8,30 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const headers = { "Cache-Control": "private, no-store" };
+  if (!uuid.test(id)) return Response.json({ error: "Invalid workflow ID." }, { status: 400, headers });
+  if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  }
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(req.url).origin) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+    } catch {
+      return Response.json({ error: "Invalid request origin." }, { status: 403, headers });
+    }
+  } else if (req.headers.get("sec-fetch-site") === "cross-site") {
+    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  }
   let input: any = {};
   try {
-    input = await req.json();
+    const raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > 16000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
+    input = JSON.parse(raw);
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("JSON object required");
   } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
   }
 
   let result: any;
@@ -136,19 +155,20 @@ export async function POST(
   }
 
   if (result === null) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   }
   if (result.missing) {
-    return Response.json({ error: "Workflow not found" }, { status: 404 });
+    return Response.json({ error: "Workflow not found" }, { status: 404, headers });
   }
   if (result.disabled) {
-    return Response.json({ error: "Workflow is disabled" }, { status: 409 });
+    return Response.json({ error: "Workflow is disabled" }, { status: 409, headers });
   }
   if (result.invalid) {
-    return Response.json({ error: "Workflow has no steps" }, { status: 400 });
+    return Response.json({ error: "Workflow has no steps" }, { status: 400, headers });
   }
 
   return Response.json(result, {
     status: result.status === "failed" ? 422 : 200,
+    headers,
   });
 }
