@@ -200,7 +200,7 @@ export default function AgentSettingsPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: customName, customer_message: customMessage, customer_message_ar: customMessageAr || null,
-          expected_behaviors: customCriteria.split("\\n").map(x => x.trim()).filter(Boolean),
+          expected_behaviors: customCriteria.split("\n").map(x => x.trim()).filter(Boolean),
           severity: customSeverity, knowledge_query: customKnowledgeQuery || null,
         }),
       });
