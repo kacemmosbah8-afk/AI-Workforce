@@ -16,7 +16,7 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     await setup.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
     await setup.query(`DO $ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
-        CREATE ROLE aiw_app NOLOGIN;
+        EXECUTE 'CREATE ROLE aiw_app NOLOGIN';
       END IF;
     END $;`);
     await setup.query(`
@@ -77,6 +77,8 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     workerA = await pool.connect();
     workerB = await pool.connect();
     await workerA.query("BEGIN");
+    await workerA.query("SET ROLE aiw_app");
+    await workerB.query("SET ROLE aiw_app");
     const first = await workerA.query("SELECT public.run_due_reports() AS processed");
     assert.equal(first.rows[0].processed, 1);
 
