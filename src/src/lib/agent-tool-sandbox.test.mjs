@@ -8,7 +8,7 @@ const conversation = "123e4567-e89b-42d3-a456-426614174002";
 
 const validInputs = [
   ["crm.contact.update", { contact_id: contact, name: "Ada", email: "ada@example.com" }],
-  ["orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 2 }], shipping_minor: 0 }],
+  ["orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 2 }] }],
   ["appointments.book", { customer_name: "Ada", contact_id: contact, service_name: "Consultation", starts_at: "2027-01-01T10:00:00+01:00", ends_at: "2027-01-01T11:00:00+01:00", timezone: "Africa/Algiers" }],
   ["tasks.create", { title: "Call customer", due_at: "2027-01-01T10:00:00Z" }],
   ["conversations.handoff", { conversation_id: conversation, reason: "Customer requested a person" }],
