@@ -99,14 +99,7 @@ export async function POST(request: Request) {
       return Response.json({ received: true, duplicate: true }, { headers });
     }
 
-    if (!planKey) {
-      await client.query(
-        "update public.billing_events set status='ignored',processed_at=now() where id=$1",
-        [logged.rows[0].id],
-      );
-      await client.query("commit");
-      return Response.json({ received: true, ignored: true, reason: "price_not_configured" }, { headers });
-    }
+    if (!planKey) throw new Error("Paddle price ID is not mapped to an active plan.");
 
     const plan = await client.query(
       "select id,plan_key from public.plans where plan_key=$1 and is_active=true limit 1",
