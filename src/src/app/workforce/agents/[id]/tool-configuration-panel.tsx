@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type ToolSetting = { key: string; label: string; description: string; enabled: boolean };
+type ToolSetting = { key: string; label: string; description: string; enabled: boolean; execution_mode: "approval_required" | "automatic" };
 
 export default function AgentToolConfigurationPanel({ employeeId }: { employeeId: string }) {
   const [tools, setTools] = useState<ToolSetting[]>([]);
@@ -56,7 +56,7 @@ export default function AgentToolConfigurationPanel({ employeeId }: { employeeId
         <div>
           <span>EMPLOYEE CAPABILITIES</span>
           <h3>Business tools</h3>
-          <p>Choose which workspace actions this employee may propose. Every live action still requires owner/admin approval.</p>
+          <p>Choose what this employee can access and which low-risk actions it may complete automatically. High-impact actions remain approval-based.</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading || !!busy}>Refresh</button>
       </div>
@@ -70,6 +70,19 @@ export default function AgentToolConfigurationPanel({ employeeId }: { employeeId
                 <strong>{tool.label}</strong>
                 <small>{tool.description}</small>
                 <em>{tool.key}</em>
+                <span className="agent-tool-mode-control">
+                  <small>Execution policy</small>
+                  <select
+                    value={tool.execution_mode}
+                    disabled={!canConfigure || !tool.enabled || busy === tool.key || tool.key === "orders.create"}
+                    onChange={(event) => void setExecutionMode(tool.key, event.target.value as "approval_required" | "automatic")}
+                    aria-label={`Execution policy for ${tool.label}`}
+                  >
+                    <option value="approval_required">Require approval</option>
+                    <option value="automatic">Run automatically</option>
+                  </select>
+                  {tool.key === "orders.create" && <small>Orders always require approval.</small>}
+                </span>
               </span>
               <span className="agent-tool-config-control">
                 <input
