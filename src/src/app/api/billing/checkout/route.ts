@@ -100,26 +100,13 @@ export async function POST(request: Request) {
   if ("plan_missing" in account) return Response.json({ error: "Selected plan is not available." }, { status: 404, headers });
   if ("checkout_in_progress" in account) return Response.json({ error: "A checkout is already being prepared for this workspace. Please finish it or try again in a few minutes.", code: "CHECKOUT_IN_PROGRESS" }, { status: 409, headers });
 
+  let transaction: Awaited<ReturnType<typeof createPaddleTransaction>>;
   try {
-    const transaction = await createPaddleTransaction(priceId, {
+    transaction = await createPaddleTransaction(priceId, {
       workspace_id: account.workspace_id,
       owner_user_id: account.owner_user_id,
       plan_key: planKey,
     });
-    await tenant(async (client, workspaceId) => {
-      if (workspaceId !== account.workspace_id) throw new Error("Workspace context changed during checkout.");
-      await client.query(
-        `update public.billing_checkout_attempts
-            set status='ready',provider_transaction_id=$1,updated_at=now()
-          where id=$2 and workspace_id=$3 and status='creating'`,
-        [transaction.transactionId, account.checkout_attempt_id, workspaceId],
-      );
-    });
-    return Response.json({
-      transaction_id: transaction.transactionId,
-      status: transaction.status,
-      environment: config.environment,
-    }, { status: 201, headers });
   } catch {
     await tenant(async (client, workspaceId) => {
       if (workspaceId === account.workspace_id) {
@@ -133,4 +120,29 @@ export async function POST(request: Request) {
     }).catch(() => undefined);
     return Response.json({ error: "Paddle could not prepare checkout. Check the platform billing configuration and retry." }, { status: 502, headers });
   }
+
+  try {
+    await tenant(async (client, workspaceId) => {
+      if (workspaceId !== account.workspace_id) throw new Error("Workspace context changed during checkout.");
+      const saved = await client.query(
+        `update public.billing_checkout_attempts
+            set status='ready',provider_transaction_id=$1,updated_at=now()
+          where id=$2 and workspace_id=$3 and status='creating'
+          returning id`,
+        [transaction.transactionId, account.checkout_attempt_id, workspaceId],
+      );
+      if (!saved.rows[0]) throw new Error("Checkout reservation could not be finalized.");
+    });
+  } catch {
+    // Do not release the reservation: Paddle has already created a transaction.
+    // Keeping it locked until its short expiry avoids duplicate provider checkouts
+    // if the database is temporarily unavailable after the external side effect.
+    return Response.json({ error: "Checkout was prepared but could not be finalized. Please retry in 15 minutes or contact support.", code: "CHECKOUT_FINALIZATION_PENDING" }, { status: 503, headers });
+  }
+
+  return Response.json({
+    transaction_id: transaction.transactionId,
+    status: transaction.status,
+    environment: config.environment,
+  }, { status: 201, headers });
 }
