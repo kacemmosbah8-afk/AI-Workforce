@@ -134,10 +134,13 @@ export async function makeReply(
         queued.push(validated.key);
       } else {
         const existing = await client.query(
-          "select id,status from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and request_key=$3",
+          "select id,status,input_hash from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and request_key=$3",
           [workspaceId, agentId, requestKey],
         );
-        if (["pending", "approved"].includes(existing.rows[0]?.status)) queued.push(validated.key);
+        if (existing.rows[0]?.input_hash === inputHash &&
+            ["pending", "approved"].includes(existing.rows[0]?.status)) {
+          queued.push(validated.key);
+        }
       }
     }
 
