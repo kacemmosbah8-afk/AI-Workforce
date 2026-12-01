@@ -13,7 +13,7 @@ export async function PATCH(request: Request, { params }: Context) {
   if (status !== "acknowledged" && status !== "resolved") return Response.json({ error: "Status must be acknowledged or resolved." }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
     const updated = await client.query(
-      "update agent_quality_alerts set status=$4,acknowledged_at=case when $4='acknowledged' then coalesce(acknowledged_at,now()) else acknowledged_at end,resolved_at=case when $4='resolved' then now() else resolved_at end where workspace_id=$1 and agent_id=$2 and id=$3 and status<>'resolved' returning id,status,acknowledged_at,resolved_at",
+      "update agent_quality_alerts set status=$4,acknowledged_by=case when $4='acknowledged' then nullif(current_setting('app.user_id',true),'')::uuid else acknowledged_by end,acknowledged_at=case when $4='acknowledged' then coalesce(acknowledged_at,now()) else acknowledged_at end,resolved_at=case when $4='resolved' then now() else resolved_at end where workspace_id=$1 and agent_id=$2 and id=$3 and status<>'resolved' returning id,status,acknowledged_at,resolved_at",
       [workspaceId,id,alertId,status]
     );
     return updated.rows[0] ?? null;
