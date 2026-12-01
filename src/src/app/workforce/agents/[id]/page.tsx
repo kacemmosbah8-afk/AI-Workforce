@@ -99,6 +99,8 @@ export default function AgentSettingsPage() {
       if (!response.ok) throw new Error(data.error || "Could not save changes");
       setAgent((current) => current ? { ...current, ...data.agent, instructions, model_name: model, temperature, max_output_tokens: tokens, status } : data.agent);
       setMessage("Changes saved. A new employee configuration version was recorded.");
+      const readinessResponse = await fetch(`/api/agents/${encodeURIComponent(id)}/readiness`, { cache: "no-store" });
+      if (readinessResponse.ok) { const readinessData = await readinessResponse.json(); setReadiness(readinessData.readiness || null); }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save changes");
     } finally {
