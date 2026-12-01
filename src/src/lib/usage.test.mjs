@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   assertPlanLimit,
+  assertPlanFeature,
   assertActiveAgentLimit,
   assertWorkflowCountLimit,
   assertKnowledgeStorageLimit,
@@ -117,4 +118,14 @@ test("channel quota serializes connection checks and recognizes an existing acco
   assert.match(calls[0].sql, /pg_advisory_xact_lock/);
   assert.deepEqual(calls[0].params, ["workspace-a:quota:channels"]);
   assert.match(calls[2].sql, /external_account_id/);
+});
+
+test("plan feature gates reject disabled features and allow enabled features", async () => {
+  const disabled = { async query() { return { rows: [{ enabled: false }] }; } };
+  await assert.rejects(
+    () => assertPlanFeature(disabled, "workspace-a", "voice"),
+    (error) => error.code === "PLAN_FEATURE_REQUIRED" && error.feature === "voice",
+  );
+  const enabled = { async query() { return { rows: [{ enabled: true }] }; } };
+  await assert.doesNotReject(() => assertPlanFeature(enabled, "workspace-a", "voice"));
 });
