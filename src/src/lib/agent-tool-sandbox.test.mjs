@@ -360,3 +360,32 @@ test("approval store fails closed when the persisted action payload no longer ma
   assert.equal(context.input, null);
   assert.equal(await context.consumeApproval("approval-1", "0".repeat(64)), false);
 });
+
+
+test("company knowledge retrieval ranks English query terms and source titles", async () => {
+  const { rankKnowledge } = await import("./agent-context.ts");
+  const chunks = [
+    { title: "Shipping policy", source_type: "text", chunk_index: 0, content: "Delivery takes two business days.", updated_at: new Date("2026-01-01") },
+    { title: "Refund and returns", source_type: "faq", chunk_index: 0, content: "Customers can request a refund within fourteen days.", updated_at: new Date("2026-01-02") },
+    { title: "Product catalogue", source_type: "product_catalog", chunk_index: 0, content: "Cotton fabric and available colours.", updated_at: new Date("2026-01-03") },
+  ];
+  const ranked = rankKnowledge(chunks, "What is the refund policy?");
+  assert.equal(ranked[0].title, "Refund and returns");
+});
+
+test("company knowledge retrieval supports Arabic query terms", async () => {
+  const { rankKnowledge } = await import("./agent-context.ts");
+  const chunks = [
+    { title: "Delivery policy", source_type: "text", chunk_index: 0, content: "التوصيل خلال يومين إلى جميع الولايات.", updated_at: new Date("2026-01-01") },
+    { title: "سياسة الاسترجاع", source_type: "faq", chunk_index: 0, content: "يمكن للعميل طلب الاسترجاع خلال أربعة عشر يوماً من الاستلام.", updated_at: new Date("2026-01-02") },
+  ];
+  const ranked = rankKnowledge(chunks, "ما هي سياسة الاسترجاع؟");
+  assert.equal(ranked[0].title, "سياسة الاسترجاع");
+});
+
+test("knowledge chunking preserves bounded, non-empty chunks", async () => {
+  const { splitKnowledgeText } = await import("./knowledge-storage.ts");
+  const chunks = splitKnowledgeText("A".repeat(4000));
+  assert.equal(chunks.length, 3);
+  assert.ok(chunks.every((chunk) => chunk.length > 0 && chunk.length <= 1800));
+});
