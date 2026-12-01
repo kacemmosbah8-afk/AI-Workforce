@@ -12,7 +12,7 @@ export class OrderValidationError extends Error {
 
 type OrderItemInput = { product_id: string; quantity: number };
 
-export async function createOrder(client: any, workspaceId: string, body: any) {
+export async function createOrder(client: any, workspaceId: string, body: any, agentId: string | null = null) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new OrderValidationError("A valid order payload is required.");
   }
@@ -43,7 +43,7 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
   }
 
   const contact = await client.query(
-    "select id from public.contacts where workspace_id=$1 and id=$2 limit 1",
+    "select id,name,phone from public.contacts where workspace_id=$1 and id=$2 limit 1",
     [workspaceId, contactId],
   );
   if (!contact.rows[0]) throw new OrderValidationError("The selected customer does not belong to this workspace.");
@@ -85,8 +85,8 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
   const total = subtotal + shipping;
   if (!Number.isSafeInteger(total)) throw new OrderValidationError("Order total exceeds the supported amount.");
 
-  const customerName = typeof body.customer_name === "string" ? body.customer_name.trim().slice(0, 160) : null;
-  const customerPhone = typeof body.customer_phone === "string" ? body.customer_phone.trim().slice(0, 24) : null;
+  const customerName = typeof body.customer_name === "string" ? body.customer_name.trim().slice(0, 160) : contact.rows[0].name;
+  const customerPhone = typeof body.customer_phone === "string" ? body.customer_phone.trim().slice(0, 24) : contact.rows[0].phone;
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
   if (notes.length > 2000) throw new OrderValidationError("Order notes must be 2,000 characters or fewer.");
   const address = body.shipping_address === undefined ? {} : body.shipping_address;
@@ -107,6 +107,6 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
     );
   }
 
-  await recordUsage(client, workspaceId, null, "orders_created", 1, "order");
+  await recordUsage(client, workspaceId, agentId, "orders_created", 1, agentId ? "ai_employee_tool" : "order");
   return order.rows[0];
 }
