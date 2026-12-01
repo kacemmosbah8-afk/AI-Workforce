@@ -2,10 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { AGENT_TEST_SCENARIOS } from "@/lib/agent-test-scenarios";
 
 type Version = { id: string; version_number: number; model_name: string | null; created_at: string; is_published: boolean };
 
 type Readiness = { ready: boolean; checks: Array<{ key: string; label: string; passed: boolean; required: boolean; detail: string }>; blockers: string[]; recommendations: string[]; checked_at: string };
+type TestResult = { scenario: { id: string; title: string; objective: string; criteria: string[] }; customer_message: string; employee_reply: string; evaluation: { score: number; passed: boolean; summary: string; strengths: string[]; issues: string[] } | null; evaluation_warning: string | null; model: string; live_inference: boolean; persisted: boolean; tested_at: string };
 
 type Agent = {
   id: string;
@@ -49,6 +51,10 @@ export default function AgentSettingsPage() {
   const [restoring, setRestoring] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [readinessLoading, setReadinessLoading] = useState(true);
+  const [selectedScenario, setSelectedScenario] = useState(AGENT_TEST_SCENARIOS[0].id);
+  const [testRunning, setTestRunning] = useState(false);
+  const [testError, setTestError] = useState("");
+  const [testResult, setTestResult] = useState<TestResult | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -105,6 +111,24 @@ export default function AgentSettingsPage() {
       setError(e instanceof Error ? e.message : "Could not save changes");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function runScenario() {
+    setTestRunning(true); setTestError(""); setTestResult(null);
+    try {
+      const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario_id: selectedScenario }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The test could not be completed.");
+      setTestResult(data.result as TestResult);
+    } catch (e) {
+      setTestError(e instanceof Error ? e.message : "The test could not be completed.");
+    } finally {
+      setTestRunning(false);
     }
   }
 
@@ -180,6 +204,36 @@ export default function AgentSettingsPage() {
         {error && <div className="agent-alert error">{error}</div>}
         {message && <div className="agent-alert success">{message}</div>}
 
+        <section className="agent-settings-card test-lab-card">
+          <div className="agent-card-heading"><div><span>EMPLOYEE TEST LAB</span><h2>Test real customer conversations</h2></div><p>Run a live test against the selected AI model. Tests do not contact real customers or perform business actions.</p></div>
+          <div className="test-lab-grid">
+            <div className="test-scenarios">
+              {AGENT_TEST_SCENARIOS.map(scenario => <button type="button" key={scenario.id} className={selectedScenario === scenario.id ? "test-scenario selected" : "test-scenario"} onClick={() => { setSelectedScenario(scenario.id); setTestResult(null); setTestError(""); }}>
+                <span>{scenario.category}</span><b>{scenario.title}</b><small>{scenario.objective}</small>
+              </button>)}
+            </div>
+            <div className="test-preview">
+              <span className="test-preview-label">CUSTOMER MESSAGE</span>
+              <p>{AGENT_TEST_SCENARIOS.find(scenario => scenario.id === selectedScenario)?.customerMessage}</p>
+              <div className="test-criteria"><b>What this test checks</b><ul>{AGENT_TEST_SCENARIOS.find(scenario => scenario.id === selectedScenario)?.evaluationCriteria.map(item => <li key={item}>{item}</li>)}</ul></div>
+              <button type="button" className="agent-button primary test-run-button" disabled={testRunning || !readiness?.checks.some(check => check.key === "instructions" && check.passed)} onClick={runScenario}>{testRunning ? "Running live test…" : "Run scenario test"}</button>
+              <small className="test-lab-note">Uses live AI inference and may consume AI credits. No fake or offline answer is substituted.</small>
+            </div>
+          </div>
+          {testError && <div className="agent-alert error test-alert">{testError}</div>}
+          {testResult && <div className="test-result">
+            <div className="test-result-heading"><div><span>LIVE TEST RESULT · {testResult.model}</span><h3>{testResult.scenario.title}</h3></div>{testResult.evaluation ? <strong className={testResult.evaluation.passed ? "test-score pass" : "test-score fail"}>{testResult.evaluation.score}/100</strong> : <strong className="test-score pending">Manual review</strong>}</div>
+            <div className="test-message-block"><span>CUSTOMER</span><p>{testResult.customer_message}</p></div>
+            <div className="test-message-block employee"><span>AI EMPLOYEE</span><p>{testResult.employee_reply}</p></div>
+            {testResult.evaluation && <div className="test-evaluation"><b>{testResult.evaluation.passed ? "Scenario passed" : "Needs improvement"}</b><p>{testResult.evaluation.summary}</p>
+              {testResult.evaluation.strengths.length > 0 && <><small>Strengths</small><ul>{testResult.evaluation.strengths.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
+              {testResult.evaluation.issues.length > 0 && <><small>Issues to address</small><ul>{testResult.evaluation.issues.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
+            </div>}
+            {testResult.evaluation_warning && <p className="test-lab-note">{testResult.evaluation_warning}</p>}
+            <p className="test-lab-note">Private test only · Not sent to customers · Not saved as a production conversation</p>
+          </div>}
+        </section>
+
         <section className="agent-settings-card readiness-card">
           <div className="agent-card-heading"><div><span>READY CHECK</span><h2>Launch readiness</h2></div><p>The platform checks the employee automatically before activation.</p></div>
           {readinessLoading ? <p className="readiness-summary">Checking configuration…</p> : !readiness ? <p className="readiness-summary">Readiness information is temporarily unavailable. Try refreshing this page.</p> : <>
@@ -231,7 +285,9 @@ export default function AgentSettingsPage() {
         </form>
       </div>
       <style jsx>{`
+        .test-lab-card{border-color:#dce6e9}.test-lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.9fr);gap:16px;margin-top:18px}.test-scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.test-scenario{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;padding:12px;border:1px solid #e5eaed;border-radius:9px;background:#fff;color:#344650;cursor:pointer}.test-scenario.selected{border-color:#5d8792;background:#f2f7f8;box-shadow:inset 0 0 0 1px #5d8792}.test-scenario span,.test-preview-label,.test-message-block span,.test-result-heading>div>span{font-size:9px;letter-spacing:.08em;color:#7b8a92;text-transform:uppercase}.test-scenario b{font-size:12px}.test-scenario small{font-size:10px;line-height:1.45;color:#839099}.test-preview{padding:15px;border-radius:10px;background:#f7f9fa;border:1px solid #edf0f2}.test-preview>p{font-size:12px;line-height:1.6;color:#344650;margin:8px 0 16px}.test-criteria{font-size:11px;color:#52636d}.test-criteria ul,.test-evaluation ul{padding-left:18px;line-height:1.7;margin:7px 0}.test-run-button{width:100%;margin-top:14px}.test-lab-note{display:block;font-size:10px;line-height:1.55;color:#89959b;margin-top:10px}.test-result{margin-top:18px;border-top:1px solid #e8edef;padding-top:16px}.test-result-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.test-result-heading h3{font-size:16px;margin:5px 0;color:#253640}.test-score{font-size:17px;padding:8px 11px;border-radius:8px}.test-score.pass{background:#eaf5ef;color:#287a60}.test-score.fail{background:#fff0ed;color:#a34f45}.test-score.pending{background:#f0f2f3;color:#65737b;font-size:11px}.test-message-block{padding:12px 14px;background:#f7f9fa;border:1px solid #edf0f2;border-radius:9px;margin-top:10px}.test-message-block.employee{background:#f1f7f5}.test-message-block p{font-size:12px;line-height:1.65;white-space:pre-wrap;color:#344650;margin:7px 0 0}.test-evaluation{margin-top:13px;font-size:11px;color:#52636d}.test-evaluation>b{color:#344650;font-size:13px}.test-evaluation>p{line-height:1.6}.test-evaluation small{font-weight:700;color:#71818a}.test-alert{margin-top:14px}
         .readiness-card{border-color:#dce6e9}.readiness-summary{font-size:12px;padding:12px 14px;border-radius:8px;background:#f3f6f7;color:#52636d}.readiness-summary.ready{background:#edf7f1;color:#287a60}.readiness-summary.blocked{background:#fff6ed;color:#93613c}.readiness-checks{display:grid;gap:0;margin-top:12px}.readiness-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #edf0f2}.readiness-icon{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0}.readiness-icon.pass{background:#eaf5ef;color:#287a60}.readiness-icon.fail{background:#fff0ed;color:#a34f45}.readiness-icon.optional{background:#f0f2f3;color:#89959c}.readiness-row>div{flex:1;min-width:0}.readiness-row b,.readiness-row small{display:block}.readiness-row b{font-size:12px;color:#344650}.readiness-row small{font-size:10px;line-height:1.5;color:#84919a;margin-top:4px}.readiness-row em{font-size:9px;font-style:normal;color:#839099;white-space:nowrap}.readiness-footnote{font-size:10px;color:#87939b;line-height:1.6;margin:13px 0 0}
+        @media(max-width:720px){.test-lab-grid{grid-template-columns:1fr}.test-scenarios{grid-template-columns:1fr 1fr}}@media(max-width:430px){.test-scenarios{grid-template-columns:1fr}.test-result-heading{align-items:flex-start}}
         .agent-settings-shell{min-height:100vh;background:#f5f7f8;color:#18212b;padding:38px 24px 70px;font-family:Arial,sans-serif}
         .agent-settings-wrap{max-width:980px;margin:0 auto}.agent-settings-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}
         .agent-back{color:#526d7c;text-decoration:none;font-size:13px;font-weight:600}.agent-status{font-size:11px;text-transform:capitalize;padding:7px 12px;border-radius:30px;background:#eef1f3;color:#60717c}.status-active{background:#e7f3ec;color:#287a60}
