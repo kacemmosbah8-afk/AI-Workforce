@@ -78,7 +78,7 @@ CREATE OR REPLACE FUNCTION public.consume_agent_tool_approval(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   consumed_id uuid;
   actor_id uuid;
@@ -115,7 +115,7 @@ CREATE OR REPLACE FUNCTION public.guard_agent_tool_approval_transition()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public
-AS $
+AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
      OR NEW.workspace_id IS DISTINCT FROM OLD.workspace_id
@@ -172,7 +172,7 @@ CREATE OR REPLACE FUNCTION public.decide_agent_tool_approval(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   actor_id uuid;
 BEGIN
