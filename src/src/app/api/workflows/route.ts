@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { assertWorkflowCountLimit, PlanLimitError } from "@/lib/usage";
+import { isJsonRequest, isSameOriginRequest } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -20,6 +21,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
   let body: any;
   try {
     const raw = await request.text();
@@ -45,6 +48,7 @@ export async function POST(request: Request) {
   if (triggerType === "scheduled") {
     scheduleFrequency = body?.schedule_frequency;
     scheduleTimezone = typeof body?.schedule_timezone === "string" ? body.schedule_timezone : "UTC";
+    if (!scheduleTimezone || scheduleTimezone.length > 80) return Response.json({ error: "Invalid schedule timezone." }, { status: 400, headers });
     const scheduledStart = new Date(body?.schedule_start_at);
     try { new Intl.DateTimeFormat("en-US", { timeZone: scheduleTimezone }); }
     catch { return Response.json({ error: "Invalid schedule timezone." }, { status: 400, headers }); }
