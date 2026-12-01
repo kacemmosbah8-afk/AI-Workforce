@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 type VoiceCall = {
   id: string;
   agent_id: string | null;
-  agent_name?: string | null;\n  contact_name?: string | null;
+  agent_name?: string | null;
+  contact_name?: string | null;
   provider_call_id: string | null;
   direction: "inbound" | "outbound";
   from_number: string | null;
