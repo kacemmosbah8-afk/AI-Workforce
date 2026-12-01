@@ -72,7 +72,8 @@ test("workflow count is checked against the plan maximum", async () => {
 
 test("knowledge storage quota includes existing tenant storage", async () => {
   let calls = 0;
-  const client = { async query() {
+  const client = { async query(sql) {
+    if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limit_value: "1000" }] };
     return { rows: [{ used: "900" }] };
