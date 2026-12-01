@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { seal } from "@/lib/crypto";
+import { assertChannelLimit } from "@/lib/usage";
 
 export type WhatsAppSignupInput = {
   code: string;
@@ -101,6 +102,7 @@ export async function persistWhatsAppConnection(
     throw new Error("Create and save the AI employee instructions before connecting a channel.");
   }
 
+  await assertChannelLimit(client, workspaceId, "whatsapp", connection.phoneNumberId);
   const encrypted = seal(connection.accessToken);
   const metadata = {
     waba_id: connection.wabaId,
