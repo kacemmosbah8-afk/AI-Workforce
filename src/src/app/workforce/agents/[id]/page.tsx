@@ -11,6 +11,7 @@ type TestResult = { scenario: { id: string; title: string; objective: string; cr
 
 type TestCase = { id: string; name: string; category: string; customer_message: string; customer_message_ar: string | null; expected_behaviors: string[]; severity: string; enabled: boolean };
 type QualityAlert = { id: string; alert_type: string; severity: string; status: string; title: string; details: { regression_count?: number }; created_at: string };
+type TestSuite = { id: string; name: string; description: string | null; case_count: number; case_ids: string[] };
 type TestRun = { id: string; status: string; run_type: string; candidate_version_number: number; average_score: number | null; total_count: number; passed_count: number; failed_count: number; blocked_count: number; created_at: string };
 type Agent = {
   id: string;
@@ -62,6 +63,7 @@ export default function AgentSettingsPage() {
   const [testRuns, setTestRuns] = useState<TestRun[]>([]);
   const [qualityAlerts, setQualityAlerts] = useState<QualityAlert[]>([]);
   const [testCases, setTestCases] = useState<TestCase[]>([]);
+  const [testSuites, setTestSuites] = useState<TestSuite[]>([]);
   const [customName, setCustomName] = useState("");
   const [customMessage, setCustomMessage] = useState("");
   const [customMessageAr, setCustomMessageAr] = useState("");
@@ -81,14 +83,16 @@ export default function AgentSettingsPage() {
   const [regressionProgress, setRegressionProgress] = useState("");
 
   async function refreshQualityData() {
-    const [runsResponse, casesResponse, alertsResponse] = await Promise.all([
+    const [runsResponse, casesResponse, alertsResponse, suitesResponse] = await Promise.all([
       fetch(`/api/agents/${encodeURIComponent(id)}/test-runs?limit=12`, { cache: "no-store" }),
       fetch(`/api/agents/${encodeURIComponent(id)}/test-cases`, { cache: "no-store" }),
       fetch(`/api/agents/${encodeURIComponent(id)}/quality/alerts`, { cache: "no-store" }),
+      fetch(`/api/agents/${encodeURIComponent(id)}/test-suites`, { cache: "no-store" }),
     ]);
     if (runsResponse.ok) { const data = await runsResponse.json(); setTestRuns(data.runs || []); }
     if (casesResponse.ok) { const data = await casesResponse.json(); setTestCases(data.cases || []); }
     if (alertsResponse.ok) { const data = await alertsResponse.json(); setQualityAlerts(data.alerts || []); }
+    if (suitesResponse.ok) { const data = await suitesResponse.json(); setTestSuites(data.suites || []); }
   }
 
   useEffect(() => {
@@ -201,6 +205,30 @@ export default function AgentSettingsPage() {
       await refreshQualityData();
     } catch (e) { setCaseError(e instanceof Error ? e.message : "Could not save test case."); }
     finally { setCreatingCase(false); }
+  }
+
+  async function runSavedSuite(suite: TestSuite) {
+    if (!suite.case_ids.length) return;
+    if (!window.confirm(`Run all ${suite.case_ids.length} tests in "${suite.name}" against the current employee version? This may consume AI credits. No customer actions will be triggered.`)) return;
+    setTestRunning(true); setTestError(""); setTestResult(null);
+    let completed = 0;
+    try {
+      for (const caseId of suite.case_ids) {
+        setRegressionProgress(`Running suite "${suite.name}" · ${completed + 1}/${suite.case_ids.length}`);
+        const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ case_id: caseId, language: testLanguage }),
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          setRegressionProgress(`Test ${completed + 1} blocked: ${data.code || "not completed"}.`);
+        }
+        completed += 1;
+      }
+      await refreshQualityData();
+      setRegressionProgress(`Completed ${completed} attempts in "${suite.name}". Review blocked tests in the quality history.`);
+    } catch (e) { setTestError(e instanceof Error ? e.message : "The suite could not complete."); }
+    finally { setTestRunning(false); }
   }
 
   async function createTestSuite() {
@@ -415,6 +443,7 @@ export default function AgentSettingsPage() {
                 <label><input type="checkbox" checked={selectedSuiteCases.includes(testCase.id)} onChange={e => setSelectedSuiteCases(current => e.target.checked ? [...current,testCase.id] : current.filter(x => x !== testCase.id))} /><span><b>{testCase.name}</b><small>{testCase.severity.toUpperCase()} · {testCase.expected_behaviors.length} evaluation criteria</small></span></label>
                 <button type="button" className="agent-button" disabled={testRunning || !testCase.enabled} onClick={() => runCustomCase(testCase.id)}>Run test</button>
               </div>)}
+              {testSuites.map(suite => <div className="test-case-row" key={suite.id}><span><b>{suite.name}</b><small>{suite.case_count} saved custom tests</small></span><button type="button" className="agent-button" disabled={testRunning || suite.case_count === 0} onClick={() => runSavedSuite(suite)}>Run suite</button></div>)}
               <div className="suite-create"><input value={suiteName} onChange={e => setSuiteName(e.target.value)} placeholder="Name this test suite" maxLength={120} /><button type="button" className="agent-button" disabled={!suiteName.trim() || selectedSuiteCases.length === 0} onClick={createTestSuite}>Save suite ({selectedSuiteCases.length})</button></div>
               {suiteCount > 0 && <p className="test-lab-note">Test suite created with {suiteCount} cases. Suite execution and scheduled regression are next in the rollout.</p>}
             </div>
