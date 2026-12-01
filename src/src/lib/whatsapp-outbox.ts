@@ -40,7 +40,7 @@ async function recordFailure(
         where workspace_id=$1 and id=$2 and status='processing'`,
       [item.workspace_id, item.outbox_id, status, code],
     );
-    if (status === "failed") {
+    if (status === "failed" || status === "unknown") {
       await client.query(
         "update public.conversations set status='handed_off',updated_at=now() where workspace_id=$1 and id=$2 and status in ('open','pending')",
         [item.workspace_id, item.conversation_id],
@@ -52,7 +52,7 @@ async function recordFailure(
            select 1 from public.handoffs
             where workspace_id=$1 and conversation_id=$2 and status in ('open','accepted')
          )`,
-        [item.workspace_id, item.conversation_id, "WhatsApp outbound delivery failed; human response required"],
+        [item.workspace_id, item.conversation_id, status === "unknown" ? "WhatsApp delivery outcome is uncertain; verify provider status before replying" : "WhatsApp outbound delivery failed; human response required"],
       );
     }
     await client.query("commit");
