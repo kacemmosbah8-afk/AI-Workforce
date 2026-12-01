@@ -182,6 +182,11 @@ export default function BillingPage() {
                 })}
               </div>
             </section>
+            <section className="billing-history-card">
+              <div className="billing-section-heading"><div><h2>Payment history</h2><p>Recent subscription charges and billing events.</p></div></div>
+              {!data?.transactions?.length ? <div className="muted-empty"><span>▤</span><p>Your invoices and payment records will appear here after the first successful checkout.</p></div> :
+                <div className="table-scroll"><table><thead><tr><th>TRANSACTION</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th>INVOICE</th></tr></thead><tbody>{data.transactions.map((item: any) => <tr key={item.provider_transaction_id}><td><b>{item.provider_transaction_id.slice(0,14)}…</b></td><td>{new Date(item.completed_at || item.created_at).toLocaleDateString()}</td><td>{item.currency_code || ""} {item.total_amount ?? "—"}</td><td>{item.status}</td><td>{item.invoice_url ? <a href={item.invoice_url} target="_blank" rel="noreferrer">View invoice ↗</a> : "—"}</td></tr>)}</tbody></table></div>}
+            </section>
             {!data?.payment_provider_ready && <div className="billing-setup-note"><b>Paid checkout is not active yet.</b><p>The platform owner must configure Paddle API credentials, the signed webhook destination and paid-plan price IDs. Workspace customers do not need to enter payment API keys.</p></div>}
           </>}
         </div>
