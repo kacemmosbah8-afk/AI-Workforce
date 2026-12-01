@@ -413,3 +413,15 @@ test("company knowledge retrieval does not inject unrelated chunks when there is
   ];
   assert.deepEqual(rankKnowledge(chunks, "What is the clinic opening schedule?"), []);
 });
+
+
+test("AI runtime turns a missing employee into a non-retryable handoff condition", async () => {
+  const { makeReply, AgentRuntimeError } = await import("./agent-runtime.ts");
+  const client = { async query() { return { rows: [] }; } };
+  await assert.rejects(
+    () => makeReply(client, "workspace-1", "missing-agent", "Hello"),
+    (error) => error instanceof AgentRuntimeError &&
+      error.code === "AI_EMPLOYEE_NOT_FOUND" &&
+      error.retryable === false,
+  );
+});
