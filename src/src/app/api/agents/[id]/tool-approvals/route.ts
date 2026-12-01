@@ -178,7 +178,7 @@ export async function PATCH(request: Request, { params }: Context) {
         [workspaceId, id, parsed.body.approval_id],
       );
       const toolKey = stored.rows[0]?.tool_key as SandboxToolKey | undefined;
-      if (!toolKey) return { kind: "blocked" as const, reason: "approval_payload_unavailable" };
+      if (!toolKey) throw new Error("Approval payload unavailable.");
       const configured = await client.query(
         "select tool_key from public.agent_tools where workspace_id=$1 and agent_id=$2 and enabled=true",
         [workspaceId, id],
@@ -188,7 +188,7 @@ export async function PATCH(request: Request, { params }: Context) {
         client, workspaceId, id, parsed.body.approval_id, toolKey,
       );
       if (!approvalContext.approval || !approvalContext.input) {
-        return { kind: "blocked" as const, reason: "approval_payload_invalid" };
+        throw new Error("Approval payload failed integrity validation.");
       }
 
       const adapters = createDatabaseAgentToolAdapters(client, workspaceId, id, member.rows[0].user_id);
@@ -206,7 +206,7 @@ export async function PATCH(request: Request, { params }: Context) {
         adapters,
       );
       if (execution.status !== "executed") {
-        return { kind: "blocked" as const, reason: execution.reason };
+        throw new Error("Tool execution blocked: " + execution.reason);
       }
       const finalApproval = await client.query(
         "select id,status,approved_at,consumed_at,expires_at from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3",
@@ -226,6 +226,5 @@ export async function PATCH(request: Request, { params }: Context) {
   if (result.kind === "forbidden") return Response.json({ error: "Only workspace owners and admins may approve tool actions." }, { status: 403, headers: privateHeaders });
   if (result.kind === "approval_missing") return Response.json({ error: "Approval not found." }, { status: 404, headers: privateHeaders });
   if (result.kind === "conflict") return Response.json({ error: "Approval is expired or no longer pending.", approval: result.approval }, { status: 409, headers: privateHeaders });
-  if (result.kind === "blocked") return Response.json({ error: "Approval recorded, but execution is blocked by a safety check.", reason: result.reason }, { status: 409, headers: privateHeaders });
   return Response.json({ approval: result.approval, execution: result.execution }, { headers: privateHeaders });
 }
