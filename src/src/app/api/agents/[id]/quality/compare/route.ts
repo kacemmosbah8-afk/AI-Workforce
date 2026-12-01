@@ -37,7 +37,7 @@ export async function GET(request: Request, { params }: Context) {
     const improved = !!before && !!after && ((before.passed === false && after.passed === true) || (delta !== null && delta >= 10));
     return { scenario_id: scenarioId, baseline: before ?? null, candidate: after ?? null, score_delta: delta, regressed, improved };
   });
-  const comparable = scenarios.filter((s) => s.baseline && s.candidate);
+  const comparable = scenarios.filter((s) => s.baseline && s.candidate && s.baseline.score !== null && s.candidate.score !== null);
   const regressions = scenarios.filter((s) => s.regressed);
   const improvements = scenarios.filter((s) => s.improved);
   return Response.json({
@@ -50,7 +50,8 @@ export async function GET(request: Request, { params }: Context) {
       improvements: improvements.length,
       missing_baseline: scenarios.filter((s) => !s.baseline).length,
       missing_candidate: scenarios.filter((s) => !s.candidate).length,
-      verdict: regressions.length ? "regression_detected" : comparable.length && scenarios.every(s => s.baseline && s.candidate) ? "no_regression_detected" : "insufficient_evidence",
+      unscored_scenarios: scenarios.filter((s) => (s.baseline && s.baseline.score === null) || (s.candidate && s.candidate.score === null)).length,
+      verdict: regressions.length ? "regression_detected" : comparable.length && scenarios.every(s => s.baseline && s.candidate && s.baseline.score !== null && s.candidate.score !== null) ? "no_regression_detected" : "insufficient_evidence",
     },
     note: "Comparison uses the latest persisted result for each scenario and version. A missing test is not treated as a pass.",
   }, { headers: { "Cache-Control": "private, no-store" } });
