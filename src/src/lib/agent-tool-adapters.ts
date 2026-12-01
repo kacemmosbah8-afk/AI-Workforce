@@ -70,7 +70,7 @@ export async function dispatchAgentTool(
   if (!approval) return { mode: "live", status: "blocked", reason: "approval_required" };
   if (
     approval.approved !== true ||
-    !approval.approved_by.trim() ||
+    typeof approval.approved_by !== "string" ||\n    !approval.approved_by.trim() ||
     approval.workspace_id !== context.workspaceId ||
     approval.agent_id !== context.agentId ||
     approval.tool_key !== validated.key
