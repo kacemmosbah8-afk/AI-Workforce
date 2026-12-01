@@ -78,6 +78,15 @@ export default function AgentSettingsPage() {
   const [regressionRunning, setRegressionRunning] = useState(false);
   const [regressionProgress, setRegressionProgress] = useState("");
 
+  async function refreshQualityData() {
+    const [runsResponse, casesResponse] = await Promise.all([
+      fetch(`/api/agents/${encodeURIComponent(id)}/test-runs?limit=12`, { cache: "no-store" }),
+      fetch(`/api/agents/${encodeURIComponent(id)}/test-cases`, { cache: "no-store" }),
+    ]);
+    if (runsResponse.ok) { const data = await runsResponse.json(); setTestRuns(data.runs || []); }
+    if (casesResponse.ok) { const data = await casesResponse.json(); setTestCases(data.cases || []); }
+  }
+
   useEffect(() => {
     let live = true;
     (async () => {
