@@ -135,3 +135,74 @@ test("approval input hashing is stable across object key order", async () => {
     hashAgentToolInput({ title: "Task B" }),
   );
 });
+
+
+test("database adapters scope every operation to the workspace and calculate order totals from catalog prices", async () => {
+  const { createDatabaseAgentToolAdapters } = await import("./agent-tool-db-adapters.ts");
+  const workspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const agentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const actorId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const contactId = "123e4567-e89b-42d3-a456-426614174000";
+  const productId = "123e4567-e89b-42d3-a456-426614174001";
+  const conversationId = "123e4567-e89b-42d3-a456-426614174002";
+  const calls = [];
+  const client = {
+    async query(sql, values = []) {
+      calls.push({ sql: String(sql), values });
+      if (String(sql).includes("update public.contacts")) return { rows: [{ id: contactId, name: "Ada", email: "ada@example.com", phone: null }] };
+      if (String(sql).includes("select id,name,phone from public.contacts")) return { rows: [{ id: contactId, name: "Ada", phone: "+966500000000" }] };
+      if (String(sql).includes("select id,name,sku,price_minor,currency from public.products")) return { rows: [{ id: productId, name: "Widget", sku: "W-1", price_minor: "500", currency: "SAR" }] };
+      if (String(sql).includes("insert into public.orders")) return { rows: [{ id: "order-1", order_number: "AIW-TEST", status: "new", currency: "SAR", subtotal_minor: "1000", shipping_minor: "100", total_minor: "1100" }] };
+      if (String(sql).includes("insert into public.appointments")) return { rows: [{ id: "appointment-1", status: "pending" }] };
+      if (String(sql).includes("select 1 from public.workspace_members")) return { rows: [{ ok: 1 }] };
+      if (String(sql).includes("insert into public.business_tasks")) return { rows: [{ id: "task-1", title: "Call customer" }] };
+      if (String(sql).includes("select id,status from public.conversations")) return { rows: [{ id: conversationId, status: "open" }] };
+      if (String(sql).includes("insert into public.handoffs")) return { rows: [{ id: "handoff-1", conversation_id: conversationId, status: "open" }] };
+      if (String(sql).includes("select id from public.appointments") || String(sql).includes("select id from public.handoffs")) return { rows: [] };
+      return { rows: [] };
+    },
+  };
+  const adapters = createDatabaseAgentToolAdapters(client, workspaceId, agentId, actorId);
+  const results = [];
+  results.push(await adapters["crm.contact.update"].execute({ contact_id: contactId, name: "Ada", email: "ada@example.com" }));
+  results.push(await adapters["orders.create"].execute({ contact_id: contactId, items: [{ product_id: productId, quantity: 2 }], shipping_minor: 100 }));
+  results.push(await adapters["appointments.book"].execute({ customer_name: "Ada", service_name: "Consultation", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }));
+  results.push(await adapters["tasks.create"].execute({ title: "Call customer", assignee_id: actorId }));
+  results.push(await adapters["conversations.handoff"].execute({ conversation_id: conversationId, reason: "Customer requested a person" }));
+  assert.equal(results.length, 5);
+  assert.ok(results.every((result) => result.status === "succeeded"));
+  const orderInsert = calls.find((call) => call.sql.includes("insert into public.orders"));
+  assert.equal(orderInsert.values[4], "1000");
+  assert.equal(orderInsert.values[5], "100");
+  assert.equal(orderInsert.values[6], "1100");
+  assert.ok(calls.every((call) => call.values[0] === workspaceId), "every SQL statement must carry the trusted workspace scope");
+  assert.ok(calls.some((call) => call.sql.includes("pg_advisory_xact_lock")));
+  assert.ok(calls.some((call) => call.sql.includes("update public.conversations")));
+});
+
+test("database adapters reject missing or conflicting workspace records before writing", async () => {
+  const { createDatabaseAgentToolAdapters } = await import("./agent-tool-db-adapters.ts");
+  const workspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const agentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const actorId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const contactId = "123e4567-e89b-42d3-a456-426614174000";
+  const productId = "123e4567-e89b-42d3-a456-426614174001";
+  const missingContactClient = { async query(sql) { return { rows: [] }; } };
+  const missingContactAdapters = createDatabaseAgentToolAdapters(missingContactClient, workspaceId, agentId, actorId);
+  await assert.rejects(
+    missingContactAdapters["orders.create"].execute({ contact_id: contactId, items: [{ product_id: productId, quantity: 1 }], shipping_minor: 0 }),
+    /Customer contact not found/,
+  );
+  const conflictClient = {
+    async query(sql) {
+      if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
+      if (String(sql).includes("select id from public.appointments")) return { rows: [{ id: "existing-appointment" }] };
+      return { rows: [] };
+    },
+  };
+  const conflictAdapters = createDatabaseAgentToolAdapters(conflictClient, workspaceId, agentId, actorId);
+  await assert.rejects(
+    conflictAdapters["appointments.book"].execute({ customer_name: "Ada", service_name: "Consultation", starts_at: "2027-01-01T10:00:00Z", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }),
+    /overlaps an existing appointment/,
+  );
+});
