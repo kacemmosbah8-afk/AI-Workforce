@@ -217,7 +217,7 @@ export default function AgentSettingsPage() {
               <p>{AGENT_TEST_SCENARIOS.find(scenario => scenario.id === selectedScenario)?.customerMessage}</p>
               <div className="test-criteria"><b>What this test checks</b><ul>{AGENT_TEST_SCENARIOS.find(scenario => scenario.id === selectedScenario)?.evaluationCriteria.map(item => <li key={item}>{item}</li>)}</ul></div>
               <button type="button" className="agent-button primary test-run-button" disabled={testRunning || !readiness?.checks.some(check => check.key === "instructions" && check.passed)} onClick={runScenario}>{testRunning ? "Running live test…" : "Run scenario test"}</button>
-              <small className="test-lab-note">Uses live AI inference and may consume AI credits. No fake or offline answer is substituted.</small>
+              <small className="test-lab-note">Uses live AI inference and may consume AI credits. Tests instructions only; connected knowledge, tools and channels are not executed here. No fake or offline answer is substituted.</small>
             </div>
           </div>
           {testError && <div className="agent-alert error test-alert">{testError}</div>}
@@ -230,7 +230,7 @@ export default function AgentSettingsPage() {
               {testResult.evaluation.issues.length > 0 && <><small>Issues to address</small><ul>{testResult.evaluation.issues.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
             </div>}
             {testResult.evaluation_warning && <p className="test-lab-note">{testResult.evaluation_warning}</p>}
-            <p className="test-lab-note">Private test only · Not sent to customers · Not saved as a production conversation</p>
+            <p className="test-lab-note">AI evaluation · Instruction-following only · No tools, knowledge retrieval or customer channels executed · Not saved as a production conversation</p>
           </div>}
         </section>
 
