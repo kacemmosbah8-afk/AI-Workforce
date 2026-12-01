@@ -40,7 +40,7 @@ export async function POST(request: Request, { params }: Context) {
     }
     const created = await client.query("insert into agent_test_suites(workspace_id,agent_id,name,description) values($1,$2,$3,$4) returning id,name,description,created_at", [workspaceId,id,name,description]);
     for (let i=0;i<caseIds.length;i++) {
-      await client.query("insert into agent_test_suite_cases(workspace_id,suite_id,case_id,position) values($1,$2,$3,$4)", [workspaceId,created.rows[0].id,caseIds[i],i]);
+      await client.query("insert into agent_test_suite_cases(workspace_id,agent_id,suite_id,case_id,position) values($1,$2,$3,$4,$5)", [workspaceId,id,created.rows[0].id,caseIds[i],i]);
     }
     return { invalidCases: false as const, suite: created.rows[0], case_count: caseIds.length };
   });
