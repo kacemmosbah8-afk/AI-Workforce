@@ -15,7 +15,7 @@ export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
     { name: "email", type: "string", required: false, description: "New contact email" },
     { name: "phone", type: "string", required: false, description: "New contact phone" },
   ] },
-  { key: "orders.create", label: "Create order", description: "Preview an order and totals; no order or order items are inserted.", fields: [
+  { key: "orders.create", label: "Create order", description: "Preview the order payload; live catalog pricing and totals are deliberately deferred.", fields: [
     { name: "contact_id", type: "uuid", required: true, description: "Customer contact identifier" },
     { name: "items", type: "array", required: true, description: "Items: [{ product_id, quantity }]" },
     { name: "shipping_minor", type: "integer", required: false, description: "Shipping fee in the currency's minor unit" },
@@ -83,6 +83,7 @@ export function validateSandboxInput(toolKey: string, raw: unknown): { key: Sand
       if (!Number.isInteger(item.quantity) || Number(item.quantity) < 1 || Number(item.quantity) > 100) throw new Error(`Item ${index + 1} quantity must be an integer from 1 to 100.`);
       return { product_id: item.product_id, quantity: item.quantity };
     });
+    if (new Set(items.map((item) => item.product_id)).size !== items.length) throw new Error("Each product may appear only once in the preview. Combine duplicate quantities.");
     const shipping = raw.shipping_minor === undefined ? 0 : raw.shipping_minor;
     if (!Number.isSafeInteger(shipping) || Number(shipping) < 0 || Number(shipping) > 100000000) throw new Error('"shipping_minor" must be a non-negative integer.');
     input.contact_id = raw.contact_id; input.items = items; input.shipping_minor = shipping;
