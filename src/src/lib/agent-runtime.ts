@@ -6,13 +6,14 @@ import { hashAgentToolInput } from "./agent-tool-adapters.ts";
 import { validateSandboxInput } from "./agent-tool-sandbox.ts";
 
 export class AgentRuntimeError extends Error {
-  constructor(
-    message: string,
-    readonly retryable: boolean,
-    readonly code: string,
-  ) {
+  readonly retryable: boolean;
+  readonly code: string;
+
+  constructor(message: string, retryable: boolean, code: string) {
     super(message);
     this.name = "AgentRuntimeError";
+    this.retryable = retryable;
+    this.code = code;
   }
 }
 
