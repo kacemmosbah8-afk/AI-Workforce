@@ -57,7 +57,7 @@ BEGIN
   event_name := TG_ARGV[0];
   -- Prevent event workflows that create appointments from recursively triggering themselves.
   IF TG_TABLE_NAME='appointments' THEN
-    IF NEW.source='workflow' THEN
+    IF to_jsonb(NEW)->>'source'='workflow' THEN
       RETURN NEW;
     END IF;
   END IF;
