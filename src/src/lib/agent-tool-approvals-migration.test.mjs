@@ -112,6 +112,12 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "INSERT INTO public.workspace_members(workspace_id,user_id,status,role) VALUES ($1,$2,'active','owner'),($1,$3,'active','member')",
       [workspace, owner, member],
     );
+    const paidPlan = await client.query("SELECT id FROM public.plans WHERE plan_key='starter'");
+    await client.query(
+      `INSERT INTO public.subscriptions(workspace_id,plan_id,status,provider,provider_subscription_id,provider_customer_id)
+       VALUES($1,$2,'active','paddle','sub_migration_test_001','ctm_migration_test_001')`,
+      [workspace, paidPlan.rows[0].id],
+    );
 
     await client.query("SET ROLE aiw_app");
     await client.query(
@@ -201,6 +207,13 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
 
     const planRows = await client.query("SELECT plan_key FROM public.plans WHERE is_active=true ORDER BY sort_order");
     assert.deepEqual(planRows.rows.map((row) => row.plan_key), ["free", "starter", "pro", "business"]);
+
+    const resolvedSubscription = await client.query(
+      "SELECT workspace_id,owner_user_id FROM public.resolve_paddle_subscription_workspace($1)",
+      ["sub_migration_test_001"],
+    );
+    assert.equal(resolvedSubscription.rows[0]?.workspace_id, workspace);
+    assert.equal(resolvedSubscription.rows[0]?.owner_user_id, owner);
 
     await client.query("SELECT set_config('app.user_id',$1,false),set_config('app.workspace_id',$2,false)", [owner, workspace]);
     const billingEvent = await client.query(
