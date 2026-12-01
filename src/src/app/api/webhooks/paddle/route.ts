@@ -23,6 +23,148 @@ function mapSubscriptionStatus(eventType: string, status: unknown) {
   return null;
 }
 
+
+function mapTransactionStatus(eventType: string, status: unknown) {
+  if (eventType === "transaction.payment_failed") return "failed";
+  if (eventType === "transaction.past_due") return "past_due";
+  if (eventType === "transaction.canceled") return "cancelled";
+  if (eventType === "transaction.completed") return "completed";
+  if (eventType === "transaction.paid") return "paid";
+  if (eventType === "transaction.billed") return "billed";
+  if (eventType === "transaction.ready") return "ready";
+  if (eventType === "transaction.created") return "draft";
+  if (["draft","ready","billed","paid","completed","failed","past_due","refunded","reversed"].includes(String(status))) return status as string;
+  if (status === "canceled" || status === "cancelled") return "cancelled";
+  return null;
+}
+
+async function processTransactionEvent(event: any, eventId: string, eventType: string, data: any) {
+  const transactionId = typeof data.id === "string" ? data.id : "";
+  const customerId = typeof data.customer_id === "string" ? data.customer_id : "";
+  const subscriptionId = typeof data.subscription_id === "string" ? data.subscription_id : "";
+  if (!transactionId.startsWith("txn_") || !customerId.startsWith("ctm_")) {
+    return Response.json({ received: true, ignored: true, reason: "invalid_transaction_payload" }, { headers });
+  }
+
+  const customData = data.custom_data || {};
+  let workspaceId = String(customData.workspace_id || "");
+  let ownerUserId = String(customData.owner_user_id || "");
+  if ((!uuid.test(workspaceId) || !uuid.test(ownerUserId)) && subscriptionId.startsWith("sub_")) {
+    const resolved = await pool.query(
+      "select workspace_id,owner_user_id from public.resolve_paddle_subscription_workspace($1)",
+      [subscriptionId],
+    );
+    workspaceId = String(resolved.rows[0]?.workspace_id || "");
+    ownerUserId = String(resolved.rows[0]?.owner_user_id || "");
+  }
+  if (!uuid.test(workspaceId) || !uuid.test(ownerUserId)) {
+    return Response.json({ received: true, ignored: true, reason: "missing_workspace_context" }, { headers });
+  }
+
+  const status = mapTransactionStatus(eventType, data.status);
+  if (!status) return Response.json({ received: true, ignored: true, reason: "unsupported_transaction_status" }, { headers });
+  const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
+  const totals = data.details?.totals || {};
+  const numericOrNull = (value: unknown) => {
+    if (typeof value !== "string" && typeof value !== "number") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      "select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",
+      [workspaceId, ownerUserId],
+    );
+    const workspace = await client.query(
+      "select id,owner_user_id from public.workspaces where id=$1 and deleted_at is null limit 1",
+      [workspaceId],
+    );
+    if (!workspace.rows[0] || String(workspace.rows[0].owner_user_id) !== ownerUserId) {
+      await client.query("rollback");
+      return Response.json({ received: true, ignored: true, reason: "workspace_context_mismatch" }, { headers });
+    }
+
+    const logged = await client.query(
+      `insert into public.billing_events(workspace_id,provider,provider_event_id,event_type,payload,status)
+       values($1,'paddle',$2,$3,$4::jsonb,'received')
+       on conflict(provider,provider_event_id) do nothing
+       returning id`,
+      [workspaceId, eventId, eventType, JSON.stringify(event)],
+    );
+    if (!logged.rows[0]) {
+      await client.query("commit");
+      return Response.json({ received: true, duplicate: true }, { headers });
+    }
+
+    await client.query(
+      `insert into public.billing_transactions
+        (workspace_id,provider,provider_transaction_id,provider_subscription_id,provider_customer_id,
+         status,currency_code,subtotal_amount,tax_amount,total_amount,invoice_number,invoice_url,receipt_url,
+         billed_at,completed_at,provider_event_occurred_at,provider_event_id,payload,updated_at)
+       values($1,'paddle',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb,now())
+       on conflict(provider,provider_transaction_id) do update set
+         provider_subscription_id=excluded.provider_subscription_id,
+         provider_customer_id=excluded.provider_customer_id,
+         status=excluded.status,
+         currency_code=excluded.currency_code,
+         subtotal_amount=excluded.subtotal_amount,
+         tax_amount=excluded.tax_amount,
+         total_amount=excluded.total_amount,
+         invoice_number=excluded.invoice_number,
+         invoice_url=excluded.invoice_url,
+         receipt_url=excluded.receipt_url,
+         billed_at=coalesce(excluded.billed_at,public.billing_transactions.billed_at),
+         completed_at=coalesce(excluded.completed_at,public.billing_transactions.completed_at),
+         provider_event_occurred_at=excluded.provider_event_occurred_at,
+         provider_event_id=excluded.provider_event_id,
+         payload=excluded.payload,
+         updated_at=now()
+       where public.billing_transactions.provider_event_occurred_at is null
+          or public.billing_transactions.provider_event_occurred_at<=excluded.provider_event_occurred_at`,
+      [
+        workspaceId,
+        transactionId,
+        subscriptionId || null,
+        customerId,
+        status,
+        typeof data.currency_code === "string" ? data.currency_code : null,
+        numericOrNull(totals.subtotal),
+        numericOrNull(totals.tax),
+        numericOrNull(totals.grand_total),
+        typeof data.invoice_number === "string" ? data.invoice_number : null,
+        typeof data.invoice_url === "string" ? data.invoice_url : null,
+        typeof data.receipt_url === "string" ? data.receipt_url : null,
+        isoOrNull(data.billed_at),
+        isoOrNull(data.completed_at) || (["completed","paid"].includes(status) ? occurredAt : null),
+        occurredAt,
+        eventId,
+        JSON.stringify(data),
+      ],
+    );
+
+    if (subscriptionId.startsWith("sub_") && ["completed","paid"].includes(status)) {
+      await client.query(
+        "update public.subscriptions set last_payment_at=$1,updated_at=now() where workspace_id=$2 and provider='paddle' and provider_subscription_id=$3",
+        [isoOrNull(data.completed_at) || occurredAt, workspaceId, subscriptionId],
+      );
+    }
+    await client.query(
+      "update public.billing_events set status='processed',processed_at=now() where id=$1",
+      [logged.rows[0].id],
+    );
+    await client.query("commit");
+    return Response.json({ received: true, processed: true }, { headers });
+  } catch {
+    await client.query("rollback").catch(() => undefined);
+    return Response.json({ error: "Billing transaction event processing failed." }, { status: 500, headers });
+  } finally {
+    client.release();
+  }
+}
+
 export async function POST(request: Request) {
   const config = getPaddleConfig();
   if (!config.webhookSecret) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers });
@@ -55,9 +197,21 @@ export async function POST(request: Request) {
     "subscription.canceled",
     "subscription.paused",
     "subscription.resumed",
+    "transaction.created",
+    "transaction.ready",
+    "transaction.billed",
+    "transaction.paid",
+    "transaction.completed",
+    "transaction.payment_failed",
+    "transaction.past_due",
+    "transaction.canceled",
+    "transaction.updated",
   ]);
   if (!eventId || eventId.length > 120 || !supported.has(eventType)) {
     return Response.json({ received: true, ignored: true }, { headers });
+  }
+  if (eventType.startsWith("transaction.")) {
+    return processTransactionEvent(event, eventId, eventType, data);
   }
 
   const subscriptionId = typeof data.id === "string" ? data.id : "";
