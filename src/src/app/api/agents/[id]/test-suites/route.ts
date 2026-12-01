@@ -6,6 +6,8 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_: Request, { params }: Context) {
   const { id } = await params;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
     const owned = await client.query("select id from agents where workspace_id=$1 and id=$2 and deleted_at is null", [workspaceId,id]);
     if (!owned.rows[0]) return null;
