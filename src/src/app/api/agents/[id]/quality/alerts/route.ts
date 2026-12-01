@@ -24,7 +24,8 @@ export async function POST(request: Request, { params }: Context) {
   const value = body as Record<string, unknown>;
   const baselineId = value.baseline_version_id;
   const candidateId = value.candidate_version_id;
-  if (typeof baselineId !== "string" || typeof candidateId !== "string" || baselineId === candidateId) return Response.json({ error: "Choose two different versions." }, { status: 400 });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (typeof baselineId !== "string" || typeof candidateId !== "string" || !uuid.test(baselineId) || !uuid.test(candidateId) || baselineId === candidateId) return Response.json({ error: "Choose two different versions." }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
     const versions = await client.query("select id,version_number from agent_versions where workspace_id=$1 and agent_id=$2 and id=any($3::uuid[])", [workspaceId,id,[baselineId,candidateId]]);
     if (versions.rows.length !== 2) return null;
