@@ -240,6 +240,9 @@ test("AI runtime only exposes enabled function tools and queues approval without
   const client = {
     async query(sql, values = []) {
       calls.push({ sql: String(sql), values });
+      if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 100, ai_tokens_per_month: 100000 } }] };
+      if (String(sql).includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
+      if (String(sql).includes("insert into public.usage_records")) return { rows: [] };
       if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee with clear approval rules.", personality: {}, model_name: "gpt-5-mini" }] };
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
@@ -290,6 +293,9 @@ test("AI runtime does not expose unconfigured tools", async () => {
   };
   const client = {
     async query(sql) {
+      if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 100, ai_tokens_per_month: 100000 } }] };
+      if (String(sql).includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
+      if (String(sql).includes("insert into public.usage_records")) return { rows: [] };
       if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee.", personality: {}, model_name: "gpt-5-mini" }] };
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
