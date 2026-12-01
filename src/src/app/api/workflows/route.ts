@@ -39,8 +39,12 @@ export async function POST(request: Request) {
   if (!name || name.length > 120 || description.length > 1000) {
     return Response.json({ error: "Workflow name is required and must be 120 characters or fewer." }, { status: 400, headers });
   }
-  if (!["manual", "scheduled"].includes(triggerType)) {
+  if (!["manual", "scheduled", "event"].includes(triggerType)) {
     return Response.json({ error: "Unsupported trigger type." }, { status: 400, headers });
+  }
+  const eventType = triggerType === "event" ? body?.event_type : null;
+  if (triggerType === "event" && !["order.created", "appointment.created", "contact.created"].includes(eventType)) {
+    return Response.json({ error: "Choose a supported event trigger." }, { status: 400, headers });
   }
   let scheduleFrequency: string | null = null;
   let scheduleTimezone = "UTC";
@@ -118,10 +122,10 @@ export async function POST(request: Request) {
     await assertWorkflowCountLimit(client, workspaceId);
     const inserted = await client.query(
       `insert into public.workflows
-        (workspace_id,name,description,trigger_type,enabled,definition,schedule_frequency,schedule_timezone,next_run_at)
-       values ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9)
+        (workspace_id,name,description,trigger_type,enabled,definition,schedule_frequency,schedule_timezone,next_run_at,event_type)
+       values ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10)
        returning *`,
-      [workspaceId, name, description || null, triggerType, body.enabled === true, JSON.stringify({ steps: normalized }), scheduleFrequency, scheduleTimezone, nextRunAt],
+      [workspaceId, name, description || null, triggerType, body.enabled === true, JSON.stringify({ steps: normalized }), scheduleFrequency, scheduleTimezone, nextRunAt, eventType],
     );
     return { workflow: inserted.rows[0] };
     });
