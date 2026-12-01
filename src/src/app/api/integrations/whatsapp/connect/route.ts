@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { completeWhatsAppSignup, persistWhatsAppConnection } from "@/lib/whatsapp-connect";
+import { PlanLimitError } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -123,6 +124,9 @@ export async function POST(request: Request) {
     if (saved.kind === "forbidden") return Response.json({ error: "Only workspace owners and admins can connect channels." }, { status: 403, headers: privateHeaders });
     return Response.json({ channel: saved.channel }, { status: 201, headers: privateHeaders });
   } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402, headers: privateHeaders });
+    }
     const message = error instanceof Error ? error.message : "";
     const status = message.includes("not configured") ? 503 : 502;
     return Response.json({
