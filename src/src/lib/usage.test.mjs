@@ -5,6 +5,7 @@ import {
   assertActiveAgentLimit,
   assertWorkflowCountLimit,
   assertKnowledgeStorageLimit,
+  assertChannelLimit,
   PlanLimitError,
 } from "./usage.ts";
 
@@ -100,3 +101,20 @@ test("monthly quota checks acquire a workspace-and-metric transaction lock befor
   assert.match(calls[2].sql, /sum\(quantity\)/);
 });
 
+
+test("channel quota serializes connection checks and recognizes an existing account", async () => {
+  const calls = [];
+  const client = { async query(sql, params) {
+    calls.push({ sql: String(sql), params });
+    if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
+    if (String(sql).includes("limit_value")) return { rows: [{ limit_value: "1" }] };
+    if (String(sql).includes("select id from public.channel_accounts")) return { rows: [{ id: "existing-account" }] };
+    throw new Error("Unexpected query: " + sql);
+  } };
+  const result = await assertChannelLimit(client, "workspace-a", "whatsapp", "phone-123");
+  assert.equal(result.limit, 1);
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].sql, /pg_advisory_xact_lock/);
+  assert.deepEqual(calls[0].params, ["workspace-a:quota:channels"]);
+  assert.match(calls[2].sql, /external_account_id/);
+});
