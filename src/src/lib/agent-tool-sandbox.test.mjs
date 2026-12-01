@@ -57,3 +57,56 @@ test("simulation never reports or performs side effects", () => {
     }
   }
 });
+
+
+test("live dispatch fails closed unless tool, scoped approval and adapter all exist", async () => {
+  const { dispatchAgentTool } = await import("./agent-tool-adapters.ts");
+  const input = { title: "Call customer" };
+  const base = { workspaceId: "workspace-a", agentId: "agent-a", enabledTools: ["tasks.create"], mode: "live" };
+  assert.deepEqual(await dispatchAgentTool("tasks.create", input, base), {
+    mode: "live", status: "blocked", reason: "approval_required",
+  });
+  const approved = {
+    ...base,
+    approval: { approved: true, approved_by: "owner-a", workspace_id: "workspace-a", agent_id: "agent-a", tool_key: "tasks.create" },
+  };
+  assert.deepEqual(await dispatchAgentTool("tasks.create", input, approved), {
+    mode: "live", status: "blocked", reason: "adapter_unavailable",
+  });
+  const mismatched = {
+    ...approved,
+    approval: { ...approved.approval, workspace_id: "workspace-b" },
+  };
+  assert.deepEqual(await dispatchAgentTool("tasks.create", input, mismatched), {
+    mode: "live", status: "blocked", reason: "approval_scope_mismatch",
+  });
+  assert.deepEqual(await dispatchAgentTool("tasks.create", input, { ...approved, enabledTools: [] }), {
+    mode: "live", status: "blocked", reason: "tool_not_enabled",
+  });
+});
+
+test("live dispatch calls only the explicitly injected, matching server adapter", async () => {
+  const { dispatchAgentTool } = await import("./agent-tool-adapters.ts");
+  let calls = 0;
+  let receivedContext;
+  const adapter = {
+    key: "tasks.create",
+    async execute(input, context) {
+      calls += 1;
+      receivedContext = context;
+      return { status: "succeeded", data: { title: input.title } };
+    },
+  };
+  const context = {
+    workspaceId: "workspace-a",
+    agentId: "agent-a",
+    enabledTools: ["tasks.create"],
+    mode: "live",
+    approval: { approved: true, approved_by: "owner-a", workspace_id: "workspace-a", agent_id: "agent-a", tool_key: "tasks.create" },
+  };
+  const result = await dispatchAgentTool("tasks.create", { title: "Call customer" }, context, { "tasks.create": adapter });
+  assert.equal(calls, 1);
+  assert.deepEqual(receivedContext, { workspaceId: "workspace-a", agentId: "agent-a" });
+  assert.equal(result.status, "executed");
+  assert.equal(result.result.status, "succeeded");
+});
