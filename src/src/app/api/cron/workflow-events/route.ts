@@ -46,6 +46,8 @@ export async function GET(request: Request) {
         [item.workspace_id, event.event_type],
       );
 
+      let eventFailed = false;
+      const eventErrors: string[] = [];
       for (const workflow of workflows.rows) {
         const inserted = await client.query(
           `insert into public.workflow_runs(workspace_id,workflow_id,event_id,status,input,started_at)
@@ -59,8 +61,18 @@ export async function GET(request: Request) {
             payload: event.payload,
           })],
         );
-        if (!inserted.rows[0]) { skipped += 1; continue; }
-        const runId = inserted.rows[0].id;
+        let runId = inserted.rows[0]?.id as string | undefined;
+        if (!runId) {
+          const retry = await client.query(
+            `update public.workflow_runs
+                set status='running',error=null,output='[]'::jsonb,started_at=now(),finished_at=null
+              where workspace_id=$1 and workflow_id=$2 and event_id=$3 and status='failed'
+              returning id`,
+            [item.workspace_id, workflow.id, item.event_id],
+          );
+          runId = retry.rows[0]?.id;
+        }
+        if (!runId) { skipped += 1; continue; }
         await client.query("SAVEPOINT event_workflow_actions");
         try {
           await assertPlanFeature(client, item.workspace_id, "basic_automation");
@@ -83,13 +95,28 @@ export async function GET(request: Request) {
             [item.workspace_id, runId, message],
           );
           failed += 1;
+          eventFailed = true;
+          eventErrors.push(message);
         }
       }
 
-      await client.query(
-        "update public.workflow_event_queue set processed_at=clock_timestamp(),last_error=null where workspace_id=$1 and id=$2",
-        [item.workspace_id, item.event_id],
-      );
+      const attempts = Number(event.attempts || 0) + 1;
+      if (eventFailed && attempts < 12) {
+        const delaySeconds = Math.min(3600, 15 * 2 ** Math.min(attempts - 1, 8));
+        await client.query(
+          `update public.workflow_event_queue
+              set available_at=clock_timestamp()+($3::int * interval '1 second'),last_error=$4
+            where workspace_id=$1 and id=$2`,
+          [item.workspace_id, item.event_id, delaySeconds, eventErrors.join(" | ").slice(0, 1000)],
+        );
+      } else {
+        await client.query(
+          `update public.workflow_event_queue
+              set processed_at=clock_timestamp(),last_error=$3
+            where workspace_id=$1 and id=$2`,
+          [item.workspace_id, item.event_id, eventFailed ? "Maximum workflow event attempts reached: " + eventErrors.join(" | ").slice(0, 850) : null],
+        );
+      }
       processed += 1;
     }
 
