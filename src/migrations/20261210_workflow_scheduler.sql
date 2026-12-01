@@ -85,27 +85,27 @@ BEGIN
 END;
 $workflow$;
 
-CREATE OR REPLACE FUNCTION public.claim_due_workflows(p_limit integer DEFAULT 10)
-RETURNS SETOF public.workflows
+DROP FUNCTION IF EXISTS public.claim_due_workflows(integer);
+CREATE FUNCTION public.claim_due_workflows(p_limit integer DEFAULT 10)
+RETURNS TABLE(workspace_id uuid, workflow_id uuid)
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $claim$
   WITH due AS (
-    SELECT id
-      FROM public.workflows
-     WHERE enabled=true
-       AND trigger_type='scheduled'
-       AND next_run_at IS NOT NULL
-       AND next_run_at<=clock_timestamp()
-     ORDER BY next_run_at,id
+    SELECT w.id,w.workspace_id,w.next_run_at
+      FROM public.workflows w
+     WHERE w.enabled=true
+       AND w.trigger_type='scheduled'
+       AND w.next_run_at IS NOT NULL
+       AND w.next_run_at<=clock_timestamp()
+     ORDER BY w.next_run_at,w.id
      FOR UPDATE SKIP LOCKED
      LIMIT greatest(1,least(coalesce(p_limit,10),50))
   )
-  SELECT w.*
-    FROM public.workflows w
-    JOIN due d ON d.id=w.id
-   ORDER BY w.next_run_at,w.id
+  SELECT d.workspace_id,d.id
+    FROM due d
+   ORDER BY d.next_run_at,d.id
 $claim$;
 
 REVOKE ALL ON FUNCTION public.claim_due_workflows(integer) FROM PUBLIC;
