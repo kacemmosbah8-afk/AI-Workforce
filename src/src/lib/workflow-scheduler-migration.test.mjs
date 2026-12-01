@@ -60,11 +60,11 @@ test("workflow scheduler migration claims due rows once and preserves timezone r
       [workflowId],
     );
 
-    const concurrent = await workerB.query("SELECT id FROM public.claim_due_workflows(10)");
+    const concurrent = await workerB.query("SELECT workflow_id FROM public.claim_due_workflows(10)");
     assert.equal(concurrent.rows.length, 0);
     await workerA.query("COMMIT");
 
-    const subsequent = await workerB.query("SELECT id FROM public.claim_due_workflows(10)");
+    const subsequent = await workerB.query("SELECT workflow_id FROM public.claim_due_workflows(10)");
     assert.equal(subsequent.rows.length, 0);
 
     const dst = await setup.query(
