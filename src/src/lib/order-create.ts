@@ -57,8 +57,9 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
     throw new OrderValidationError("One or more products are unavailable or do not belong to this workspace.");
   }
 
-  const currencies = new Set(products.rows.map((product: any) => String(product.currency || "").toUpperCase()));
-  if (currencies.size !== 1 || !/^[A-Z]{3}$/.test([...currencies][0] || "")) {
+  const currencyCodes: string[] = products.rows.map((product: any) => String(product.currency || "").toUpperCase());
+  const currency = currencyCodes[0] || "";
+  if (new Set<string>(currencyCodes).size !== 1 || !/^[A-Z]{3}$/.test(currency)) {
     throw new OrderValidationError("All products in one order must use the same supported currency.");
   }
 
@@ -96,7 +97,7 @@ export async function createOrder(client: any, workspaceId: string, body: any) {
 
   const order = await client.query(
     "insert into public.orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11) returning *",
-    [workspaceId, contactId, "ORD-" + randomUUID().slice(0, 8).toUpperCase(), [...currencies][0], subtotal, shipping, total, customerName, customerPhone, JSON.stringify(address), notes || null],
+    [workspaceId, contactId, "ORD-" + randomUUID().slice(0, 8).toUpperCase(), currency, subtotal, shipping, total, customerName, customerPhone, JSON.stringify(address), notes || null],
   );
 
   for (const item of pricedItems) {
