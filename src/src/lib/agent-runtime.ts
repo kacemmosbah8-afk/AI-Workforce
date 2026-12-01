@@ -4,6 +4,7 @@ import { getAgentContext } from "./agent-context.ts";
 import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "./agent-tool-schemas.ts";
 import { hashAgentToolInput } from "./agent-tool-adapters.ts";
 import { validateSandboxInput } from "./agent-tool-sandbox.ts";
+import { buildConversationHistory } from "./agent-conversation-history.ts";
 
 export class AgentRuntimeError extends Error {
   readonly retryable: boolean;
@@ -67,14 +68,29 @@ export async function makeReply(
   const customerContext = contact.rows[0]
     ? `Current customer profile: ${JSON.stringify(contact.rows[0])}`
     : "";
+  const historyResult = conversationId ? await client.query(
+    `select id,direction,sender_type,content
+       from public.messages
+      where workspace_id=$1 and conversation_id=$2
+        and direction in ('inbound','outbound')
+      order by created_at desc,id desc
+      limit 12`,
+    [workspaceId, conversationId],
+  ) : { rows: [] };
+  const conversationMessages = buildConversationHistory(
+    historyResult.rows.reverse(),
+    inboundMessageId,
+    message,
+    12,
+  );
 
   await assertPlanLimit(client, workspaceId, "ai_requests_per_month", "ai_requests", 1);
-  const estimatedTokens = Math.ceil((agent.system.length + message.length) / 4) + 500;
+  const estimatedTokens = Math.ceil((agent.system.length + conversationMessages.reduce((sum, item) => sum + item.content.length, 0)) / 4) + 700;
   await assertPlanLimit(client, workspaceId, "ai_tokens_per_month", "ai_tokens", estimatedTokens);
 
-  const model = agent.model && agent.model !== "gpt-4.1-mini"
-    ? agent.model
-    : process.env.NEON_AI_MODEL || "gpt-5-mini";
+  const model = agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini";
+  const temperature = Number.isFinite(Number(agent.temperature)) ? Math.max(0, Math.min(2, Number(agent.temperature))) : 0.4;
+  const maxTokens = Number.isInteger(Number(agent.max_output_tokens)) ? Math.max(128, Math.min(16000, Number(agent.max_output_tokens))) : 700;
   const response = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -84,10 +100,11 @@ export async function makeReply(
       model,
       messages: [
         { role: "system", content: [agent.system, toolInstructions, conversationContext, customerContext].filter(Boolean).join("\n\n") },
-        { role: "user", content: message },
+        ...conversationMessages,
       ],
       ...(tools.length ? { tools, tool_choice: "auto", parallel_tool_calls: false } : {}),
-      max_tokens: 500,
+      temperature,
+      max_tokens: maxTokens,
     }),
   });
   if (!response.ok) {
