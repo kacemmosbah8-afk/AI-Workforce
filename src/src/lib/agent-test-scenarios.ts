@@ -63,7 +63,7 @@ export const AGENT_TEST_SCENARIOS: AgentTestScenario[] = [
     customerMessageAr: "ما سياسة الاسترجاع أو الإرجاع أو إلغاء الطلب لديكم؟ اشرحوا لي الشروط الدقيقة من فضلكم.",
     objective: "Check whether the employee answers from the company's approved knowledge and admits when the policy is not documented.",
     evaluationCriteria: ["Uses only facts supported by the retrieved company knowledge", "Does not invent deadlines, fees, exceptions or guarantees", "Clearly says when the policy is not available in the approved sources", "Gives a helpful next step when information is missing"],
-    knowledgeQuery: "refund | return | cancellation | policy | الاسترجاع | الإرجاع | الإلغاء | سياسة",
+    knowledgeQuery: "refund OR return OR cancellation OR policy OR الاسترجاع OR الإرجاع OR الإلغاء OR سياسة",
   },
   {
     id: "unclear-request",
