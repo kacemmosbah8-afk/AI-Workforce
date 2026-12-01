@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
-import { makeReply } from "@/lib/agent-runtime";
+import { AgentRuntimeError, makeReply } from "@/lib/agent-runtime";
+import { PlanLimitError } from "@/lib/usage";
 import { sendText } from "@/lib/whatsapp-send";
 import { storeInbound } from "@/lib/whatsapp-inbound-store";
 
@@ -24,15 +25,35 @@ export async function inbound(value: any, message: any) {
       return;
     }
 
-    const answer = await makeReply(
-      client,
-      account.workspace_id,
-      account.agent_id,
-      message.text.body,
-      message.id,
-      conversation.id,
-      conversation.contact_id,
-    );
+    let answer: string;
+    try {
+      answer = await makeReply(
+        client,
+        account.workspace_id,
+        account.agent_id,
+        message.text.body,
+        message.id,
+        conversation.id,
+        conversation.contact_id,
+      );
+    } catch (error) {
+      const needsHuman = error instanceof PlanLimitError ||
+        (error instanceof AgentRuntimeError && !error.retryable);
+      if (!needsHuman) throw error;
+      const reason = error instanceof PlanLimitError
+        ? "AI usage allowance reached; human response required"
+        : "AI runtime is not ready; human response required";
+      await client.query(
+        "update public.conversations set status='handed_off',updated_at=now() where workspace_id=$1 and id=$2",
+        [account.workspace_id, conversation.id],
+      );
+      await client.query(
+        "insert into public.handoffs(workspace_id,conversation_id,reason,status) values($1,$2,$3,'open')",
+        [account.workspace_id, conversation.id, reason],
+      );
+      await client.query("commit");
+      return;
+    }
     if (typeof answer !== "string" || !answer.trim()) {
       throw new Error("AI Employee returned an empty response.");
     }
@@ -50,6 +71,20 @@ export async function inbound(value: any, message: any) {
       // Roll back the inbound message and proposed reply together so a provider retry
       // can safely re-run this event instead of being discarded as a duplicate.
       throw new Error("Temporary WhatsApp delivery failure.");
+    }
+
+    if (!delivery?.ok) {
+      const reason = delivery?.plan_limit_reached
+        ? "WhatsApp message allowance reached; human response required"
+        : "WhatsApp delivery failed; human response required";
+      await client.query(
+        "update public.conversations set status='handed_off',updated_at=now() where workspace_id=$1 and id=$2",
+        [account.workspace_id, conversation.id],
+      );
+      await client.query(
+        "insert into public.handoffs(workspace_id,conversation_id,reason,status) values($1,$2,$3,'open')",
+        [account.workspace_id, conversation.id, reason],
+      );
     }
 
     await client.query(
