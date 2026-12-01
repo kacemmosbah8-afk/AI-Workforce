@@ -55,7 +55,7 @@ export async function GET(_: Request, { params }: Context) {
       [workspaceId],
     );
     const rows = await client.query(
-      `select id, tool_key,
+      `select id, tool_key, input_payload,
               case when status in ('pending','approved') and expires_at <= now() then 'expired' else status end as status,
               requested_by, approved_by, expires_at, approved_at, rejected_at, consumed_at, created_at
          from public.agent_tool_approvals
@@ -64,7 +64,8 @@ export async function GET(_: Request, { params }: Context) {
         limit 50`,
       [workspaceId, id],
     );
-    return { missing: false as const, can_approve: ["owner", "admin"].includes(member.rows[0]?.role), approvals: rows.rows };
+    const canApprove = ["owner", "admin"].includes(member.rows[0]?.role);
+    return { missing: false as const, can_approve: canApprove, approvals: rows.rows.map(({ input_payload, ...row }: any) => ({ ...row, preview: canApprove ? input_payload : null })) };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
   if (result.missing) return Response.json({ error: "Employee not found." }, { status: 404, headers: privateHeaders });
@@ -101,11 +102,11 @@ export async function POST(request: Request, { params }: Context) {
     const user = await client.query("select current_setting('app.user_id',true)::uuid as user_id");
     const inserted = await client.query(
       `insert into public.agent_tool_approvals
-         (workspace_id,agent_id,tool_key,input_hash,request_key,requested_by,expires_at)
-       values ($1,$2,$3,$4,$5,$6,now()+interval '15 minutes')
+         (workspace_id,agent_id,tool_key,input_hash,input_payload,request_key,requested_by,expires_at)
+       values ($1,$2,$3,$4,$5::jsonb,$6,$7,now()+interval '15 minutes')
        on conflict (workspace_id,agent_id,request_key) do nothing
        returning id,tool_key,status,expires_at,created_at`,
-      [workspaceId, id, validated.key, inputHash, requestKey, user.rows[0]?.user_id ?? null],
+      [workspaceId, id, validated.key, inputHash, JSON.stringify(validated.input), requestKey, user.rows[0]?.user_id ?? null],
     );
     if (inserted.rows[0]) return { kind: "created" as const, approval: inserted.rows[0] };
     const existing = await client.query(
