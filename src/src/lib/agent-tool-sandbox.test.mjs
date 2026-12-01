@@ -264,8 +264,8 @@ test("AI runtime only exposes enabled function tools and queues approval without
     assert.equal(requestBodies[0].tools[0].function.name, "tasks_create");
     assert.equal(requestBodies[0].parallel_tool_calls, false);
     assert.match(requestBodies[1].messages[0].content, /Current conversation ID: conversation-1/);
-    assert.match(requestBody.messages[0].content, /Current customer contact ID: contact-1/);
-    assert.match(requestBody.messages[0].content, /Ada/);
+    assert.match(requestBodies[1].messages[0].content, /Current customer contact ID: contact-1/);
+    assert.match(requestBodies[1].messages[0].content, /Ada/);
     const insert = calls.find((call) => call.sql.includes("insert into public.agent_tool_approvals"));
     assert.ok(insert);
     assert.equal(insert.values[2], "tasks.create");
