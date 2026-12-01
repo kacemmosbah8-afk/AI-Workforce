@@ -35,6 +35,20 @@ This is the platform-owner setup checklist. Customers must not be asked to paste
 | RETELL_API_KEY | Voice calling | Retell API key |
 | CRON_SECRET | Scheduled reports and internal cron endpoints | Random high-entropy bearer secret |
 
+## Paddle Billing variables
+
+| Variable | Required for | Format / source |
+|---|---|---|
+| PADDLE_API_KEY | Server-side transactions and customer portal | Paddle API key with transaction write, price read and customer portal session write permissions |
+| PADDLE_CLIENT_TOKEN | Paddle.js checkout overlay | Paddle client-side token (safe to expose to authenticated customers) |
+| PADDLE_WEBHOOK_SECRET | Verifying subscription events | Secret key for the specific Paddle notification destination |
+| PADDLE_ENVIRONMENT | Selecting Paddle API | sandbox for testing, production after Paddle approval |
+| PADDLE_PRICE_STARTER | Starter checkout | Paddle recurring monthly price ID (pri_…) |
+| PADDLE_PRICE_PRO | Pro checkout | Paddle recurring monthly price ID (pri_…) |
+| PADDLE_PRICE_BUSINESS | Business checkout | Paddle recurring monthly price ID (pri_…) |
+
+Paddle is the current billing adapter. Start with a Paddle sandbox account, create recurring monthly prices for the three paid tiers, then add the corresponding price IDs. The platform uses Paddle Checkout for payment collection and Paddle's hosted customer portal for subscription changes, invoices, payment methods and cancellations. Paid checkout remains disabled until the matching price IDs, API key, client token and signed webhook destination are configured and tested.
+
 ## Current integration readiness
 
 The existing Vercel project environment was inspected without retrieving secret values. The following items still require platform-owner attention:
@@ -46,7 +60,7 @@ The existing Vercel project environment was inspected without retrieving secret 
 - **Knowledge storage:** endpoint and region are present; add the S3 access key and secret and confirm the bucket exists.
 - **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
 - **Scheduled reports:** populate CRON_SECRET; the current variable exists but is blank.
-- **Billing:** no payment-provider adapter or checkout/webhook integration is complete yet. Select a merchant/payment provider before enabling paid plans. Do not advertise paid checkout as active until signed webhook and subscription lifecycle tests pass.
+- **Billing:** Paddle checkout, signature verification, subscription event persistence and plan entitlement foundations are implemented in the development branch. Add the Paddle API key, client token, webhook secret and three paid-plan price IDs; then run sandbox checkout, renewal, failed-payment, cancellation and customer-portal tests before enabling paid checkout.
 
 ## Meta App setup for WhatsApp Embedded Signup v4
 
