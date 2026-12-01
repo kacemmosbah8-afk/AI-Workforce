@@ -130,7 +130,7 @@ export async function makeReply(
 
     for (let index = 0; index < toolCalls.length; index += 1) {
       const call = toolCalls[index];
-      const callId = call.id || randomUUID();
+      const callId = call.id || "tool_" + index;
       const toolKey = call.function?.name ? AGENT_TOOL_FUNCTION_KEYS[call.function.name] : undefined;
       if (!toolKey || !enabledKeys.includes(toolKey)) {
         toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: "not_available", message: "This tool is not enabled for this employee." }) });
@@ -186,7 +186,7 @@ export async function makeReply(
       }
 
       const inserted = await client.query(`
-        `insert into public.agent_tool_approvals
+        insert into public.agent_tool_approvals
           (workspace_id,agent_id,tool_key,input_hash,input_payload,request_key,requested_by,expires_at)
          values ($1,$2,$3,$4,$5::jsonb,$6,$7,now()+interval '15 minutes')
          on conflict (workspace_id,agent_id,request_key) do nothing
@@ -223,7 +223,7 @@ export async function makeReply(
           body: JSON.stringify({
             model,
             messages: [
-              { role: "system", content: [agent.system, "You have received the actual results of employee tool calls. Report an action as completed only when its tool result status is succeeded. A pending_approval or approved_not_executed result is NOT completed. If a tool failed, explain that it was not completed and offer a safe next step."].join("\\n\\n") },
+              { role: "system", content: [agent.system, "You have received the actual results of employee tool calls. Report an action as completed only when its tool result status is succeeded. A pending_approval or approved_not_executed result is NOT completed. If a tool failed, explain that it was not completed and offer a safe next step."].join("\n\n") },
               ...conversationMessages,
               { role: "assistant", content: assistant?.content ?? null, tool_calls: toolCalls.map((call, index) => ({ id: call.id || "tool_" + index, type: "function", function: call.function })) },
               ...toolResults,
@@ -245,7 +245,7 @@ export async function makeReply(
     }
     if (distinct.length) {
       const labels = distinct.join(", ");
-      return [finalReply, `The following action(s) are awaiting workspace owner/admin approval and have not been executed: ${labels}.`].filter(Boolean).join("\\n\\n");
+      return [finalReply, `The following action(s) are awaiting workspace owner/admin approval and have not been executed: ${labels}.`].filter(Boolean).join("\n\n");
     }
     return finalReply || "I couldn't safely complete that action. Please check the details and try again.";
   }
