@@ -8,9 +8,9 @@ export async function GET(_: Request, { params }: Context) {
   const { id } = await params;
   const result = await tenant(async (client, workspaceId) => {
     const readiness = await getAgentReadiness(client, workspaceId, id);
-    return readiness;
+    return { readiness };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!result) return Response.json({ error: "Employee not found" }, { status: 404 });
-  return Response.json({ readiness: result }, { headers: { "Cache-Control": "private, no-store" } });
+  if (!result.readiness) return Response.json({ error: "Employee not found" }, { status: 404 });
+  return Response.json({ readiness: result.readiness }, { headers: { "Cache-Control": "private, no-store" } });
 }
