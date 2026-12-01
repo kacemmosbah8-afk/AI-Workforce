@@ -18,7 +18,7 @@ export async function inbound(value: any, message: any) {
       "select set_config('app.user_id',$1,true),set_config('app.workspace_id',$2,true)",
       [account.owner_user_id, account.workspace_id],
     );
-    const { conversation, duplicate } = await storeInbound(client, account, value, message);
+    const { co: conversation, duplicate } = await storeInbound(client, account, value, message);
     if (duplicate || conversation.status === "handed_off") {
       await client.query("commit");
       return;
