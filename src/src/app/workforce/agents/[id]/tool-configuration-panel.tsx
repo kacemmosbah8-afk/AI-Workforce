@@ -65,7 +65,7 @@ export default function AgentToolConfigurationPanel({ employeeId }: { employeeId
       {loading ? <p className="agent-tools-config-empty">Loading available tools…</p> :
         <div className="agent-tools-config-list">
           {tools.map((tool) => (
-            <label className="agent-tool-config-row" key={tool.key}>
+            <div className="agent-tool-config-row" key={tool.key}>
               <span className="agent-tool-config-copy">
                 <strong>{tool.label}</strong>
                 <small>{tool.description}</small>
@@ -94,7 +94,7 @@ export default function AgentToolConfigurationPanel({ employeeId }: { employeeId
                 />
                 <small>{busy === tool.key ? "Saving…" : tool.enabled ? "Enabled" : "Off"}</small>
               </span>
-            </label>
+            </div>
           ))}
         </div>
       }
