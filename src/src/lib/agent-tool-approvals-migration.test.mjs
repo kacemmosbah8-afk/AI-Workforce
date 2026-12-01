@@ -214,15 +214,15 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     const attributionColumns = await client.query(`
       SELECT column_name FROM information_schema.columns
        WHERE table_schema='public' AND table_name='orders'
-         AND column_name IN ('source','created_by_agent_id')
+         AND column_name IN ('source','origin_agent_id')
        ORDER BY column_name
     `);
-    assert.deepEqual(attributionColumns.rows.map((row) => row.column_name), ['created_by_agent_id','source']);
+    assert.deepEqual(attributionColumns.rows.map((row) => row.column_name), ['origin_agent_id','source']);
     const attributionConstraint = await client.query(`
       SELECT pg_get_constraintdef(oid) AS definition
         FROM pg_constraint
        WHERE conrelid='public.orders'::regclass
-         AND conname='orders_source_allowed'
+         AND conname='orders_origin_type_allowed'
     `);
     assert.match(attributionConstraint.rows[0]?.definition || '', /manual.*ai_employee.*workflow.*api/);
 
