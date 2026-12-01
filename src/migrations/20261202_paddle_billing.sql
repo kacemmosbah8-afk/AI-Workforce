@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS public.billing_transactions (
   receipt_url text,
   billed_at timestamptz,
   completed_at timestamptz,
+  provider_event_occurred_at timestamptz,
+  provider_event_id text,
   payload jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
