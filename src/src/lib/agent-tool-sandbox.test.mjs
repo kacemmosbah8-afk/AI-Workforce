@@ -249,7 +249,7 @@ test("AI runtime only exposes enabled function tools and queues approval without
       if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee with clear approval rules.", personality: {}, model_name: "gpt-5-mini" }] };
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
-      if (String(sql).includes("select tool_key from public.agent_tools")) return { rows: [{ tool_key: "tasks.create" }] };
+      if (String(sql).includes("select tool_key,config from public.agent_tools")) return { rows: [{ tool_key: "tasks.create", config: {} }] };
       if (String(sql).includes("select name,phone,email from public.contacts")) return { rows: [{ name: "Ada", phone: "+966500000000", email: null }] };
       if (String(sql).includes("current_setting('app.user_id'")) return { rows: [{ user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] };
       if (String(sql).includes("insert into public.agent_tool_approvals")) return { rows: [{ id: "approval-1", status: "pending" }] };
@@ -259,7 +259,7 @@ test("AI runtime only exposes enabled function tools and queues approval without
   try {
     const reply = await makeReply(client, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "Please create a task.", "wamid.test-message-1", "conversation-1", "contact-1");
     assert.match(reply, /owner\/admin approval/);
-    assert.match(reply, /No change is made until it is approved/);
+    assert.match(reply, /awaiting workspace owner\\/admin approval and have not been executed/);
     assert.equal(requestBody.tools.length, 1);
     assert.equal(requestBody.tools[0].function.name, "tasks_create");
     assert.equal(requestBody.parallel_tool_calls, false);
@@ -304,7 +304,7 @@ test("AI runtime does not expose unconfigured tools", async () => {
       if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee.", personality: {}, model_name: "gpt-5-mini" }] };
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
-      if (String(sql).includes("select tool_key from public.agent_tools")) return { rows: [] };
+      if (String(sql).includes("select tool_key,config from public.agent_tools")) return { rows: [] };
       return { rows: [] };
     },
   };
