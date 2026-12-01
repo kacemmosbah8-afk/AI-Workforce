@@ -184,15 +184,7 @@ export default function AgentSettingsPage() {
 
           <section className="agent-settings-card">
             <div className="agent-card-heading"><div><span>02</span><h2>Instructions & behaviour</h2></div><p>Give the employee clear operating rules and a consistent voice.</p></div>
-            <label className="agent-field">Core instructions<textarea className="agent-instructions" value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={20000} rows={10} placeholder={"You are an AI employee at our company.
-
-Your responsibilities:
-- ...
-
-Rules:
-- ...
-
-When you do not know an answer, ask for clarification or hand over to a human."} /></label>
+            <label className="agent-field">Core instructions<textarea className="agent-instructions" value={instructions} onChange={e => setInstructions(e.target.value)} maxLength={20000} rows={10} placeholder={"You are an AI employee at our company.\n\nYour responsibilities:\n- ...\n\nRules:\n- ...\n\nWhen you do not know an answer, ask for clarification or hand over to a human."} /></label>
             <div className="agent-form-grid two">
               <label>Communication style<select value={tone} onChange={e => setTone(e.target.value)}><option value="professional">Professional</option><option value="friendly">Friendly & warm</option><option value="concise">Concise & direct</option><option value="consultative">Consultative</option><option value="empathetic">Empathetic</option></select></label>
               <label>Response language<select value={language} onChange={e => setLanguage(e.target.value)}><option value="auto">Detect customer language</option><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option><option value="ar,en">Arabic & English</option><option value="ar,fr">Arabic & French</option></select></label>
