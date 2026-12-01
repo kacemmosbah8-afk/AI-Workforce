@@ -6,10 +6,7 @@ export default function IntegrationsPage() {
   const [channels, setChannels] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [retellConfigured, setRetellConfigured] = useState(false);
-  const [agentId, setAgentId] = useState("");
-  const [retellAgentId, setRetellAgentId] = useState("");
-  const [fromNumber, setFromNumber] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [voiceEmployees, setVoiceEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -32,7 +29,7 @@ export default function IntegrationsPage() {
     setChannels(integrations.channels || []);
     setEmployees(agents.agents || []);
     setRetellConfigured(retell.api_key_configured === true);
-    if (!agentId && agents.agents?.length) setAgentId(agents.agents[0].id);
+    setVoiceEmployees(retell.employees || []);
   }, [agentId]);
 
   useEffect(() => {
@@ -40,20 +37,6 @@ export default function IntegrationsPage() {
       .finally(() => setLoading(false));
   }, [refresh]);
 
-  async function configureVoice(event: FormEvent) {
-    event.preventDefault(); setSaving(true); setError(""); setNotice("");
-    try {
-      const response = await fetch("/api/integrations/retell", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agent_id: agentId, retell_agent_id: retellAgentId.trim(), from_number: fromNumber.trim() }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not configure voice.");
-      setNotice("Voice agent linked to the selected AI employee.");
-      setRetellAgentId(""); await refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not configure voice."); }
-    finally { setSaving(false); }
-  }
 
   const whatsapp = channels.filter((channel) => channel.channel === "whatsapp");
 
@@ -89,12 +72,11 @@ export default function IntegrationsPage() {
               <div className="integration-card-head"><div className="integration-logo voice-logo">◖</div><span className={retellConfigured ? "integration-status connected" : "integration-status"}>{retellConfigured ? "Platform key ready" : "Platform key missing"}</span></div>
               <span className="eyebrow">VOICE AUTOMATION</span><h2>Retell AI</h2><p>Link a Retell voice agent and platform-owned phone number to an AI employee. Customers never enter provider API keys.</p>
               {!retellConfigured && <div className="integration-warning">The platform owner must add RETELL_API_KEY in Vercel before voice can be enabled.</div>}
-              <form className="voice-link-form" onSubmit={configureVoice}>
-                <label>AI employee<select value={agentId} onChange={(event) => setAgentId(event.target.value)} required><option value="">Choose employee</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
-                <label>Retell agent ID<input value={retellAgentId} onChange={(event) => setRetellAgentId(event.target.value)} placeholder="agent_…" required/></label>
-                <label>Caller ID phone number<input value={fromNumber} onChange={(event) => setFromNumber(event.target.value)} placeholder="+1 555 000 0000" required/></label>
-                <button className="primary-button" disabled={!retellConfigured || saving || !agentId}>{saving ? "Saving…" : "Link voice agent"}</button>
-              </form>
+              <div className="integration-details">
+                {voiceEmployees.length ? voiceEmployees.filter((employee) => employee.retell_agent_id).map((employee) => (
+                  <div key={employee.id}><b>{employee.name}</b><small>{employee.retell_from_number || "Voice number assigned"} · Voice agent linked</small></div>
+                )) : <small>{retellConfigured ? "The platform voice API is ready. Voice agent and phone provisioning is managed centrally; no agent IDs or API keys are required from your team." : "Voice will become available after the platform owner connects the provider. Your team will not need to configure technical credentials."}</small>}
+              </div>
             </article>
           </div>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
