@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { recordUsage } from "./usage";
+import { recordUsage } from "./usage.ts";
 import type { AgentToolAdapter } from "./agent-tool-adapters";
 import type { SandboxToolKey } from "./agent-tool-sandbox";
 
