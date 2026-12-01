@@ -37,4 +37,33 @@ CREATE INDEX IF NOT EXISTS idx_workflows_due_schedule
   ON public.workflows(next_run_at, id)
   WHERE enabled=true AND trigger_type='scheduled' AND next_run_at IS NOT NULL;
 
+
+-- The cron worker claims rows under row locks. SKIP LOCKED allows multiple
+-- worker instances without double-claiming a scheduled workflow.
+CREATE OR REPLACE FUNCTION public.claim_due_workflows(p_limit integer DEFAULT 10)
+RETURNS SETOF public.workflows
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $
+  WITH due AS (
+    SELECT id
+      FROM public.workflows
+     WHERE enabled=true
+       AND trigger_type='scheduled'
+       AND next_run_at IS NOT NULL
+       AND next_run_at<=clock_timestamp()
+     ORDER BY next_run_at,id
+     FOR UPDATE SKIP LOCKED
+     LIMIT greatest(1,least(coalesce(p_limit,10),50))
+  )
+  SELECT w.*
+    FROM public.workflows w
+    JOIN due d ON d.id=w.id
+   ORDER BY w.next_run_at,w.id
+$;
+
+REVOKE ALL ON FUNCTION public.claim_due_workflows(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.claim_due_workflows(integer) TO aiw_app;
+
 COMMIT;
