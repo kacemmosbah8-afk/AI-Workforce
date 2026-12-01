@@ -12,13 +12,9 @@ type DueWorkflow = {
   name: string;
   definition: { steps?: unknown[] } | null;
   schedule_frequency: "hourly" | "daily" | "weekly";
+  schedule_timezone: string;
+  next_run_at: string;
 };
-
-function nextInterval(frequency: DueWorkflow["schedule_frequency"]) {
-  if (frequency === "hourly") return "1 hour";
-  if (frequency === "daily") return "1 day";
-  return "7 days";
-}
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -63,10 +59,10 @@ export async function GET(request: Request) {
         await client.query(
           `update public.workflows
               set last_run_at=clock_timestamp(),
-                  next_run_at=clock_timestamp()+interval '${nextInterval(workflow.schedule_frequency)}',
+                  next_run_at=public.next_workflow_run($3,$4,$5,clock_timestamp()),
                   updated_at=clock_timestamp()
             where workspace_id=$1 and id=$2`,
-          [workspaceId, workflow.id],
+          [workspaceId, workflow.id, workflow.schedule_frequency, workflow.schedule_timezone, workflow.next_run_at],
         );
         completed += 1;
       } catch (error) {
@@ -80,10 +76,10 @@ export async function GET(request: Request) {
         await client.query(
           `update public.workflows
               set last_run_at=clock_timestamp(),
-                  next_run_at=clock_timestamp()+interval '${nextInterval(workflow.schedule_frequency)}',
+                  next_run_at=public.next_workflow_run($3,$4,$5,clock_timestamp()),
                   updated_at=clock_timestamp()
             where workspace_id=$1 and id=$2`,
-          [workspaceId, workflow.id],
+          [workspaceId, workflow.id, workflow.schedule_frequency, workflow.schedule_timezone, workflow.next_run_at],
         );
         failed += 1;
       }
