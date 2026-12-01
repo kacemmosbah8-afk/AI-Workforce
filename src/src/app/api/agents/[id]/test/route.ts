@@ -1,5 +1,5 @@
 import { tenant } from "@/lib/tenant";
-import { getAgentTestScenario } from "@/lib/agent-test-scenarios";
+import { getAgentTestScenario, type AgentTestScenario } from "@/lib/agent-test-scenarios";
 import { blockAgentTestRun, createAgentTestRun, finishAgentTestRun } from "@/lib/agent-test-persistence";
 
 export const runtime = "nodejs";
@@ -70,15 +70,19 @@ export async function POST(request: Request, { params }: Context) {
   if (contentLength > 4096) return Response.json({ error: "Test request is too large." }, { status: 413 });
   let body: unknown;
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
-  if (!body || typeof body !== "object" || Array.isArray(body) || typeof (body as { scenario_id?: unknown }).scenario_id !== "string") {
-    return Response.json({ error: "Choose a valid test scenario." }, { status: 400 });
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return Response.json({ error: "Choose a valid test scenario or custom test case." }, { status: 400 });
   }
-  const requestBody = body as { scenario_id: string; language?: unknown };
+  const requestBody = body as { scenario_id?: unknown; case_id?: unknown; language?: unknown };
+  const hasScenario = typeof requestBody.scenario_id === "string";
+  const hasCase = typeof requestBody.case_id === "string";
+  if (hasScenario === hasCase) return Response.json({ error: "Choose exactly one built-in scenario or custom test case." }, { status: 400 });
   const language = requestBody.language === undefined ? "en" : requestBody.language;
   if (language !== "en" && language !== "ar") return Response.json({ error: "Unsupported test language." }, { status: 400 });
-  const scenario = getAgentTestScenario(requestBody.scenario_id);
-  if (!scenario) return Response.json({ error: "Unknown test scenario." }, { status: 400 });
-  const customerMessage = language === "ar" ? (scenario.customerMessageAr || scenario.customerMessage) : scenario.customerMessage;
+  const builtinScenario = hasScenario ? getAgentTestScenario(requestBody.scenario_id as string) : null;
+  if (hasScenario && !builtinScenario) return Response.json({ error: "Unknown test scenario." }, { status: 400 });
+  let scenario: AgentTestScenario | null = builtinScenario;
+  let customerMessage = "";
   const requestKey = request.headers.get("idempotency-key")?.slice(0, 128) || crypto.randomUUID();
 
   const agent = await tenant(async (client, workspaceId) => {
@@ -91,24 +95,48 @@ export async function POST(request: Request, { params }: Context) {
         limit 1`,
       [workspaceId, id]
     );
-    const knowledge = scenario.knowledgeQuery
+    let activeScenario: AgentTestScenario | null = scenario;
+    if (requestBody.case_id) {
+      const custom = await client.query(
+        "select id,name,category,customer_message,customer_message_ar,knowledge_query,expected_behaviors from agent_test_cases where workspace_id=$1 and agent_id=$2 and id=$3 and enabled=true",
+        [workspaceId, id, requestBody.case_id]
+      );
+      const row = custom.rows[0];
+      if (!row) return { agent: result.rows[0] ?? null, scenario: null, customerMessage: "", knowledge: [] };
+      activeScenario = {
+        id: "custom:" + row.id,
+        title: row.name,
+        category: row.category,
+        customerMessage: row.customer_message,
+        customerMessageAr: row.customer_message_ar ?? undefined,
+        objective: "Evaluate this custom employee test against the expected behaviors defined by the workspace.",
+        evaluationCriteria: Array.isArray(row.expected_behaviors) ? row.expected_behaviors : [],
+        knowledgeQuery: row.knowledge_query ?? undefined,
+      };
+    }
+    if (!activeScenario) return { agent: result.rows[0] ?? null, scenario: null, customerMessage: "", knowledge: [] };
+    const selectedMessage = language === "ar" ? (activeScenario.customerMessageAr || activeScenario.customerMessage) : activeScenario.customerMessage;
+    const knowledge = activeScenario.knowledgeQuery
       ? await client.query(
           `select k.title, ch.chunk_index, ch.content,
-                  ts_rank_cd(to_tsvector('simple', ch.content), to_tsquery('simple', $3)) as relevance
+                  ts_rank_cd(to_tsvector('simple', ch.content), plainto_tsquery('simple', $3)) as relevance
              from agent_knowledge k
              join agent_knowledge_chunks ch
                on ch.workspace_id=k.workspace_id and ch.knowledge_id=k.id
             where k.workspace_id=$1 and k.agent_id=$2 and k.status='ready'
-              and to_tsvector('simple', ch.content) @@ to_tsquery('simple', $3)
+              and to_tsvector('simple', ch.content) @@ plainto_tsquery('simple', $3)
             order by relevance desc, k.updated_at desc, ch.chunk_index asc
             limit 5`,
-          [workspaceId, id, scenario.knowledgeQuery]
+          [workspaceId, id, activeScenario.knowledgeQuery]
         )
       : { rows: [] };
-    return { agent: result.rows[0] ?? null, knowledge: knowledge.rows };
+    return { agent: result.rows[0] ?? null, scenario: activeScenario, customerMessage: selectedMessage, knowledge: knowledge.rows };
   });
   if (agent === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!agent.agent) return Response.json({ error: "Employee or saved configuration not found." }, { status: 404 });
+  if (!agent.scenario) return Response.json({ error: "Custom test case not found or disabled." }, { status: 404 });
+  scenario = agent.scenario;
+  customerMessage = agent.customerMessage;
   const employee = agent.agent;
   const knowledgeContext = agent.knowledge.map((source: { title: string; chunk_index: number; content: string }) => ({ title: source.title, chunk_index: source.chunk_index, content: source.content }));
   if (typeof employee.instructions !== "string" || employee.instructions.trim().length < 40) {
