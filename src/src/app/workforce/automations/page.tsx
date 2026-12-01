@@ -10,6 +10,10 @@ export default function AutomationsPage() {
   const [showBuilder, setShowBuilder] = useState(false);
   const [name, setName] = useState("New business workflow");
   const [description, setDescription] = useState("");
+  const [triggerType, setTriggerType] = useState("manual");
+  const [scheduleFrequency, setScheduleFrequency] = useState("daily");
+  const [scheduleStartAt, setScheduleStartAt] = useState("");
+  const [scheduleTimezone, setScheduleTimezone] = useState("UTC");
   const [taskTitle, setTaskTitle] = useState("Follow up with the customer");
   const [priority, setPriority] = useState("normal");
   const [enabled, setEnabled] = useState(false);
@@ -27,6 +31,7 @@ export default function AutomationsPage() {
   }, []);
 
   useEffect(() => {
+    try { setScheduleTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"); } catch { /* UTC fallback */ }
     void refresh().catch((cause) => setError(cause.message || "Could not load automations."))
       .finally(() => setLoading(false));
   }, [refresh]);
@@ -37,13 +42,14 @@ export default function AutomationsPage() {
       const response = await fetch("/api/workflows", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name, description, trigger_type: "manual", enabled,
+          name, description, trigger_type: triggerType, enabled,
+          ...(triggerType === "scheduled" ? { schedule_frequency: scheduleFrequency, schedule_start_at: new Date(scheduleStartAt).toISOString(), schedule_timezone: scheduleTimezone } : {}),
           definition: { steps: [{ type: "create_task", title: taskTitle, priority }] },
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create automation.");
-      setShowBuilder(false); setNotice("Automation saved. It is ready for a manual test run.");
+      setShowBuilder(false); setNotice(triggerType === "scheduled" ? "Scheduled automation saved. It will run at its next scheduled time." : "Automation saved. It is ready for a manual test run.");
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create automation."); }
     finally { setSaving(false); }
@@ -104,11 +110,17 @@ export default function AutomationsPage() {
           {error && <div className="notice compact" role="alert">{error}</div>}
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {showBuilder && <form className="automation-builder" onSubmit={createWorkflow}>
-            <div className="automation-builder-heading"><div><span className="eyebrow">WORKFLOW BUILDER</span><h2>New automation</h2><p>Start with a manual trigger and add a task action. More triggers and actions will be enabled as the orchestration engine expands.</p></div><span className="automation-step-number">01</span></div>
+            <div className="automation-builder-heading"><div><span className="eyebrow">WORKFLOW BUILDER</span><h2>New automation</h2><p>Choose a manual or recurring schedule, then define the business action to run.</p></div><span className="automation-step-number">01</span></div>
             <label>Workflow name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required/></label>
             <label>Description<input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} placeholder="What should this workflow accomplish?"/></label>
+            <label>Trigger type<select value={triggerType} onChange={(event) => setTriggerType(event.target.value)}><option value="manual">Manual run</option><option value="scheduled">Recurring schedule</option></select></label>
+            {triggerType === "scheduled" && <div className="automation-schedule-fields">
+              <label>Repeat<select value={scheduleFrequency} onChange={(event) => setScheduleFrequency(event.target.value)}><option value="hourly">Every hour</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>
+              <label>First run<input type="datetime-local" value={scheduleStartAt} onChange={(event) => setScheduleStartAt(event.target.value)} required/></label>
+              <small>Times are interpreted in {scheduleTimezone}. The first run must be at least one minute in the future.</small>
+            </div>}
             <div className="automation-flow">
-              <div className="automation-node trigger"><span>TRIGGER</span><b>Manual run</b><small>Started by a workspace member</small></div>
+              <div className="automation-node trigger"><span>TRIGGER</span><b>{triggerType === "scheduled" ? "Recurring schedule" : "Manual run"}</b><small>{triggerType === "scheduled" ? scheduleFrequency + " · " + scheduleTimezone : "Started by a workspace member"}</small></div>
               <span className="automation-connector">↓</span>
               <div className="automation-node action"><span>ACTION 01</span><b>Create a task</b><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} maxLength={160} required/><select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select></div>
             </div>
