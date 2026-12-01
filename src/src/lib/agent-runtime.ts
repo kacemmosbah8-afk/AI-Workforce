@@ -171,7 +171,7 @@ export async function makeReply(
           }, adapters);
           await client.query("release savepoint aiw_auto_tool_action");
           if (execution.mode === "automatic" && execution.status === "executed") {
-            toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: execution.result.status, tool_key: toolKey, result: execution.result.data ?? null }) });
+            toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: execution.result.status, tool_key: toolKey, result: execution.result.data ?? null, error: execution.result.error ?? null }) });
             continue;
           }
           toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: "approval_required", reason: execution.mode === "automatic" ? execution.reason : "policy_blocked" }) });
