@@ -7,7 +7,7 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
   const result = await tenant(async (client, workspaceId) => {
-    const [plans, subscription, usage, workspace] = await Promise.all([
+    const [plans, subscription, usage, workspace, resources] = await Promise.all([
       client.query(
         "select id,plan_key,name,description,price_minor,currency,billing_interval,limits,features,is_active,sort_order from public.plans where is_active=true order by sort_order",
       ),
@@ -34,11 +34,57 @@ export async function GET() {
         "select w.plan_key,p.name plan_name,p.limits,p.features from public.workspaces w left join public.plans p on p.plan_key=w.plan_key where w.id=$1",
         [workspaceId],
       ),
+      client.query(
+        `select
+          (select count(*)::bigint from public.agents where workspace_id=$1 and deleted_at is null) as active_agents,
+          (select count(*)::bigint from public.workflows where workspace_id=$1) as workflows,
+          (select count(*)::bigint from public.workspace_members where workspace_id=$1 and status='active') as team_members,
+          (select count(*)::bigint from public.agent_channels where workspace_id=$1 and is_enabled=true) as channels,
+          (select coalesce(sum(case when metadata->>'size_bytes' ~ '^[0-9]+
+  });
+
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+
+  const config = getPaddleConfig();
+  const providerReady = Boolean(config.apiKey && config.clientToken && config.webhookSecret);
+  const plans = await Promise.all(result.plans.map(async (plan: any) => {
+    if (plan.plan_key === "free") return { ...plan, checkout_ready: false, price: null };
+    const priceId = getPaddlePriceId(plan.plan_key);
+    let price = null;
+    if (priceId && config.apiKey) {
+      try { price = await getPaddlePrice(priceId); } catch { price = null; }
+    }
+    return {
+      ...plan,
+      checkout_ready: providerReady && Boolean(priceId),
+      price_id_configured: Boolean(priceId),
+      price,
+    };
+  }));
+
+  return Response.json({
+    plans,
+    subscription: result.subscription,
+    current_plan: result.current_plan,
+    usage: result.usage,
+    payment_provider: "paddle",
+    payment_environment: config.environment,
+    payment_provider_ready: providerReady,
+    paddle_client_token: providerReady ? config.clientToken : null,
+  }, { headers });
+}
+ then (metadata->>'size_bytes')::bigint else 0 end),0)::bigint
+             from public.agent_knowledge where workspace_id=$1) as knowledge_storage_bytes`,
+        [workspaceId],
+      ),
     ]);
     return {
       plans: plans.rows,
       subscription: subscription.rows[0] || null,
-      usage: Object.fromEntries(usage.rows.map((row: any) => [row.metric_key, Number(row.used)])),
+      usage: {
+        ...Object.fromEntries(usage.rows.map((row: any) => [row.metric_key, Number(row.used)])),
+        ...Object.fromEntries(Object.entries(resources.rows[0] || {}).map(([key, value]) => [key, Number(value)])),
+      },
       current_plan: workspace.rows[0] || null,
     };
   });
