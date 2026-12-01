@@ -23,6 +23,7 @@ test("validates all five supported tool contracts", () => {
       expected.starts_at = new Date(input.starts_at).toISOString();
       expected.ends_at = new Date(input.ends_at).toISOString();
     }
+    if (key === "tasks.create" && input.due_at) expected.due_at = new Date(input.due_at).toISOString();
     assert.deepEqual(result.input, expected);
   }
 });
