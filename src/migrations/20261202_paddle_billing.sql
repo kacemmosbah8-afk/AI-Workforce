@@ -42,6 +42,62 @@ CREATE TABLE IF NOT EXISTS public.billing_events (
   CONSTRAINT billing_events_payload_object_check CHECK (jsonb_typeof(payload)='object')
 );
 
+CREATE TABLE IF NOT EXISTS public.billing_transactions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  provider text NOT NULL CHECK (provider IN ('paddle')),
+  provider_transaction_id text NOT NULL,
+  provider_subscription_id text,
+  provider_customer_id text,
+  status text NOT NULL CHECK (status IN ('draft','ready','billed','paid','completed','failed','past_due','cancelled','refunded','reversed')),
+  currency_code char(3),
+  subtotal_amount numeric(18,6),
+  tax_amount numeric(18,6),
+  total_amount numeric(18,6),
+  invoice_number text,
+  invoice_url text,
+  receipt_url text,
+  billed_at timestamptz,
+  completed_at timestamptz,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT billing_transactions_provider_id_key UNIQUE(provider,provider_transaction_id),
+  CONSTRAINT billing_transactions_payload_object_check CHECK (jsonb_typeof(payload)='object')
+);
+
+CREATE INDEX IF NOT EXISTS idx_billing_transactions_workspace_created
+  ON public.billing_transactions(workspace_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_billing_transactions_subscription
+  ON public.billing_transactions(provider_subscription_id)
+  WHERE provider_subscription_id IS NOT NULL;
+
+ALTER TABLE public.billing_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.billing_transactions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS billing_transactions_workspace_access ON public.billing_transactions;
+CREATE POLICY billing_transactions_workspace_access ON public.billing_transactions
+  USING (
+    workspace_id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (
+      SELECT 1 FROM public.workspace_members m
+      WHERE m.workspace_id=billing_transactions.workspace_id
+        AND m.user_id::text=current_setting('app.user_id',true)
+        AND m.status='active'
+    )
+  )
+  WITH CHECK (
+    workspace_id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (
+      SELECT 1 FROM public.workspace_members m
+      WHERE m.workspace_id=billing_transactions.workspace_id
+        AND m.user_id::text=current_setting('app.user_id',true)
+        AND m.status='active'
+    )
+  );
+
+GRANT SELECT,INSERT,UPDATE ON public.billing_transactions TO aiw_app;
+REVOKE DELETE,TRUNCATE ON public.billing_transactions FROM aiw_app;
+
 CREATE INDEX IF NOT EXISTS idx_billing_events_workspace_received
   ON public.billing_events(workspace_id,received_at DESC);
 CREATE INDEX IF NOT EXISTS idx_billing_events_failed
