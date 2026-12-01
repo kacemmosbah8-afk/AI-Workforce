@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "node --experimental-strip-types --test src/lib/*.test.mjs",
-    "test:migrations": "node --test --test-concurrency=1 src/lib/agent-tool-approvals-migration.test.mjs src/lib/report-scheduler-migration.test.mjs src/lib/workflow-scheduler-migration.test.mjs"
+    "test:migrations": "node --test --test-concurrency=1 src/lib/agent-tool-approvals-migration.test.mjs src/lib/report-scheduler-migration.test.mjs src/lib/workflow-scheduler-migration.test.mjs src/lib/workflow-events-migration.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.850.0",
