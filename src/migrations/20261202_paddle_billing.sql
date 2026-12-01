@@ -20,6 +20,10 @@ ALTER TABLE public.subscriptions
   ADD CONSTRAINT subscriptions_status_check
   CHECK (status IN ('trialing','active','past_due','paused','cancelled','expired'));
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_subscriptions_provider_subscription_id
+  ON public.subscriptions(provider,provider_subscription_id)
+  WHERE provider_subscription_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS public.billing_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
