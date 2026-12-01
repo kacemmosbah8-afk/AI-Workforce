@@ -21,7 +21,7 @@ type TestRunOutcome = {
 export async function createAgentTestRun(agentId: string, versionId: string, requestKey: string, suiteId?: string | null) {
   return tenant(async (client, workspaceId) => {
     const inserted = await client.query(
-      "insert into agent_test_runs(workspace_id,agent_id,run_type,status,candidate_version_id,suite_id,request_key,started_at) values($1,$2,case when $4::uuid is null then 'single' else 'suite' end,'running',$3,$4,$5,now()) on conflict (workspace_id,agent_id,request_key) where request_key is not null do nothing returning id",
+      "insert into agent_test_runs(workspace_id,agent_id,run_type,status,candidate_version_id,suite_id,request_key,created_by,started_at) values($1,$2,case when $4::uuid is null then 'single' else 'suite' end,'running',$3,$4,$5,nullif(current_setting('app.user_id',true),'')::uuid,now()) on conflict (workspace_id,agent_id,request_key) where request_key is not null do nothing returning id",
       [workspaceId, agentId, versionId, suiteId ?? null, requestKey]
     );
     if (inserted.rows[0]?.id) return { id: inserted.rows[0].id as string, reused: false };
