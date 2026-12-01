@@ -4,6 +4,8 @@ import WorkspaceIdentity from "@/components/workspace-identity";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+type TeamMember = { user_id: string; role: string; full_name?: string | null; email: string; avatar_url?: string | null };
+
 type Conversation = {
   id: string;
   contact_name?: string;
@@ -26,6 +28,7 @@ export default function InboxPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [searchDraft, setSearchDraft] = useState("");
   const [filters, setFilters] = useState({ q: "", channel: "", status: "" });
 
@@ -49,6 +52,16 @@ export default function InboxPage() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load messages.");
     setMessages(data.messages || []);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/workspace/members", { cache: "no-store" }).then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load team members.");
+      if (active) setTeamMembers(data.members || []);
+    }).catch((cause) => { if (active) setError(cause.message || "Could not load team members."); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -93,6 +106,23 @@ export default function InboxPage() {
       await loadConversations();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not send message.");
+    } finally { setSending(false); }
+  }
+
+  async function assignConversation(userId: string) {
+    if (!selected || sending) return;
+    setSending(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/conversations/" + encodeURIComponent(selected.id) + "/assignment", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assigned_user_id: userId || null }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not assign conversation.");
+      setNotice(userId ? "Conversation assigned to the selected teammate." : "Conversation returned to the unassigned queue.");
+      await loadConversations();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not assign conversation.");
     } finally { setSending(false); }
   }
 
@@ -159,7 +189,7 @@ export default function InboxPage() {
             </div>
             <div className="inbox-thread-panel">
               {!selected ? <div className="inbox-thread-empty"><span>▤</span><h3>Select a conversation</h3><p>Customer messages and replies will appear here.</p></div> : <>
-                <div className="inbox-thread-header"><div><strong>{selected.contact_name || selected.phone || "Customer"}</strong><small>{selected.phone || "Customer"} · {selected.agent_name || "AI employee"} · {selected.assigned_user_name || (selected.assigned_user_id ? "Assigned to team member" : "Unassigned")}</small></div><button className="secondary-button" disabled={sending || selected.assigned_user_id === currentUserId || selected.status === "closed" || selected.status === "archived"} onClick={handoff}>{selected.assigned_user_id === currentUserId ? "Assigned to you" : selected.assigned_user_id ? "Take over" : "Take conversation"}</button></div>
+                <div className="inbox-thread-header"><div><strong>{selected.contact_name || selected.phone || "Customer"}</strong><small>{selected.phone || "Customer"} · {selected.agent_name || "AI employee"} · {selected.assigned_user_name || (selected.assigned_user_id ? "Assigned to team member" : "Unassigned")}</small></div><div className="inbox-assignment-controls"><select aria-label="Assign conversation to teammate" value={selected.assigned_user_id || ""} disabled={sending || selected.status === "closed" || selected.status === "archived"} onChange={(event) => void assignConversation(event.target.value)}><option value="">Unassigned</option>{teamMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email} · {member.role}</option>)}</select><button className="secondary-button" disabled={sending || selected.assigned_user_id === currentUserId || selected.status === "closed" || selected.status === "archived"} onClick={handoff}>{selected.assigned_user_id === currentUserId ? "Assigned to you" : "Take conversation"}</button></div></div>
                 <div className="inbox-messages">
                   {messages.length === 0 ? <p className="inbox-empty">No messages in this conversation.</p> : messages.map((message) => (
                     <div key={message.id} className={"inbox-message " + (message.direction === "outbound" ? "outbound" : "inbound")}>
