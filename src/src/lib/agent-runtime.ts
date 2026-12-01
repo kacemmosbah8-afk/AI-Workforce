@@ -53,7 +53,7 @@ export async function makeReply(
     "select tool_key,config from public.agent_tools where workspace_id=$1 and agent_id=$2 and enabled=true",
     [workspaceId, agentId],
   );
-  const toolSettings = new Map<string, Record<string, unknown>>(configured.rows.map((row: { tool_key: string; config: Record<string, unknown> | null }) => [row.tool_key, row.config || {}]));
+  const toolSettings = new Map<string, Record<string, unknown>>(configured.rows.map((row: { tool_key: string; config: Record<string, unknown> | null }) => [row.tool_key, row.config || {}] as const));
   const enabledKeys = configured.rows.map((row: { tool_key: string }) => row.tool_key);
   const tools = getAgentFunctionTools(enabledKeys);
   const toolInstructions = tools.length
