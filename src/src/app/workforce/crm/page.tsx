@@ -5,6 +5,19 @@ import WorkspaceIdentity from "@/components/workspace-identity";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Tab = "contacts" | "orders" | "tasks" | "appointments";
+const orderStatusTransitions: Record<string, string[]> = {
+  new: ["confirmed", "processing", "cancelled"],
+  confirmed: ["processing", "cancelled"],
+  processing: ["shipped", "cancelled"],
+  shipped: ["delivered", "returned"],
+  delivered: ["returned"],
+  cancelled: [],
+  returned: [],
+};
+const orderStatusLabels: Record<string, string> = {
+  new: "New", confirmed: "Confirmed", processing: "Processing", shipped: "Shipped",
+  delivered: "Delivered", cancelled: "Cancelled", returned: "Returned",
+};
 
 export default function CRMPage() {
   const [tab, setTab] = useState<Tab>("contacts");
@@ -123,7 +136,7 @@ export default function CRMPage() {
             {loading ? <p className="loading-line">Loading CRM records…</p> : records.length === 0 ? <div className="muted-empty"><span>◫</span><p>No {tab} found. Add a contact or let your AI employees create records as they work.</p></div> :
               <div className="table-scroll">
                 {tab === "contacts" && <table><thead><tr><th>CONTACT</th><th>PHONE</th><th>EMAIL</th><th>SOURCE</th><th>ADDED</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.name || "Unnamed contact"}</b></td><td>{row.phone || "—"}</td><td>{row.email || "—"}</td><td>{row.channel || "—"}</td><td>{new Date(row.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>}
-                {tab === "orders" && <table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>TOTAL</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>#{String(row.id).slice(0,8).toUpperCase()}</b></td><td>{row.contact_name || "Customer"}</td><td>{row.currency || ""} {row.total_minor != null ? (Number(row.total_minor)/100).toFixed(2) : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("orders",row.id,event.target.value)}><option value="new">New</option><option value="confirmed">Confirmed</option><option value="processing">Processing</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option><option value="returned">Returned</option></select></td></tr>)}</tbody></table>}
+                {tab === "orders" && <table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>TOTAL</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>#{String(row.id).slice(0,8).toUpperCase()}</b></td><td>{row.contact_name || "Customer"}</td><td>{row.currency || ""} {row.total_minor != null ? (Number(row.total_minor)/100).toFixed(2) : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("orders",row.id,event.target.value)}>{[row.status,...(orderStatusTransitions[row.status]||[])].map((status:string)=><option key={status} value={status}>{orderStatusLabels[status]||status}</option>)}</select></td></tr>)}</tbody></table>}
                 {tab === "tasks" && <table><thead><tr><th>TASK</th><th>PRIORITY</th><th>DUE</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.title}</b></td><td>{row.priority}</td><td>{row.due_at ? new Date(row.due_at).toLocaleDateString() : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("tasks",row.id,event.target.value)}><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></td></tr>)}</tbody></table>}
                 {tab === "appointments" && <table><thead><tr><th>CUSTOMER</th><th>SERVICE</th><th>START</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.customer_name}</b><small className="crm-subcell">{row.customer_phone || ""}</small></td><td>{row.service_name}</td><td>{new Date(row.starts_at).toLocaleString()}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("appointments",row.id,event.target.value)}><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="completed">Completed</option><option value="no_show">No show</option></select></td></tr>)}</tbody></table>}
               </div>
