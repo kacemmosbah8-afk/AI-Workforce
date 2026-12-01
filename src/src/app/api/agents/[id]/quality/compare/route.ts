@@ -22,8 +22,8 @@ export async function GET(request: Request, { params }: Context) {
     );
     if (versions.rows.length !== 2) return null;
     const rows = await client.query(
-      "select distinct on (x.version_id,x.scenario_id) x.version_id,x.scenario_id,x.status,x.score,x.passed,x.evaluation,x.created_at from agent_test_results x join agent_test_runs r on r.workspace_id=x.workspace_id and r.id=x.run_id where x.workspace_id=$1 and x.agent_id=$2 and x.version_id=any($3::uuid[]) and r.status in ('passed','failed','partial')
-        and (x.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=x.workspace_id and tc.agent_id=x.agent_id and tc.id=x.case_id and tc.enabled=true and x.created_at>=tc.updated_at)) order by x.version_id,x.scenario_id,x.created_at desc",
+      `select distinct on (x.version_id,x.scenario_id) x.version_id,x.scenario_id,x.status,x.score,x.passed,x.evaluation,x.created_at from agent_test_results x join agent_test_runs r on r.workspace_id=x.workspace_id and r.id=x.run_id where x.workspace_id=$1 and x.agent_id=$2 and x.version_id=any($3::uuid[]) and r.status in ('passed','failed','partial')
+        and (x.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=x.workspace_id and tc.agent_id=x.agent_id and tc.id=x.case_id and tc.enabled=true and x.created_at>=tc.updated_at)) order by x.version_id,x.scenario_id,x.created_at desc`,
       [workspaceId, id, [baselineId, candidateId]]
     );
     return { versions: versions.rows, results: rows.rows };
