@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { tenant } from "@/lib/tenant";
-import { hashAgentToolInput } from "@/lib/agent-tool-adapters";
+import { hashAgentToolInput, dispatchAgentTool } from "@/lib/agent-tool-adapters";
+import { createDatabaseAgentToolAdapters } from "@/lib/agent-tool-db-adapters";
+import { getAgentToolApprovalContext } from "@/lib/agent-tool-approval-store";
+import type { SandboxToolKey } from "@/lib/agent-tool-sandbox";
 import { validateSandboxInput } from "@/lib/agent-tool-sandbox";
 
 export const runtime = "nodejs";
@@ -131,40 +134,98 @@ export async function PATCH(request: Request, { params }: Context) {
       (parsed.body.action !== "approve" && parsed.body.action !== "reject")) {
     return Response.json({ error: "Provide a valid approval_id and approve/reject action." }, { status: 400, headers: privateHeaders });
   }
+
   const action = parsed.body.action;
-  const result = await tenant(async (client, workspaceId) => {
-    const agent = await client.query(
-      "select id from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
-      [workspaceId, id],
+  let result;
+  try {
+    result = await tenant(async (client, workspaceId) => {
+      const agent = await client.query(
+        "select id from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
+        [workspaceId, id],
+      );
+      if (!agent.rows[0]) return { kind: "missing" as const };
+      const member = await client.query(
+        `select m.role, m.user_id
+           from public.workspace_members m
+          where m.workspace_id=$1
+            and m.user_id::text=current_setting('app.user_id',true)
+            and m.status='active'
+          limit 1`,
+        [workspaceId],
+      );
+      if (!["owner", "admin"].includes(member.rows[0]?.role)) return { kind: "forbidden" as const };
+
+      const decided = await client.query(
+        "select * from public.decide_agent_tool_approval($1::uuid,$2::uuid,$3::uuid,$4::text)",
+        [parsed.body.approval_id, workspaceId, id, action],
+      );
+      if (!decided.rows[0]) {
+        const current = await client.query(
+          "select id,status,expires_at from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3",
+          [workspaceId, id, parsed.body.approval_id],
+        );
+        return current.rows[0]
+          ? { kind: "conflict" as const, approval: current.rows[0] }
+          : { kind: "approval_missing" as const };
+      }
+
+      if (action === "reject") {
+        return { kind: "updated" as const, approval: decided.rows[0], execution: null };
+      }
+
+      const stored = await client.query(
+        "select tool_key from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3 and status='approved'",
+        [workspaceId, id, parsed.body.approval_id],
+      );
+      const toolKey = stored.rows[0]?.tool_key as SandboxToolKey | undefined;
+      if (!toolKey) return { kind: "blocked" as const, reason: "approval_payload_unavailable" };
+      const configured = await client.query(
+        "select tool_key from public.agent_tools where workspace_id=$1 and agent_id=$2 and enabled=true",
+        [workspaceId, id],
+      );
+      const enabledTools = configured.rows.map((row: { tool_key: string }) => row.tool_key as SandboxToolKey);
+      const approvalContext = await getAgentToolApprovalContext(
+        client, workspaceId, id, parsed.body.approval_id, toolKey,
+      );
+      if (!approvalContext.approval || !approvalContext.input) {
+        return { kind: "blocked" as const, reason: "approval_payload_invalid" };
+      }
+
+      const adapters = createDatabaseAgentToolAdapters(client, workspaceId, id, member.rows[0].user_id);
+      const execution = await dispatchAgentTool(
+        toolKey,
+        approvalContext.input,
+        {
+          workspaceId,
+          agentId: id,
+          enabledTools,
+          mode: "live",
+          approval: approvalContext.approval,
+          consumeApproval: approvalContext.consumeApproval,
+        },
+        adapters,
+      );
+      if (execution.status !== "executed") {
+        return { kind: "blocked" as const, reason: execution.reason };
+      }
+      const finalApproval = await client.query(
+        "select id,status,approved_at,consumed_at,expires_at from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3",
+        [workspaceId, id, parsed.body.approval_id],
+      );
+      return { kind: "executed" as const, approval: finalApproval.rows[0], execution: execution.result };
+    });
+  } catch {
+    return Response.json(
+      { error: "The action could not be completed. The transaction was rolled back; the approval can be reviewed and retried." },
+      { status: 409, headers: privateHeaders },
     );
-    if (!agent.rows[0]) return { kind: "missing" as const };
-    const member = await client.query(
-      `select m.role, m.user_id
-         from public.workspace_members m
-        where m.workspace_id=$1
-          and m.user_id::text=current_setting('app.user_id',true)
-          and m.status='active'
-        limit 1`,
-      [workspaceId],
-    );
-    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { kind: "forbidden" as const };
-    const updated = await client.query(
-      "select * from public.decide_agent_tool_approval($1::uuid,$2::uuid,$3::uuid,$4::text)",
-      [parsed.body.approval_id, workspaceId, id, action],
-    );
-    if (updated.rows[0]) return { kind: "updated" as const, approval: updated.rows[0] };
-    const current = await client.query(
-      "select id,status,expires_at from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and id=$3",
-      [workspaceId, id, parsed.body.approval_id],
-    );
-    return current.rows[0]
-      ? { kind: "conflict" as const, approval: current.rows[0] }
-      : { kind: "approval_missing" as const };
-  });
+  }
+
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
   if (result.kind === "missing") return Response.json({ error: "Employee not found." }, { status: 404, headers: privateHeaders });
   if (result.kind === "forbidden") return Response.json({ error: "Only workspace owners and admins may approve tool actions." }, { status: 403, headers: privateHeaders });
   if (result.kind === "approval_missing") return Response.json({ error: "Approval not found." }, { status: 404, headers: privateHeaders });
   if (result.kind === "conflict") return Response.json({ error: "Approval is expired or no longer pending.", approval: result.approval }, { status: 409, headers: privateHeaders });
-  return Response.json({ approval: result.approval }, { headers: privateHeaders });
+  if (result.kind === "blocked") return Response.json({ error: "Approval recorded, but execution is blocked by a safety check.", reason: result.reason }, { status: 409, headers: privateHeaders });
+  return Response.json({ approval: result.approval, execution: result.execution }, { headers: privateHeaders });
 }
