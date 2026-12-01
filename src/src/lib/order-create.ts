@@ -46,7 +46,7 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
     "select id,name,phone from public.contacts where workspace_id=$1 and id=$2 limit 1",
     [workspaceId, contactId],
   );
-  if (!contact.rows[0]) throw new OrderValidationError("The selected customer does not belong to this workspace.");
+  if (!contact.rows[0]) throw new OrderValidationError("Customer contact not found in this workspace.");
 
   const ids = items.map((item) => item.product_id);
   const products = await client.query(
