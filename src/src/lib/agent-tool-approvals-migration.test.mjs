@@ -296,6 +296,8 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     await client.query("SELECT set_config('app.workspace_id',$1,false)", [otherWorkspace]);
     const crossTenantBillingRead = await client.query("SELECT id FROM public.billing_events");
     assert.equal(crossTenantBillingRead.rowCount, 0);
+    const crossTenantTransactionRead = await client.query("SELECT id FROM public.billing_transactions");
+    assert.equal(crossTenantTransactionRead.rowCount, 0);
     await client.query("RESET ROLE");
     const pausedStatus = await client.query("SELECT 'paused'::text = ANY (ARRAY['trialing','active','past_due','paused','cancelled','expired']) AS allowed");
     assert.equal(pausedStatus.rows[0].allowed, true);
