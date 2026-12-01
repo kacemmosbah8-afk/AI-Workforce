@@ -111,6 +111,14 @@ export async function POST(request: Request) {
           );
           if (!claimed.rows[0]) continue;
 
+          if (typeof message?.text?.body !== "string" || !message.text.body.trim()) {
+            await pool.query(
+              "update public.webhook_events set status='ignored',processed_at=now() where id=$1 and status='processing'",
+              [claimed.rows[0].id],
+            );
+            continue;
+          }
+
           try {
             await inbound(value, message);
             await pool.query(
