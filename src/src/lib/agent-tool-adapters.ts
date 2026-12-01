@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createSandboxSimulation,
   validateSandboxInput,
@@ -6,12 +7,16 @@ import {
 } from "./agent-tool-sandbox.ts";
 
 export type AgentToolMode = "dry_run" | "live";
+
 export type AgentToolApproval = {
   approved: true;
+  approval_id: string;
   approved_by: string;
   workspace_id: string;
   agent_id: string;
   tool_key: SandboxToolKey;
+  input_hash: string;
+  expires_at: string;
 };
 
 export type AgentToolContext = {
@@ -19,8 +24,10 @@ export type AgentToolContext = {
   agentId: string;
   enabledTools: readonly SandboxToolKey[];
   mode: AgentToolMode;
-  /** Must be loaded and verified by trusted server code, never copied from model input. */
+  /** Loaded and verified by trusted server code, never copied from model input. */
   approval?: AgentToolApproval | null;
+  /** Atomically consumes the approval in persistent storage; server-owned only. */
+  consumeApproval?: (approvalId: string, inputHash: string) => Promise<boolean>;
   simulationCase?: SandboxSimulationCase;
 };
 
@@ -30,9 +37,12 @@ export type AgentToolAdapterResult = {
   error?: string;
 };
 
-export function hashAgentToolInput(input: Record<string, unknown>): string {\n  const canonical = (value: unknown): unknown => {\n    if (Array.isArray(value)) return value.map(canonical);\n    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)]));\n    return value;\n  };\n  return createHash("sha256").update(JSON.stringify(canonical(input))).digest("hex");\n}\n\nexport type AgentToolAdapter = {
+export type AgentToolAdapter = {
   key: SandboxToolKey;
-  execute(input: Record<string, unknown>, context: Pick<AgentToolContext, "workspaceId" | "agentId">): Promise<AgentToolAdapterResult>;
+  execute(
+    input: Record<string, unknown>,
+    context: Pick<AgentToolContext, "workspaceId" | "agentId">,
+  ): Promise<AgentToolAdapterResult>;
 };
 
 export type AgentToolDispatchResult =
@@ -42,8 +52,24 @@ export type AgentToolDispatchResult =
 
 const LIVE_ADAPTERS: Readonly<Partial<Record<SandboxToolKey, AgentToolAdapter>>> = Object.freeze({});
 
+/** Stable SHA-256 binding between an approval and the exact normalized action input. */
+export function hashAgentToolInput(input: Record<string, unknown>): string {
+  const canonical = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([key, item]) => [key, canonical(item)]),
+      );
+    }
+    return value;
+  };
+  return createHash("sha256").update(JSON.stringify(canonical(input))).digest("hex");
+}
+
 /**
- * Central policy boundary for all AI Employee tool calls.
+ * Central policy boundary for AI Employee tool calls.
  * No live adapters are registered in this release; live execution is fail-closed.
  */
 export async function dispatchAgentTool(
@@ -68,20 +94,34 @@ export async function dispatchAgentTool(
 
   const approval = context.approval;
   if (!approval) return { mode: "live", status: "blocked", reason: "approval_required" };
+
+  const inputHash = hashAgentToolInput(validated.input);
   if (
     approval.approved !== true ||
-    typeof approval.approved_by !== "string" ||\n    !approval.approved_by.trim() ||
+    typeof approval.approval_id !== "string" ||
+    !approval.approval_id.trim() ||
+    typeof approval.approved_by !== "string" ||
+    !approval.approved_by.trim() ||
     approval.workspace_id !== context.workspaceId ||
     approval.agent_id !== context.agentId ||
-    approval.tool_key !== validated.key
+    approval.tool_key !== validated.key ||
+    approval.input_hash !== inputHash ||
+    !Number.isFinite(Date.parse(approval.expires_at)) ||
+    Date.parse(approval.expires_at) <= Date.now()
   ) {
     return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };
   }
 
-  if (!context.consumeApproval) {\n    return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };\n  }\n  const consumed = await context.consumeApproval(approval.approval_id, inputHash);\n  if (!consumed) return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };\n\n  const adapter = adapters[validated.key];
+  const adapter = adapters[validated.key];
   if (!adapter || adapter.key !== validated.key) {
     return { mode: "live", status: "blocked", reason: "adapter_unavailable" };
   }
+
+  if (!context.consumeApproval) {
+    return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };
+  }
+  const consumed = await context.consumeApproval(approval.approval_id, inputHash);
+  if (!consumed) return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };
 
   const result = await adapter.execute(validated.input, {
     workspaceId: context.workspaceId,
