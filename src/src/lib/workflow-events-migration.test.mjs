@@ -44,7 +44,7 @@ test("event workflow migration enqueues inserts and claims events once across wo
         created_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE public.orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
-      CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
+      CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, source text);
       CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
     `);
 
@@ -69,6 +69,9 @@ test("event workflow migration enqueues inserts and claims events once across wo
     assert.equal(queued.rows.length, 1);
     assert.equal(queued.rows[0].event_type, "order.created");
     assert.ok(queued.rows[0].payload.record_id);
+    await setup.query("INSERT INTO public.appointments(workspace_id,source) VALUES($1,$2)", [workspaceId, "workflow"]);
+    const afterWorkflowAppointment = await setup.query("SELECT count(*)::int AS count FROM public.workflow_event_queue WHERE workspace_id=$1", [workspaceId]);
+    assert.equal(afterWorkflowAppointment.rows[0].count, 1);
 
     workerA = await pool.connect();
     workerB = await pool.connect();
