@@ -7,16 +7,23 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {
   const requested = Number(new URL(request.url).searchParams.get("limit") || 50);
   const limit = Number.isInteger(requested) ? Math.min(100, Math.max(1, requested)) : 50;
-  const result = await tenant(async (client: any, workspaceId: string) => {
-    await assertPlanFeature(client, workspaceId, "voice");
-    return (await client.query(
-      "select vc.*,a.name as agent_name,c.name as contact_name from public.voice_calls vc left join public.agents a on a.workspace_id=vc.workspace_id and a.id=vc.agent_id left join public.contacts c on c.workspace_id=vc.workspace_id and c.id=vc.contact_id where vc.workspace_id=$1 order by vc.created_at desc,vc.id desc limit $2",
-      [workspaceId, limit],
-    )).rows;
-  });
-  return result === null
-    ? Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders })
-    : Response.json({ calls: result }, { headers: privateHeaders });
+  try {
+    const result = await tenant(async (client: any, workspaceId: string) => {
+      await assertPlanFeature(client, workspaceId, "voice");
+      return (await client.query(
+        "select vc.*,a.name as agent_name,c.name as contact_name from public.voice_calls vc left join public.agents a on a.workspace_id=vc.workspace_id and a.id=vc.agent_id left join public.contacts c on c.workspace_id=vc.workspace_id and c.id=vc.contact_id where vc.workspace_id=$1 order by vc.created_at desc,vc.id desc limit $2",
+        [workspaceId, limit],
+      )).rows;
+    });
+    return result === null
+      ? Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders })
+      : Response.json({ calls: result }, { headers: privateHeaders });
+  } catch (error: any) {
+    if (error?.code === "PLAN_FEATURE_REQUIRED") {
+      return Response.json({ error: "Voice calls are not included in this workspace plan.", code: "PLAN_FEATURE_REQUIRED" }, { status: 402, headers: privateHeaders });
+    }
+    throw error;
+  }
 }
 
 export async function POST(request: Request) {
