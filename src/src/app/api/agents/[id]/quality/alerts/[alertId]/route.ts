@@ -5,6 +5,8 @@ type Context = { params: Promise<{ id: string; alertId: string }> };
 
 export async function PATCH(request: Request, { params }: Context) {
   const { id, alertId } = await params;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(id) || !uuid.test(alertId)) return Response.json({ error: "Invalid employee or alert ID." }, { status: 400 });
   let body: unknown;
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
   const status = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string,unknown>).status : null;
