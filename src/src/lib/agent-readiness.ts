@@ -11,9 +11,9 @@ export type AgentReadiness = {
 const gatewayModelCache = new Map<string, { available: boolean; checkedAt: number }>();
 
 async function isGatewayModelAvailable(modelName: string | null): Promise<boolean> {
-  const base = process.env.NEON_AI_GATEWAY_BASE_URL?.replace(/\\/+$/, "");
+  const rawBase = process.env.NEON_AI_GATEWAY_BASE_URL;
   const token = process.env.NEON_AI_GATEWAY_TOKEN;
-  if (!base || !token || !modelName) return false;
+  if (!rawBase || !token || !modelName) return false;
   const cached = gatewayModelCache.get(modelName);
   if (cached && Date.now() - cached.checkedAt < 30000) return cached.available;
   try {
