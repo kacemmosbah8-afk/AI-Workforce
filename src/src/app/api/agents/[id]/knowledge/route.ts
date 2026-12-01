@@ -14,6 +14,15 @@ const headers = { "Cache-Control": "private, no-store" };
 type Context = { params: Promise<{ id: string }> };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { return new URL(origin).origin === new URL(request.url).origin; }
+    catch { return false; }
+  }
+  return request.headers.get("sec-fetch-site") !== "cross-site";
+}
+
 export async function GET(_: Request, { params }: Context) {
   const { id } = await params;
   if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400, headers });
@@ -149,7 +158,10 @@ async function saveDocument(request: Request, agentId: string) {
 export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
   if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400, headers });
+  if (!sameOrigin(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   if (request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")) {
+    const declared = Number(request.headers.get("content-length") || 0);
+    if (declared > 10 * 1024 * 1024 + 64 * 1024) return Response.json({ error: "Upload request is too large." }, { status: 413, headers });
     return saveDocument(request, id);
   }
 
@@ -230,6 +242,7 @@ export async function DELETE(request: Request, { params }: Context) {
   const { id } = await params;
   const knowledgeId = new URL(request.url).searchParams.get("knowledge_id") || "";
   if (!uuid.test(id) || !uuid.test(knowledgeId)) return Response.json({ error: "Invalid knowledge source ID." }, { status: 400, headers });
+  if (!sameOrigin(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
 
   const selected = await tenant(async (client, workspaceId) => {
     const agent = await client.query(
