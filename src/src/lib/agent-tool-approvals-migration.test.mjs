@@ -283,12 +283,14 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "SELECT set_config('app.user_id',$1,false)",
       [member],
     );
-    const memberCheckoutAttempt = await client.query(
-      `INSERT INTO public.billing_checkout_attempts(workspace_id,plan_key,status)
-       VALUES($1,'business','creating') RETURNING id`,
-      [workspace],
+    await assert.rejects(
+      () => client.query(
+        `INSERT INTO public.billing_checkout_attempts(workspace_id,plan_key,status)
+         VALUES($1,'business','creating') RETURNING id`,
+        [workspace],
+      ),
+      (error) => error.code === "42501",
     );
-    assert.equal(memberCheckoutAttempt.rowCount, 0);
     await client.query("SELECT set_config('app.user_id',$1,false)", [owner]);
 
     const ownerWorkspaceUpdate = await client.query(
