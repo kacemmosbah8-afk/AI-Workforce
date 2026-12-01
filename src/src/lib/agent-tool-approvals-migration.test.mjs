@@ -71,6 +71,19 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         updated_at timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT subscriptions_status_check CHECK (status IN ('trialing','active','past_due','cancelled','expired'))
       );
+      CREATE TABLE public.webhook_events (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid REFERENCES public.workspaces(id) ON DELETE CASCADE,
+        provider text NOT NULL,
+        external_event_id text NOT NULL,
+        event_type text NOT NULL,
+        payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+        status text NOT NULL DEFAULT 'received',
+        received_at timestamptz NOT NULL DEFAULT now(),
+        processed_at timestamptz,
+        CONSTRAINT webhook_events_provider_external_event_id_key UNIQUE(provider,external_event_id),
+        CONSTRAINT webhook_events_status_check CHECK (status IN ('received','processing','processed','failed','ignored'))
+      );
       GRANT SELECT ON public.workspace_members TO aiw_app;
     `);
 
@@ -84,6 +97,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(billingMigration);
+    const webhookMigration = await readFile(
+      new URL("../../migrations/20261203_webhook_event_retries.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(webhookMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -225,6 +243,14 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     assert.equal(billingEvent.rowCount, 1);
     const billingRead = await client.query("SELECT id FROM public.billing_events WHERE provider_event_id='evt_migration_test_001'");
     assert.equal(billingRead.rowCount, 1);
+    const retryEvent = await client.query(
+      `INSERT INTO public.webhook_events(workspace_id,provider,external_event_id,event_type,payload,status,attempt_count)
+       VALUES($1,'whatsapp','wamid_migration_test_001','message','{"messages":[]}'::jsonb,'dead_letter',5)
+       RETURNING attempt_count,status`,
+      [workspace],
+    );
+    assert.equal(retryEvent.rows[0]?.attempt_count, 5);
+    assert.equal(retryEvent.rows[0]?.status, "dead_letter");
     await client.query("SELECT set_config('app.workspace_id',$1,false)", [otherWorkspace]);
     const crossTenantBillingRead = await client.query("SELECT id FROM public.billing_events");
     assert.equal(crossTenantBillingRead.rowCount, 0);
