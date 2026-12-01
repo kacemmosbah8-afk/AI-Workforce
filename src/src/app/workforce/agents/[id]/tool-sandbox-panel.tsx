@@ -46,7 +46,7 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
 
   async function runPreview(event: FormEvent) {
     event.preventDefault();
-    if (!activeTool || !activeTool.configured) return;
+    if (!activeTool) return;
     setRunning(true); setError(""); setPreview(null);
     try {
       const input: Record<string, unknown> = {};
@@ -86,13 +86,13 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
         <label>Business action<select value={selected} onChange={(event) => setSelected(event.target.value)}>{tools.map((tool) => <option key={tool.key} value={tool.key}>{tool.label}{tool.configured ? "" : " · Not enabled"}</option>)}</select></label>
         {activeTool && <>
           <p className="test-lab-note">{activeTool.description}</p>
-          {!activeTool.configured && <p className="test-lab-note">Enable this capability in the employee's tools before running a preview.</p>}
+          {!activeTool.configured && <p className="test-lab-note">This capability is not enabled for live use. You can still validate its input and preview the safe execution plan here.</p>}
           <div className="sandbox-fields">{activeTool.fields.map((field) => <label key={field.name}>{field.name.replaceAll("_", " ")} {field.required ? <em>Required</em> : <small>Optional</small>}
             {field.type === "array" ? <textarea rows={3} value={values[field.name] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder='[{"product_id":"UUID","quantity":1}]' /> :
               <input type={field.type === "integer" ? "number" : "text"} value={values[field.name] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} />}
             <small>{field.description}</small>
           </label>)}</div>
-          <button className="agent-button primary" type="submit" disabled={running || !activeTool.configured}>{running ? "Validating preview…" : "Run safe preview"}</button>
+          <button className="agent-button primary" type="submit" disabled={running}>{running ? "Validating preview…" : "Run safe preview"}</button>
         </>}
       </form>
       {error && <div className="agent-alert error test-alert">{error}</div>}
