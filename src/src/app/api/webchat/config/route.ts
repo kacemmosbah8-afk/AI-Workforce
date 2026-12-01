@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       `insert into public.webchat_configs
          (workspace_id,channel_account_id,agent_id,public_key_hash,public_key_prefix,
           allowed_origins,display_name,welcome_message,accent_color,launcher_position,locale,is_enabled)
-       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true)
+       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,false)
        returning id,agent_id,public_key_prefix,allowed_origins,display_name,welcome_message,
                  accent_color,launcher_position,locale,is_enabled`,
       [workspaceId,account.rows[0].id,agentId,publicKeyHash,prefix,origins,displayName,welcome,color,position,locale],
