@@ -21,7 +21,7 @@ function tokens(value: string) {
 
 export function rankKnowledge(chunks: KnowledgeChunk[], query: string) {
   const queryTerms = [...new Set(tokens(query))];
-  if (!queryTerms.length) return chunks.slice(0, 6);
+  if (!queryTerms.length) return [];
 
   const normalizedQuery = query.toLocaleLowerCase();
   const ranked = chunks.map((chunk, index) => {
@@ -49,7 +49,7 @@ export function rankKnowledge(chunks: KnowledgeChunk[], query: string) {
     .filter((item) => item.matched > 0)
     .sort((a, b) => b.score - a.score || new Date(b.chunk.updated_at).getTime() - new Date(a.chunk.updated_at).getTime() || a.index - b.index)
     .slice(0, 8);
-  return relevant.length ? relevant.map((item) => item.chunk) : chunks.slice(0, 4);
+  return relevant.map((item) => item.chunk);
 }
 
 export async function getAgentContext(client: any, workspaceId: string, agentId: string, query = "") {
@@ -89,7 +89,9 @@ export async function getAgentContext(client: any, workspaceId: string, agentId:
     ? selected.map((chunk, index) =>
         `[Source ${index + 1}: ${chunk.title} · ${chunk.source_type} · section ${chunk.chunk_index + 1}]\n${chunk.content}`,
       ).join("\n\n")
-    : "No company knowledge sources have been added yet.";
+    : Number(agent.knowledge_sources || 0) > 0
+      ? "No relevant company knowledge chunks were found for this customer question."
+      : "No company knowledge sources have been added yet.";
 
   const system = [
     `You are ${agent.name}, an AI ${agent.role} for this company.`,
