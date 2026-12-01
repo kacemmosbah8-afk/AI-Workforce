@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const result = await tenant(async (client: any, workspaceId: string) => {
     await assertPlanFeature(client, workspaceId, "voice");
     return (await client.query(
-      "select * from public.voice_calls where workspace_id=$1 order by created_at desc,id desc limit $2",
+      "select vc.*,a.name as agent_name,c.name as contact_name from public.voice_calls vc left join public.agents a on a.workspace_id=vc.workspace_id and a.id=vc.agent_id left join public.contacts c on c.workspace_id=vc.workspace_id and c.id=vc.contact_id where vc.workspace_id=$1 order by vc.created_at desc,vc.id desc limit $2",
       [workspaceId, limit],
     )).rows;
   });
