@@ -41,6 +41,8 @@ export async function PATCH(request: Request, { params }: Context) {
 
 export async function DELETE(_: Request, { params }: Context) {
   const { id, caseId } = await params;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(id) || !uuid.test(caseId)) return Response.json({ error: "Invalid employee or test case ID." }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
     const deleted = await client.query("delete from agent_test_cases where workspace_id=$1 and agent_id=$2 and id=$3 returning id", [workspaceId,id,caseId]);
     return deleted.rowCount === 1;
