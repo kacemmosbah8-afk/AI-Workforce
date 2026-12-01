@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       try {
         await assertPlanFeature(client, workspaceId, "basic_automation");
         await assertPlanLimit(client, workspaceId, "workflow_runs_per_month", "workflow_runs", 1);
-        const steps = Array.isArray(definition.definition?.steps) ? workflow.definition.steps : [];
+        const steps = Array.isArray(definition.definition?.steps) ? definition.definition.steps : [];
         const output = await executeWorkflowSteps(client, workspaceId, steps);
         await recordUsage(client, workspaceId, null, "workflow_runs", 1, "scheduled_run");
         await client.query(
