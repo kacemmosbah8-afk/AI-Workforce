@@ -40,6 +40,51 @@ CREATE INDEX IF NOT EXISTS idx_workflows_due_schedule
 
 -- The cron worker claims rows under row locks. SKIP LOCKED allows multiple
 -- worker instances without double-claiming a scheduled workflow.
+
+CREATE OR REPLACE FUNCTION public.next_workflow_run(
+  p_frequency text,
+  p_timezone text,
+  p_previous timestamptz,
+  p_now timestamptz DEFAULT clock_timestamp()
+)
+RETURNS timestamptz
+LANGUAGE plpgsql
+STABLE
+SET search_path=pg_catalog,public
+AS $
+DECLARE
+  local_now timestamp without time zone;
+  local_previous timestamp without time zone;
+  candidate timestamp without time zone;
+  target_dow integer;
+  current_dow integer;
+  day_offset integer;
+BEGIN
+  IF p_timezone IS NULL OR NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name=p_timezone) THEN
+    RAISE EXCEPTION 'Invalid workflow timezone';
+  END IF;
+  local_now := p_now AT TIME ZONE p_timezone;
+  local_previous := p_previous AT TIME ZONE p_timezone;
+
+  IF p_frequency='hourly' THEN
+    RETURN p_now + interval '1 hour';
+  ELSIF p_frequency='daily' THEN
+    candidate := (local_now::date + 1) + local_previous::time;
+    RETURN candidate AT TIME ZONE p_timezone;
+  ELSIF p_frequency='weekly' THEN
+    target_dow := extract(dow from local_previous)::integer;
+    current_dow := extract(dow from local_now)::integer;
+    day_offset := (target_dow - current_dow + 7) % 7;
+    candidate := (local_now::date + day_offset) + local_previous::time;
+    IF candidate <= local_now THEN
+      candidate := candidate + interval '7 days';
+    END IF;
+    RETURN candidate AT TIME ZONE p_timezone;
+  END IF;
+  RAISE EXCEPTION 'Unsupported workflow schedule frequency';
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.claim_due_workflows(p_limit integer DEFAULT 10)
 RETURNS SETOF public.workflows
 LANGUAGE sql
@@ -64,6 +109,8 @@ AS $
 $;
 
 REVOKE ALL ON FUNCTION public.claim_due_workflows(integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.next_workflow_run(text,text,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.next_workflow_run(text,text,timestamptz,timestamptz) TO aiw_app;
 GRANT EXECUTE ON FUNCTION public.claim_due_workflows(integer) TO aiw_app;
 
 COMMIT;
