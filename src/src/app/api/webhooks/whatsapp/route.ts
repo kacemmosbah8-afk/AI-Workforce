@@ -139,11 +139,12 @@ export async function POST(request: Request) {
           );
           if (!claimed.rows[0]) {
             const state = await pool.query(
-              "select status from public.webhook_events where provider='whatsapp' and external_event_id=$1 limit 1",
+              "select status,attempt_count,next_attempt_at from public.webhook_events where provider='whatsapp' and external_event_id=$1 limit 1",
               [String(message.id)],
             );
-            if (state.rows[0]?.status === "processing") {
-              throw new Error("WhatsApp event is already being processed.");
+            if (state.rows[0]?.status === "processing" ||
+                (state.rows[0]?.status === "failed" && Number(state.rows[0]?.attempt_count || 0) < 5)) {
+              throw new Error("WhatsApp event remains retryable.");
             }
             continue;
           }
