@@ -165,6 +165,22 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
       ],
     );
 
+    if (["completed","paid"].includes(status)) {
+      await client.query(
+        `update public.billing_checkout_attempts
+            set status='paid',updated_at=now()
+          where workspace_id=$1 and provider_transaction_id=$2 and status in ('creating','ready')`,
+        [workspaceId, transactionId],
+      );
+    } else if (["failed","cancelled"].includes(status)) {
+      await client.query(
+        `update public.billing_checkout_attempts
+            set status='failed',updated_at=now()
+          where workspace_id=$1 and provider_transaction_id=$2 and status in ('creating','ready')`,
+        [workspaceId, transactionId],
+      );
+    }
+
     if (subscriptionId.startsWith("sub_") && ["completed","paid"].includes(status)) {
       await client.query(
         "update public.subscriptions set last_payment_at=$1,updated_at=now() where workspace_id=$2 and provider='paddle' and provider_subscription_id=$3",
