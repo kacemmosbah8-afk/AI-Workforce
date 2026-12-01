@@ -325,6 +325,7 @@ BEGIN
      OR NEW.agent_id IS DISTINCT FROM OLD.agent_id
      OR NEW.tool_key IS DISTINCT FROM OLD.tool_key
      OR NEW.input_hash IS DISTINCT FROM OLD.input_hash
+     OR NEW.input_payload IS DISTINCT FROM OLD.input_payload
      OR NEW.request_key IS DISTINCT FROM OLD.request_key
      OR NEW.requested_by IS DISTINCT FROM OLD.requested_by
      OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
