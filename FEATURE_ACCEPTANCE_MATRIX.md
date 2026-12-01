@@ -27,7 +27,7 @@
 | Integrations | Google Calendar | Appointment foundation only | BLOCKED | OAuth, scopes, token refresh, bidirectional sync and conflict handling |
 | Integrations | Public API and outbound webhooks | Not verified | NOT STARTED | Scoped API keys, signing, delivery retries, logs, revocation and docs |
 | Experience | Professional responsive design | Existing UI has been rejected by product owner | NEEDS REDESIGN | Approved design system, responsive screens, accessibility and usability review |
-| Quality | CI/build and runtime verification | GitHub Actions clean install and Next.js production build passed during QA development (run 46600647137); dedicated Neon non-production branch has QA schema/RLS/grants verified. No Vercel preview runtime, provider sandbox, DB-backed application E2E or cross-tenant negative test yet | PARTIAL | Route smoke tests, staging E2E, provider sandbox tests and security regression suite |
+| Quality | CI/build and runtime verification | GitHub Actions clean install and Next.js production build passed during QA development (run 46600647137); QA migration passed on a clean Neon clone branch; development branch has RLS, composite employee-level foreign keys and least-privilege grants verified, including negative RLS checks with missing/unrelated context. No Vercel preview runtime, provider sandbox, DB-backed application E2E or authenticated cross-tenant positive/negative matrix yet | PARTIAL | Route smoke tests, staging E2E, provider sandbox tests and security regression suite |
 | Security | Tenant isolation and authorization | RLS enabled on public tables; app-role behavior needs systematic validation | NEEDS AUDIT | Cross-tenant negative tests, API auth matrix, secret and webhook review |
 
 ## Execution tracking
