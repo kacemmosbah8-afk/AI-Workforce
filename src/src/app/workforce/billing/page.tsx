@@ -1,5 +1,7 @@
 "use client";
 
+import WorkspaceIdentity from "@/components/workspace-identity";
+
 import { useCallback, useEffect, useState } from "react";
 
 declare global {
@@ -117,7 +119,7 @@ export default function BillingPage() {
     <main className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="/workforce"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></a>
-        <div className="workspace-switch"><span className="workspace-avatar">W</span><span><b>Workspace</b><small>Plan & subscription</small></span></div>
+        <WorkspaceIdentity />
         <div className="nav-label">WORKSPACE</div>
         <nav className="side-nav">
           <a href="/workforce"><span>▦</span> Overview</a>
