@@ -48,10 +48,12 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   );
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const retryable = response.status === 429 || response.status >= 500 || data?.error?.is_transient === true;
+    const ambiguous = response.status >= 500;
+    const retryable = response.status === 429 || (!ambiguous && data?.error?.is_transient === true);
     return {
       ok: false,
       retryable,
+      ambiguous,
       id: null,
       error_code: typeof data?.error?.code === "number" ? data.error.code : null,
     };
