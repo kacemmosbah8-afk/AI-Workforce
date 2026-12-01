@@ -14,7 +14,7 @@ test("hosted live-chat migration enforces tenant ownership, origin config and op
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
     await client.query(`DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
-        CREATE ROLE aiw_app NOLOGIN;
+        EXECUTE 'CREATE ROLE aiw_app NOLOGIN';
       END IF;
     END $$;`);
     await client.query(`
