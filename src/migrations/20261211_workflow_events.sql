@@ -101,5 +101,6 @@ $claim$;
 REVOKE ALL ON FUNCTION public.enqueue_workflow_event() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.claim_due_workflow_events(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.claim_due_workflow_events(integer) TO aiw_app;
+GRANT SELECT, UPDATE ON public.workflow_event_queue TO aiw_app;
 
 COMMIT;
