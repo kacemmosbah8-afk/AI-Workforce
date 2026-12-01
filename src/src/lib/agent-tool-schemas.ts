@@ -14,7 +14,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
     type: "function",
     function: {
       name: "crm_contact_update",
-      description: "Propose an update to an existing CRM contact. This action requires workspace owner/admin approval before it is applied.",
+      description: "Update an existing CRM contact. This runs automatically only when the workspace owner explicitly enables automatic execution for this employee; otherwise it requires owner/admin approval.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -32,7 +32,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
     type: "function",
     function: {
       name: "orders_create",
-      description: "Propose an order using active workspace catalog products. Prices are always read from the trusted catalog. Owner/admin approval is required before creation.",
+      description: "Create an order using active workspace catalog products. Prices are always read from the trusted catalog. This action always requires owner/admin approval before creation.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -61,7 +61,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
     type: "function",
     function: {
       name: "appointments_book",
-      description: "Propose an appointment. Workspace availability is checked again at execution time. Owner/admin approval is required.",
+      description: "Book an appointment. Workspace schedule conflicts are checked again at execution time. This can run automatically only when the workspace owner explicitly enables it; otherwise it requires owner/admin approval.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -81,7 +81,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
     type: "function",
     function: {
       name: "tasks_create",
-      description: "Propose an internal workspace task. An optional assignee must be an active workspace member. Owner/admin approval is required.",
+      description: "Create an internal workspace task. An optional assignee must be an active workspace member. This can run automatically only when the workspace owner explicitly enables it; otherwise it requires owner/admin approval.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -99,7 +99,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
     type: "function",
     function: {
       name: "conversations_handoff",
-      description: "Propose handing an open customer conversation to a human. Owner/admin approval is required.",
+      description: "Hand an open customer conversation to a human. This can run automatically only when the workspace owner explicitly enables it; otherwise it requires owner/admin approval.",
       parameters: {
         type: "object",
         additionalProperties: false,
