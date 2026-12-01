@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export default function IntegrationsPage() {
   const [channels, setChannels] = useState<any[]>([]);
