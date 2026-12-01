@@ -10,7 +10,7 @@ export async function GET(_: Request, { params }: Context) {
     const owned = await client.query("select id from agents where workspace_id=$1 and id=$2 and deleted_at is null", [workspaceId,id]);
     if (!owned.rows[0]) return null;
     const suites = await client.query(
-      "select s.id,s.name,s.description,s.created_at,s.updated_at,count(sc.case_id)::int as case_count,coalesce(array_agg(sc.case_id order by sc.position) filter (where sc.case_id is not null),'{}') as case_ids from agent_test_suites s left join agent_test_suite_cases sc on sc.workspace_id=s.workspace_id and sc.suite_id=s.id where s.workspace_id=$1 and s.agent_id=$2 group by s.id order by s.updated_at desc",
+      "select s.id,s.name,s.description,s.created_at,s.updated_at,count(sc.case_id)::int as case_count,coalesce(array_agg(sc.case_id order by sc.position) filter (where sc.case_id is not null),'{}') as case_ids from agent_test_suites s left join agent_test_suite_cases sc on sc.workspace_id=s.workspace_id and sc.agent_id=s.agent_id and sc.suite_id=s.id where s.workspace_id=$1 and s.agent_id=$2 group by s.id order by s.updated_at desc",
       [workspaceId,id]
     );
     return suites.rows;
