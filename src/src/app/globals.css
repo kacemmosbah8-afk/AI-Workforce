@@ -211,3 +211,29 @@ td b{color:#26372f}
 .status-pill.failed{background:#fff0ee;color:#a34f45}
 .status-pill.pending{background:#f2f4f5;color:#77858d}
 .crm-toolbar>select{min-width:145px;height:34px;border:1px solid #e0e7e8;border-radius:7px;padding:0 10px;font-size:10px;background:#fff;color:#52666f}
+
+
+/* Employee tool permissions and autonomy */
+.agent-tools-config-card{display:grid;gap:16px;padding:22px;border:1px solid #e5e9e6;border-radius:12px;background:#fff}
+.agent-tools-config-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.agent-tools-config-head span{display:block;margin-bottom:6px;color:#87948d;font-size:9px;font-weight:800;letter-spacing:.12em}
+.agent-tools-config-head h3{margin:0;color:#26352e;font-size:17px;font-weight:700}
+.agent-tools-config-head p{max-width:620px;margin:7px 0 0;color:#75827b;font-size:11px;line-height:1.7}
+.agent-tools-config-head>button{height:34px;padding:0 12px;border:1px solid #dfe6e1;border-radius:7px;background:#fff;color:#52665b;font-size:10px;font-weight:700}
+.agent-tools-config-list{display:grid;gap:9px}
+.agent-tool-config-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:14px;border:1px solid #edf0ed;border-radius:9px;background:#fcfdfc}
+.agent-tool-config-copy{display:grid;gap:5px;min-width:0}
+.agent-tool-config-copy strong{color:#2b3c33;font-size:12px}
+.agent-tool-config-copy>small{max-width:650px;color:#75827b;font-size:10px;line-height:1.6}
+.agent-tool-config-copy em{color:#98a39d;font-size:9px;font-style:normal}
+.agent-tool-mode-control{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:5px}
+.agent-tool-mode-control>small{color:#76847b;font-size:9px}
+.agent-tool-mode-control select{height:31px;min-width:160px;padding:0 9px;border:1px solid #dfe6e1;border-radius:7px;background:#fff;color:#3c5145;font-size:10px}
+.agent-tool-mode-control select:disabled{background:#f5f7f5;color:#9aa49e}
+.agent-tool-config-control{display:grid;justify-items:center;gap:5px;min-width:58px;padding-top:2px}
+.agent-tool-config-control input{accent-color:#365d4b}
+.agent-tool-config-control small{color:#829087;font-size:9px}
+.agent-tools-config-error{margin:0;color:#a34840;font-size:11px}
+.agent-tools-config-notice{margin:0;color:#426b55;font-size:11px}
+.agent-tools-config-empty,.agent-tools-config-footnote{margin:0;color:#849088;font-size:10px;line-height:1.6}
+@media(max-width:680px){.agent-tools-config-card{padding:15px}.agent-tools-config-head{flex-direction:column}.agent-tool-config-row{flex-direction:column}.agent-tool-config-control{display:flex;align-items:center;justify-items:start}}
