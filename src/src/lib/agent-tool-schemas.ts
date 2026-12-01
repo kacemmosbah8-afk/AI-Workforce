@@ -52,7 +52,6 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
               required: ["product_id", "quantity"],
             },
           },
-          shipping_minor: { type: "integer", minimum: 0, maximum: 100000000, description: "Shipping fee in currency minor units" },
         },
         required: ["contact_id", "items"],
       },
