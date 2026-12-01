@@ -133,12 +133,12 @@ export function createDatabaseAgentToolAdapters(
       );
       if (existing.rows[0]) throw new Error("This conversation already has an active human handoff.");
       const inserted = await client.query(
-        "insert into public.handoffs(workspace_id,conversation_id,reason,status) values($1,$2,$3,'open') returning id,conversation_id,reason,status,created_at",
-        [workspaceId, conversationId, reason],
+        "insert into public.handoffs(workspace_id,conversation_id,reason,status,assigned_user_id) values($1,$2,$3,'open',$4) returning id,conversation_id,reason,status,assigned_user_id,created_at",
+        [workspaceId, conversationId, reason, actorId],
       );
       await client.query(
-        "update public.conversations set status='handed_off',updated_at=now() where workspace_id=$1 and id=$2",
-        [workspaceId, conversationId],
+        "update public.conversations set status='handed_off',assigned_user_id=$3,updated_at=now() where workspace_id=$1 and id=$2",
+        [workspaceId, conversationId, actorId],
       );
       return { status: "succeeded", data: inserted.rows[0] };
     },
