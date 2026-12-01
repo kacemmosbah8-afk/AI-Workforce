@@ -53,7 +53,7 @@ This is the platform-owner setup checklist. Customers must not be asked to paste
 2. Create three products: Starter, Pro and Business. Add a recurring monthly price to each product and copy each price ID into the matching PADDLE_PRICE_* variable.
 3. Create a Paddle API key with transaction write, price read and customer portal session write permissions.
 4. Create a client-side token for Paddle.js.
-5. Create a notification destination pointing to https://YOUR_APP_DOMAIN/api/webhooks/paddle. Subscribe to subscription.created, subscription.updated, subscription.canceled, subscription.paused and subscription.resumed.
+5. Create a notification destination pointing to https://YOUR_APP_DOMAIN/api/webhooks/paddle. Subscribe to subscription.created, subscription.activated, subscription.trialing, subscription.updated, subscription.past_due, subscription.canceled, subscription.paused and subscription.resumed.
 6. Copy the notification destination secret into PADDLE_WEBHOOK_SECRET.
 7. Set PADDLE_ENVIRONMENT=sandbox and test a complete checkout and subscription lifecycle before switching to production.
 8. When switching to production, replace the API key, client token, webhook secret and all three price IDs with their production equivalents together.
