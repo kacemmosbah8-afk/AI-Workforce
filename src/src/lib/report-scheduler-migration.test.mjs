@@ -14,11 +14,11 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
   let workerB;
   try {
     await setup.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
-    await setup.query(`DO $ BEGIN
+    await setup.query(`DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
         EXECUTE 'CREATE ROLE aiw_app NOLOGIN';
       END IF;
-    END $;`);
+    END $$;`);
     await setup.query(`
       CREATE TABLE public.report_schedules (
         id uuid PRIMARY KEY,
