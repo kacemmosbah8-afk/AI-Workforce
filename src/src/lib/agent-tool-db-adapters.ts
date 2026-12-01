@@ -111,6 +111,19 @@ export function createDatabaseAgentToolAdapters(
       const startsAt = requiredText(input, "starts_at");
       const endsAt = requiredText(input, "ends_at");
       const timezone = requiredText(input, "timezone");
+      let linkedContactId: string | null = null;
+      let customerPhone: string | null = null;
+      let customerEmail: string | null = null;
+      if (typeof input.contact_id === "string") {
+        const contact = await client.query(
+          "select id,phone,email from public.contacts where workspace_id=$1 and id=$2 limit 1",
+          [workspaceId, input.contact_id],
+        );
+        if (!contact.rows[0]) throw new Error("Appointment contact not found in this workspace.");
+        linkedContactId = contact.rows[0].id;
+        customerPhone = contact.rows[0].phone;
+        customerEmail = contact.rows[0].email;
+      }
 
       // Serialize bookings within a workspace so overlapping concurrent requests cannot both pass the check.
       await client.query("select pg_advisory_xact_lock(hashtext($1),hashtext('appointments'))", [workspaceId]);
@@ -124,10 +137,10 @@ export function createDatabaseAgentToolAdapters(
       if (conflict.rows[0]) throw new Error("The requested time overlaps an existing appointment.");
       const inserted = await client.query(
         `insert into public.appointments
-          (workspace_id,agent_id,customer_name,service_name,starts_at,ends_at,timezone,status,source)
-         values ($1,$2,$3,$4,$5,$6,$7,'pending','ai_employee')
-         returning id,customer_name,service_name,starts_at,ends_at,timezone,status`,
-        [workspaceId, agentId, customerName, serviceName, startsAt, endsAt, timezone],
+          (workspace_id,agent_id,contact_id,customer_name,customer_phone,customer_email,service_name,starts_at,ends_at,timezone,status,source)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending','ai_employee')
+         returning id,contact_id,customer_name,service_name,starts_at,ends_at,timezone,status`,
+        [workspaceId, agentId, linkedContactId, customerName, customerPhone, customerEmail, serviceName, startsAt, endsAt, timezone],
       );
       return { status: "succeeded", data: inserted.rows[0] };
     },
