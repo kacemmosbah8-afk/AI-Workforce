@@ -1,5 +1,5 @@
 import { tenant } from "@/lib/tenant";
-import { createSandboxPreview, SANDBOX_TOOL_DEFINITIONS, validateSandboxInput } from "@/lib/agent-tool-sandbox";
+import { createSandboxSimulation, SANDBOX_SIMULATION_CASES, SANDBOX_TOOL_DEFINITIONS, validateSandboxInput, type SandboxSimulationCase } from "@/lib/agent-tool-sandbox";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,8 +42,12 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid JSON body." }, { status: 400 });
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Provide a tool_key and input object." }, { status: 400 });
-  const payload = body as { tool_key?: unknown; input?: unknown };
+  const payload = body as { tool_key?: unknown; input?: unknown; simulation_case?: unknown };
   if (typeof payload.tool_key !== "string") return Response.json({ error: "tool_key is required." }, { status: 400 });
+  const scenario = payload.simulation_case === undefined ? "success" : payload.simulation_case;
+  if (typeof scenario !== "string" || !SANDBOX_SIMULATION_CASES.some((item) => item.key === scenario)) {
+    return Response.json({ error: "Unsupported simulation_case.", allowed: SANDBOX_SIMULATION_CASES.map((item) => item.key) }, { status: 400 });
+  }
 
   let validated: ReturnType<typeof validateSandboxInput>;
   try { validated = validateSandboxInput(payload.tool_key, payload.input); }
@@ -57,5 +61,5 @@ export async function POST(request: Request, { params }: Context) {
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (result.kind === "missing") return Response.json({ error: "Employee not found." }, { status: 404 });
 
-  return Response.json({ preview: createSandboxPreview(validated.key, validated.input) }, { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json({ simulation: createSandboxSimulation(validated.key, validated.input, scenario as SandboxSimulationCase) }, { headers: { "Cache-Control": "private, no-store" } });
 }
