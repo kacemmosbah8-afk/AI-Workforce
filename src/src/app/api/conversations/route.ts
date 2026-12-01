@@ -14,12 +14,13 @@ export async function GET(request: Request) {
   if (status && !statuses.has(status)) return Response.json({ error: "Unsupported conversation status filter." }, { status: 400, headers: privateHeaders });
 
   const result = await tenant(async (client: any, workspaceId: string) => {
+    const actor = await client.query("select current_setting('app.user_id',true)::uuid as user_id");
     const rows = await client.query(
       `select co.id,co.status,co.agent_id,co.assigned_user_id,co.last_message_at,co.created_at,
               ct.name contact_name,ct.phone,ct.email,
               coalesce(ca.channel,ct.channel) channel,
               coalesce(ca.display_name,ca.phone_number) channel_name,
-              a.name agent_name,
+              a.name agent_name,assigned.full_name assigned_user_name,
               (select m.content from public.messages m
                 where m.workspace_id=co.workspace_id and m.conversation_id=co.id
                 order by m.created_at desc,m.id desc limit 1) last_message,
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
          join public.contacts ct on ct.workspace_id=co.workspace_id and ct.id=co.contact_id
          left join public.channel_accounts ca on ca.workspace_id=co.workspace_id and ca.id=co.channel_account_id
          left join public.agents a on a.workspace_id=co.workspace_id and a.id=co.agent_id
+         left join public.profiles assigned on assigned.id=co.assigned_user_id
         where co.workspace_id=$1
           and ($2::text='' or coalesce(ca.channel,ct.channel)=$2)
           and ($3::text='' or co.status=$3)
@@ -40,9 +42,9 @@ export async function GET(request: Request) {
         limit 200`,
       [workspaceId, channel, status, search],
     );
-    return rows.rows;
+    return { conversations: rows.rows, current_user_id: actor.rows[0]?.user_id ?? null };
   });
   return result === null
     ? Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders })
-    : Response.json({ conversations: result }, { headers: privateHeaders });
+    : Response.json(result, { headers: privateHeaders });
 }
