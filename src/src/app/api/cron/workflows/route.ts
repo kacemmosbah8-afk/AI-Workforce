@@ -51,7 +51,6 @@ export async function GET(request: Request) {
         const steps = Array.isArray(workflow.definition?.steps) ? workflow.definition.steps : [];
         const output = await executeWorkflowSteps(client, workspaceId, steps);
         await recordUsage(client, workspaceId, null, "workflow_runs", 1, "scheduled_run");
-        await client.query("RELEASE SAVEPOINT scheduled_workflow_actions");
         await client.query(
           "update public.workflow_runs set status='completed',output=$3::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
           [workspaceId, run.rows[0].id, JSON.stringify(output)],
@@ -64,6 +63,7 @@ export async function GET(request: Request) {
             where workspace_id=$1 and id=$2`,
           [workspaceId, workflow.id, workflow.schedule_frequency, workflow.schedule_timezone, workflow.next_run_at],
         );
+        await client.query("RELEASE SAVEPOINT scheduled_workflow_actions");
         completed += 1;
       } catch (error) {
         await client.query("ROLLBACK TO SAVEPOINT scheduled_workflow_actions");
