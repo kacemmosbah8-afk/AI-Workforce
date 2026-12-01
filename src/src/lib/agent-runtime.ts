@@ -57,7 +57,7 @@ export async function makeReply(
   const enabledKeys = configured.rows.map((row: { tool_key: string }) => row.tool_key);
   const tools = getAgentFunctionTools(enabledKeys);
   const toolInstructions = tools.length
-    ? "\n\nYou may propose business actions using the available functions. A function call creates a pending approval request; it does not execute the action. Never claim an action is completed until the platform returns a confirmed execution result. Tell the customer in their language that owner/admin review is required."
+    ? "\n\nUse the available functions when a business action is needed. Actions configured for automatic execution may run immediately; all other actions create a pending owner/admin approval request. Never claim an action is completed until the platform returns a confirmed successful execution result. If approval is pending, clearly tell the customer it has not happened yet."
     : "";
   const conversationContext = [
     conversationId ? `Current conversation ID: ${conversationId}` : "",
