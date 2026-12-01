@@ -259,7 +259,7 @@ export async function POST(request: Request) {
   const customPlanKey = ["starter", "pro", "business"].includes(String(customData.plan_key))
     ? String(customData.plan_key)
     : null;
-  const planKey = getPaddlePlanForPrice(priceId) || customPlanKey;
+  const planKey = priceId ? getPaddlePlanForPrice(priceId) : customPlanKey;
   const status = mapSubscriptionStatus(eventType, data.status);
   if (!status) return Response.json({ received: true, ignored: true, reason: "unsupported_subscription_status" }, { headers });
   const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
