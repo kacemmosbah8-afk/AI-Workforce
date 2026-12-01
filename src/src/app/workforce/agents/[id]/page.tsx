@@ -215,19 +215,28 @@ export default function AgentSettingsPage() {
 
   async function runRegressionSuite() {
     if (!baselineVersionId || !candidateVersionId || baselineVersionId === candidateVersionId) return;
-    const count = AGENT_TEST_SCENARIOS.length * 2;
+    const regressionCases = [
+      ...AGENT_TEST_SCENARIOS.map(scenario => ({ scenario_id: scenario.id, label: scenario.title })),
+      ...selectedSuiteCases.map(caseId => ({ case_id: caseId, label: testCases.find(item => item.id === caseId)?.name || "Custom test" })),
+    ];
+    const count = regressionCases.length * 2;
+    if (!count) return;
     if (!window.confirm(`Run ${count} live scenario tests across both selected versions? This makes up to ${count * 2} AI model calls and may consume credits. No customer channels or business actions will be triggered.`)) return;
     setRegressionRunning(true); setRegressionProgress("Preparing regression run…"); setComparison(null); setCaseError("");
     let completed = 0;
     try {
       for (const versionId of [baselineVersionId, candidateVersionId]) {
-        for (const scenario of AGENT_TEST_SCENARIOS) {
-          setRegressionProgress(`Testing version ${versionId === baselineVersionId ? "baseline" : "candidate"} · ${completed + 1}/${count} · ${scenario.title}`);
+        for (const testCase of regressionCases) {
+          setRegressionProgress(`Testing version ${versionId === baselineVersionId ? "baseline" : "candidate"} · ${completed + 1}/${count} · ${testCase.label}`);
           try {
-            await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
+            const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
               method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ scenario_id: scenario.id, language: testLanguage, version_id: versionId }),
+              body: JSON.stringify({ ...testCase, language: testLanguage, version_id: versionId }),
             });
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}));
+              setRegressionProgress(`Attempt ${completed + 1}/${count}: ${data.code || "blocked"} — continuing with remaining tests.`);
+            }
           } finally { completed += 1; }
         }
       }
