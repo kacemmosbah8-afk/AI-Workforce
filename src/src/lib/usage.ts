@@ -1,3 +1,13 @@
+async function lockQuota(client: any, workspaceId: string, quotaKey: string) {
+  // All quota checks and the corresponding write must share the tenant transaction.
+  // The transaction-scoped lock serializes competing requests for the same quota
+  // without blocking unrelated workspaces or quota dimensions.
+  await client.query(
+    "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+    [workspaceId + ":quota:" + quotaKey],
+  );
+}
+
 export class PlanLimitError extends Error {
   readonly code = "PLAN_LIMIT_REACHED";
   readonly limitKey: string;
@@ -21,6 +31,7 @@ export async function assertPlanLimit(
   increment = 1,
 ) {
   if (!Number.isFinite(increment) || increment < 0) throw new Error("Invalid usage reservation.");
+  await lockQuota(client, workspaceId, metricKey);
   const plan = await client.query(
     `select p.limits
        from public.workspaces w
@@ -50,6 +61,7 @@ export async function assertPlanLimit(
 }
 
 export async function assertActiveAgentLimit(client: any, workspaceId: string) {
+  await lockQuota(client, workspaceId, "active_agents");
   const plan = await client.query(
     `select p.limits->>'active_agents' as limit_value
        from public.workspaces w
@@ -103,6 +115,7 @@ export async function recordUsage(
 }
 
 export async function assertWorkflowCountLimit(client: any, workspaceId: string) {
+  await lockQuota(client, workspaceId, "max_workflows");
   const plan = await client.query(
     `select p.limits->>'max_workflows' as limit_value
        from public.workspaces w
@@ -124,6 +137,7 @@ export async function assertWorkflowCountLimit(client: any, workspaceId: string)
 
 export async function assertKnowledgeStorageLimit(client: any, workspaceId: string, incomingBytes: number) {
   if (!Number.isSafeInteger(incomingBytes) || incomingBytes < 0) throw new Error("Invalid knowledge file size.");
+  await lockQuota(client, workspaceId, "knowledge_storage_bytes");
   const plan = await client.query(
     `select p.limits->>'knowledge_storage_bytes' as limit_value
        from public.workspaces w
@@ -152,6 +166,7 @@ export async function assertChannelLimit(
   channel: string,
   externalAccountId: string,
 ) {
+  await lockQuota(client, workspaceId, "channels");
   const plan = await client.query(
     `select p.limits->>'channels' as limit_value
        from public.workspaces w
