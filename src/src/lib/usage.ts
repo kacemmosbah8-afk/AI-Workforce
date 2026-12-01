@@ -142,3 +142,33 @@ export async function assertKnowledgeStorageLimit(client: any, workspaceId: stri
   if (used + incomingBytes > limit) throw new PlanLimitError("knowledge_storage_bytes", limit, used);
   return { limit, used, remaining: Math.max(0, limit - used) };
 }
+
+export async function assertChannelLimit(
+  client: any,
+  workspaceId: string,
+  channel: string,
+  externalAccountId: string,
+) {
+  const plan = await client.query(
+    `select p.limits->>'channels' as limit_value
+       from public.workspaces w
+       join public.plans p on p.plan_key=w.plan_key and p.is_active=true
+      where w.id=$1 and w.deleted_at is null
+      limit 1`,
+    [workspaceId],
+  );
+  const limit = Number(plan.rows[0]?.limit_value);
+  if (!Number.isFinite(limit) || limit < 0) throw new Error("Workspace channel limit is not configured.");
+  const existing = await client.query(
+    "select id from public.channel_accounts where workspace_id=$1 and channel=$2 and external_account_id=$3",
+    [workspaceId, channel, externalAccountId],
+  );
+  if (existing.rows[0]) return { limit, used: 0, remaining: limit };
+  const count = await client.query(
+    "select count(*)::int as used from public.channel_accounts where workspace_id=$1 and status='connected'",
+    [workspaceId],
+  );
+  const used = Number(count.rows[0]?.used || 0);
+  if (used + 1 > limit) throw new PlanLimitError("channels", limit, used);
+  return { limit, used, remaining: Math.max(0, limit - used) };
+}
