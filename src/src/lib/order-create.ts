@@ -1,1 +1,104 @@
-import {recordUsage} from "@/lib/usage";export async function createOrder(c:any,w:string,b:any){const items=Array.isArray(b.items)?b.items:[],ids=items.map((i:any)=>i.product_id),p=await c.query("select * from products where workspace_id=$1 and id=any($2::uuid[]) and is_active",[w,ids]);if(!b.contact_id||!p.rows.length)throw Error("Contact and products required");const sub=p.rows.reduce((s:number,v:any)=>s+v.price_minor*(Number(items.find((i:any)=>i.product_id===v.id)?.quantity)||1),0),ship=Math.max(0,Number(b.shipping_minor)||0),o=await c.query("insert into orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *",[w,b.contact_id,"ORD-"+Date.now(),p.rows[0].currency,sub,ship,sub+ship,b.customer_name||null,b.customer_phone||null,b.shipping_address||{},b.notes||null]);for(const v of p.rows){const n=Number(items.find((i:any)=>i.product_id===v.id)?.quantity)||1;await c.query("insert into order_items(workspace_id,order_id,product_id,product_name,sku,quantity,unit_price_minor,line_total_minor) values($1,$2,$3,$4,$5,$6,$7,$8)",[w,o.rows[0].id,v.id,v.name,v.sku,n,v.price_minor,v.price_minor*n])}await recordUsage(c,w,null,"orders_created",1,"order");return o.rows[0]}
+import { randomUUID } from "node:crypto";
+import { recordUsage } from "@/lib/usage";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type OrderItemInput = { product_id: string; quantity: number };
+
+export async function createOrder(client: any, workspaceId: string, body: any) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("A valid order payload is required.");
+  }
+
+  const contactId = typeof body.contact_id === "string" ? body.contact_id : "";
+  if (!uuid.test(contactId)) throw new Error("Choose a valid customer contact.");
+
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length < 1 || rawItems.length > 50) {
+    throw new Error("An order must contain between 1 and 50 distinct products.");
+  }
+
+  const items: OrderItemInput[] = [];
+  const seen = new Set<string>();
+  for (const item of rawItems) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        Object.keys(item).some((key) => !["product_id", "quantity"].includes(key))) {
+      throw new Error("Each order item must contain only a product and quantity.");
+    }
+    const productId = typeof item.product_id === "string" ? item.product_id : "";
+    const quantity = item.quantity;
+    if (!uuid.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
+      throw new Error("Every order item needs a valid product and a whole-number quantity from 1 to 100.");
+    }
+    if (seen.has(productId)) throw new Error("Add each product once and adjust its quantity instead of duplicating it.");
+    seen.add(productId);
+    items.push({ product_id: productId, quantity });
+  }
+
+  const contact = await client.query(
+    "select id from public.contacts where workspace_id=$1 and id=$2 limit 1",
+    [workspaceId, contactId],
+  );
+  if (!contact.rows[0]) throw new Error("The selected customer does not belong to this workspace.");
+
+  const ids = items.map((item) => item.product_id);
+  const products = await client.query(
+    "select id,name,sku,price_minor,currency from public.products where workspace_id=$1 and id=any($2::uuid[]) and is_active=true",
+    [workspaceId, ids],
+  );
+  if (products.rows.length !== items.length) {
+    throw new Error("One or more products are unavailable or do not belong to this workspace.");
+  }
+
+  const currencies = new Set(products.rows.map((product: any) => String(product.currency || "").toUpperCase()));
+  if (currencies.size !== 1 || !/^[A-Z]{3}$/.test([...currencies][0] || "")) {
+    throw new Error("All products in one order must use the same supported currency.");
+  }
+
+  const productById = new Map(products.rows.map((product: any) => [String(product.id), product]));
+  let subtotal = 0;
+  const pricedItems = items.map((item) => {
+    const product: any = productById.get(item.product_id);
+    const unitPrice = Number(product.price_minor);
+    if (!Number.isSafeInteger(unitPrice) || unitPrice < 0) {
+      throw new Error("A product has an invalid price and cannot be ordered.");
+    }
+    const lineTotal = unitPrice * item.quantity;
+    if (!Number.isSafeInteger(lineTotal)) throw new Error("Order total exceeds the supported amount.");
+    subtotal += lineTotal;
+    if (!Number.isSafeInteger(subtotal)) throw new Error("Order total exceeds the supported amount.");
+    return { ...item, product, unitPrice, lineTotal };
+  });
+
+  const shipping = body.shipping_minor === undefined ? 0 : Number(body.shipping_minor);
+  if (!Number.isSafeInteger(shipping) || shipping < 0 || shipping > 1_000_000_000) {
+    throw new Error("Shipping amount must be a valid non-negative minor-unit amount.");
+  }
+  const total = subtotal + shipping;
+  if (!Number.isSafeInteger(total)) throw new Error("Order total exceeds the supported amount.");
+
+  const customerName = typeof body.customer_name === "string" ? body.customer_name.trim().slice(0, 160) : null;
+  const customerPhone = typeof body.customer_phone === "string" ? body.customer_phone.trim().slice(0, 24) : null;
+  const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+  if (notes.length > 2000) throw new Error("Order notes must be 2,000 characters or fewer.");
+  const address = body.shipping_address === undefined ? {} : body.shipping_address;
+  if (!address || typeof address !== "object" || Array.isArray(address) ||
+      new TextEncoder().encode(JSON.stringify(address)).byteLength > 5000) {
+    throw new Error("Shipping address must be a small JSON object.");
+  }
+
+  const order = await client.query(
+    "insert into public.orders(workspace_id,contact_id,order_number,currency,subtotal_minor,shipping_minor,total_minor,customer_name,customer_phone,shipping_address,notes) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11) returning *",
+    [workspaceId, contactId, "ORD-" + randomUUID().slice(0, 8).toUpperCase(), [...currencies][0], subtotal, shipping, total, customerName, customerPhone, JSON.stringify(address), notes || null],
+  );
+
+  for (const item of pricedItems) {
+    await client.query(
+      "insert into public.order_items(workspace_id,order_id,product_id,product_name,sku,quantity,unit_price_minor,line_total_minor) values($1,$2,$3,$4,$5,$6,$7,$8)",
+      [workspaceId, order.rows[0].id, item.product_id, item.product.name, item.product.sku, item.quantity, item.unitPrice, item.lineTotal],
+    );
+  }
+
+  await recordUsage(client, workspaceId, null, "orders_created", 1, "order");
+  return order.rows[0];
+}
