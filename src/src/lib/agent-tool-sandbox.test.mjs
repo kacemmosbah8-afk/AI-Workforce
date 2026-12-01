@@ -123,3 +123,15 @@ test("live dispatch calls only the explicitly injected, matching server adapter"
   assert.equal(result.status, "executed");
   assert.equal(result.result.status, "succeeded");
 });
+
+test("approval input hashing is stable across object key order", async () => {
+  const { hashAgentToolInput } = await import("./agent-tool-adapters.ts");
+  assert.equal(
+    hashAgentToolInput({ title: "Task", metadata: { z: 1, a: 2 } }),
+    hashAgentToolInput({ metadata: { a: 2, z: 1 }, title: "Task" }),
+  );
+  assert.notEqual(
+    hashAgentToolInput({ title: "Task A" }),
+    hashAgentToolInput({ title: "Task B" }),
+  );
+});
