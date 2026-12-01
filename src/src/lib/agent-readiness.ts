@@ -48,6 +48,29 @@ export async function getAgentReadiness(
               where k.workspace_id=a.workspace_id and k.agent_id=a.id) as total_knowledge,
             (select count(*)::int from agent_tools t
               where t.workspace_id=a.workspace_id and t.agent_id=a.id and t.enabled=true) as enabled_tools,
+            (select count(*)::int from (
+              select distinct on (r.scenario_id) r.scenario_id,r.status
+                from agent_test_results r
+               where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id
+               order by r.scenario_id,r.created_at desc
+            ) latest) as quality_total,
+            (select count(*)::int from (
+              select distinct on (r.scenario_id) r.scenario_id,r.status
+                from agent_test_results r
+               where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id
+               order by r.scenario_id,r.created_at desc
+            ) latest where latest.status='passed') as quality_passed,
+            (select count(*)::int from agent_test_cases tc
+              where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.enabled=true and tc.severity='critical') as critical_cases,
+            (select count(*)::int from (
+              select distinct on (r.case_id) r.case_id,r.status
+                from agent_test_results r
+               where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id and r.case_id is not null
+               order by r.case_id,r.created_at desc
+            ) latest where latest.status='passed' and exists (
+              select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id
+                and tc.id=latest.case_id and tc.enabled=true and tc.severity='critical'
+            )) as critical_cases_passed,
             (select count(*)::int from agent_channels ac
               join channel_accounts ca on ca.workspace_id=ac.workspace_id and ca.id=ac.channel_account_id
               where ac.workspace_id=a.workspace_id and ac.agent_id=a.id
@@ -63,12 +86,14 @@ export async function getAgentReadiness(
   if (!row) return null;
 
   const liveInferenceAvailable = await isGatewayModelAvailable(row.model_name);
+  const qualityReady = Number(row.quality_total) >= 5 && Number(row.quality_passed) === Number(row.quality_total) && Number(row.critical_cases_passed) === Number(row.critical_cases);
   const checks = [
     { key: "identity", label: "Employee profile", passed: typeof row.name === "string" && row.name.trim().length >= 2 && !!row.description?.trim(), required: true, detail: row.description?.trim() ? "Name and responsibility are defined." : "Add a short description of this employee's responsibility." },
     { key: "instructions", label: "Work instructions", passed: typeof row.instructions === "string" && row.instructions.trim().length >= 40, required: true, detail: row.instructions?.trim().length >= 40 ? "Operating instructions are ready." : "Add clear responsibilities, rules and escalation guidance." },
     { key: "version", label: "Saved configuration", passed: !!row.current_version_id, required: true, detail: row.current_version_id ? "A current configuration version is saved." : "Save the employee configuration first." },
     { key: "channel", label: "Customer channel", passed: Number(row.connected_channels) > 0, required: true, detail: Number(row.connected_channels) > 0 ? `${row.connected_channels} channel connection record(s) found; live provider health is checked separately.` : "Connect a customer channel. The platform will guide the connection without technical setup." },
     { key: "channel_health", label: "Live channel health", passed: false, required: true, detail: "A saved connection status does not prove that the provider can send and receive messages. Live provider verification is not implemented yet, so activation remains blocked until the platform completes a real health check." },
+    { key: "quality_gate", label: "Employee quality gate", passed: qualityReady, required: true, detail: qualityReady ? `${row.quality_passed} latest scenario tests passed on this version, including all enabled critical custom tests.` : `Current version: ${row.quality_passed}/${row.quality_total} latest scenario tests passed; ${row.critical_cases_passed}/${row.critical_cases} critical custom tests passed. Complete at least five passing scenarios with no failed latest results and pass every critical custom test.` },
     { key: "inference", label: "AI runtime", passed: liveInferenceAvailable, required: true, detail: liveInferenceAvailable ? "The selected model is enabled on the live AI Gateway." : "Live AI inference is unavailable for the selected model. The platform administrator must connect the runtime or enable credits. No simulated test has been used." },
     { key: "knowledge", label: "Company knowledge", passed: Number(row.ready_knowledge) > 0, required: false, detail: Number(row.ready_knowledge) > 0 ? `${row.ready_knowledge} knowledge source(s) are ready.` : "No approved knowledge source is ready yet. Add company information to improve accuracy." },
     { key: "tools", label: "Work capabilities", passed: Number(row.enabled_tools) > 0, required: false, detail: Number(row.enabled_tools) > 0 ? `${row.enabled_tools} enabled capability/capabilities configured.` : "No extra tools are enabled. This is optional for basic conversations." },
