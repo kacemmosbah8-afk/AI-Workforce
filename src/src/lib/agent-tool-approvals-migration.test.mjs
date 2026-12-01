@@ -49,6 +49,7 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
         workspace_id uuid NOT NULL,
         id uuid NOT NULL,
         status text NOT NULL DEFAULT 'open',
+        updated_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY(workspace_id,id)
       );
       CREATE TABLE public.messages (
