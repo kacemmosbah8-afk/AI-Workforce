@@ -59,7 +59,7 @@ export async function getAgentReadiness(
               select distinct on (r.scenario_id) r.scenario_id,r.status
                 from agent_test_results r
                where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id
-                 and (r.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.id=r.case_id and tc.enabled=true))
+                 and (r.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.id=r.case_id and tc.enabled=true and r.created_at>=tc.updated_at))
                order by r.scenario_id,r.created_at desc
             ) latest where latest.status='passed') as quality_passed,
             (select count(*)::int from agent_test_cases tc
