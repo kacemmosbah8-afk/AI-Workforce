@@ -19,7 +19,7 @@ function tokens(value: string) {
     .filter((token) => !STOP_WORDS.has(token));
 }
 
-function rankKnowledge(chunks: KnowledgeChunk[], query: string) {
+export function rankKnowledge(chunks: KnowledgeChunk[], query: string) {
   const queryTerms = [...new Set(tokens(query))];
   if (!queryTerms.length) return chunks.slice(0, 6);
 
