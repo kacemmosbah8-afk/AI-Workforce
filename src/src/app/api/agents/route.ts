@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { getAgentTemplate } from "@/lib/agent-templates";
+import { assertActiveAgentLimit, PlanLimitError } from "@/lib/usage";
 
 export const runtime = "nodejs";
 
@@ -78,7 +79,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid model settings" }, { status: 400 });
   }
 
-  const result = await tenant(async (client, workspaceId) => {
+  let result: any;
+  try {
+    result = await tenant(async (client, workspaceId) => {
+    await assertActiveAgentLimit(client, workspaceId);
     const created = await client.query(
       "insert into agents(workspace_id,name,description,agent_type,status,settings) values($1,$2,$3,$4,'draft',$5::jsonb) returning *",
       [workspaceId, name, description || null, type, JSON.stringify(settings)]
@@ -93,7 +97,13 @@ export async function POST(request: Request) {
       [workspaceId, agent.id, version.rows[0].id]
     );
     return { ...agent, current_version_id: version.rows[0].id };
-  });
+    });
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402 });
+    }
+    throw error;
+  }
 
   return result === null
     ? Response.json({ error: "Unauthorized" }, { status: 401 })
