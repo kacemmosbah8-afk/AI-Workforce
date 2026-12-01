@@ -42,7 +42,7 @@ export async function POST(
     await assertPlanLimit(client, workspaceId, "workflow_runs_per_month", "workflow_runs", 1);
     const workflow = (
       await client.query(
-        "select * from workflows where workspace_id=$1 and id=$2",
+        "select * from workflows where workspace_id=$1 and id=$2 for update",
         [workspaceId, id]
       )
     ).rows[0];
