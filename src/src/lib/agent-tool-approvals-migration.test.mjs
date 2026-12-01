@@ -589,12 +589,12 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
 
     const channelAccountId = "90000000-0000-4000-8000-000000000001";
     await client.query(
-      "INSERT INTO public.channel_accounts(workspace_id,id,channel,status,credential_metadata) VALUES($1,$2,'whatsapp','connected','{"waba_id":"waba_test"}'::jsonb)",
-      [workspace, channelAccountId],
+      "INSERT INTO public.channel_accounts(workspace_id,id,channel,status,credential_metadata) VALUES($1,$2,'whatsapp','connected',$3::jsonb)",
+      [workspace, channelAccountId, JSON.stringify({ waba_id: "waba_test" })],
     );
     await client.query(
-      "INSERT INTO public.integrations(workspace_id,provider,status,config) VALUES($1,'whatsapp','connected','{"waba_id":"waba_test"}'::jsonb)",
-      [workspace],
+      "INSERT INTO public.integrations(workspace_id,provider,status,config) VALUES($1,'whatsapp','connected',$2::jsonb)",
+      [workspace, JSON.stringify({ waba_id: "waba_test" })],
     );
     await client.query("SET ROLE aiw_app");
     await client.query(
