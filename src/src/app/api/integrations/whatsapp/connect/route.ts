@@ -1,6 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { completeWhatsAppSignup, persistWhatsAppConnection } from "@/lib/whatsapp-connect";
-import { PlanLimitError } from "@/lib/usage";
+import { assertChannelLimit, PlanLimitError } from "@/lib/usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,7 +70,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "WhatsApp onboarding is not configured on the platform yet." }, { status: 503, headers: privateHeaders });
   }
 
-  const preflight = await tenant(async (client, workspaceId) => {
+  let preflight: any;
+  try {
+    preflight = await tenant(async (client, workspaceId) => {
     const member = await client.query(
       `select role from public.workspace_members
         where workspace_id=$1
@@ -80,6 +82,7 @@ export async function POST(request: Request) {
       [workspaceId],
     );
     if (!["owner", "admin"].includes(member.rows[0]?.role)) return { kind: "forbidden" as const };
+    await assertChannelLimit(client, workspaceId, "whatsapp", phoneNumberId);
     const agent = await client.query(
       "select id,current_version_id from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
       [workspaceId, agentId],
@@ -87,7 +90,13 @@ export async function POST(request: Request) {
     if (!agent.rows[0]) return { kind: "missing" as const };
     if (!agent.rows[0].current_version_id) return { kind: "instructions" as const };
     return { kind: "ready" as const, workspaceId };
-  });
+    });
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402, headers: privateHeaders });
+    }
+    throw error;
+  }
 
   if (preflight === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
   if (preflight.kind === "forbidden") return Response.json({ error: "Only workspace owners and admins can connect channels." }, { status: 403, headers: privateHeaders });
