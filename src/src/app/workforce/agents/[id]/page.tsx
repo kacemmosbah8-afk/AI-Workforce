@@ -12,7 +12,7 @@ type TestResult = { scenario: { id: string; title: string; objective: string; cr
 type TestCase = { id: string; name: string; category: string; customer_message: string; customer_message_ar: string | null; expected_behaviors: string[]; severity: string; enabled: boolean };
 type QualityAlert = { id: string; alert_type: string; severity: string; status: string; title: string; details: { regression_count?: number }; created_at: string };
 type TestSuite = { id: string; name: string; description: string | null; case_count: number; case_ids: string[] };
-type TestRun = { id: string; status: string; run_type: string; candidate_version_number: number; average_score: number | null; total_count: number; passed_count: number; failed_count: number; blocked_count: number; created_at: string };
+type TestRun = { id: string; status: string; run_type: string; suite_name?: string | null; candidate_version_number: number; average_score: number | null; total_count: number; passed_count: number; failed_count: number; blocked_count: number; created_at: string };
 type Agent = {
   id: string;
   name: string;
@@ -495,7 +495,7 @@ export default function AgentSettingsPage() {
           <div className="quality-history">
             <div className="agent-card-heading"><div><span>QUALITY HISTORY</span><h3>Recent test runs</h3></div><small>{testRuns.length} latest runs</small></div>
             {testRuns.length === 0 ? <p className="test-lab-note">No saved runs yet. Each completed test will appear here with its version, score and evidence.</p> : testRuns.map(run => <div className="quality-history-row" key={run.id}>
-              <div><b><a href={`/workforce/agents/${encodeURIComponent(id)}/test-runs/${encodeURIComponent(run.id)}`}>Version {run.candidate_version_number} · {run.run_type} · View evidence ↗</a></b><small>{new Date(run.created_at).toLocaleString()} · {run.total_count} scenario(s)</small></div>
+              <div><b><a href={`/workforce/agents/${encodeURIComponent(id)}/test-runs/${encodeURIComponent(run.id)}`}>Version {run.candidate_version_number} · {run.suite_name || run.run_type} · View evidence ↗</a></b><small>{new Date(run.created_at).toLocaleString()} · {run.total_count} scenario(s)</small></div>
               <span className={"quality-status " + run.status}>{run.status}</span>
               <strong>{run.average_score === null ? "—" : Math.round(Number(run.average_score)) + "/100"}</strong>
             </div>)}
