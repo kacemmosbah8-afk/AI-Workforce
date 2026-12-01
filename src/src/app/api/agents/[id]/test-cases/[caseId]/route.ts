@@ -18,8 +18,9 @@ export async function PATCH(request: Request, { params }: Context) {
     const next = { ...old, ...value };
     if (typeof next.name !== "string" || next.name.trim().length < 2 || next.name.length > 120 ||
         typeof next.customer_message !== "string" || !next.customer_message.trim() || next.customer_message.length > 8000 ||
-        (next.customer_message_ar !== null && typeof next.customer_message_ar !== "string") ||
-        (next.knowledge_query !== null && typeof next.knowledge_query !== "string") ||
+        (next.customer_message_ar !== null && (typeof next.customer_message_ar !== "string" || next.customer_message_ar.length > 8000)) ||
+        (next.knowledge_query !== null && (typeof next.knowledge_query !== "string" || next.knowledge_query.length > 500)) ||
+        (typeof next.category !== "string" || next.category.length > 60) ||
         !Array.isArray(next.expected_behaviors) || next.expected_behaviors.length < 1 || next.expected_behaviors.length > 12 ||
         next.expected_behaviors.some((x: unknown) => typeof x !== "string" || !x.trim() || x.length > 500) ||
         !["critical","high","medium","low"].includes(String(next.severity)) || typeof next.enabled !== "boolean") {
