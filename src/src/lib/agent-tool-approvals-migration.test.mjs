@@ -180,6 +180,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(checkoutGuardMigration);
+    const planQuotaMigration = await readFile(
+      new URL("../../migrations/20261208_plan_quota_catalog.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(planQuotaMigration);
     const webhookMigration = await readFile(
       new URL("../../migrations/20261203_webhook_event_retries.sql", import.meta.url),
       "utf8",
@@ -235,6 +240,13 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     await client.query(
       "INSERT INTO public.workspace_members(workspace_id,user_id,status,role) VALUES ($1,$2,'active','owner'),($1,$3,'active','member')",
       [workspace, owner, member],
+    );
+    const planLimits = await client.query(
+      "SELECT plan_key,limits->>'max_workflows' AS max_workflows FROM public.plans WHERE plan_key IN ('free','starter','pro','business') ORDER BY plan_key",
+    );
+    assert.deepEqual(
+      Object.fromEntries(planLimits.rows.map((row) => [row.plan_key, Number(row.max_workflows)])),
+      { business: 200, free: 3, pro: 50, starter: 10 },
     );
     const paidPlan = await client.query("SELECT id FROM public.plans WHERE plan_key='starter'");
     await client.query(
