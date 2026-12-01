@@ -243,6 +243,8 @@ test("AI runtime only exposes enabled function tools and queues approval without
       if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 100, ai_tokens_per_month: 100000 } }] };
       if (String(sql).includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
       if (String(sql).includes("insert into public.usage_records")) return { rows: [] };
+      if (String(sql).includes("from public.agents a")) return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Ada", role: "assistant", instructions: "You are a helpful employee with clear approval rules.", language: "English", tone: "helpful", goal: "Support customers", settings: {}, version_number: 1, version_instructions: "You are a helpful employee.", knowledge_sources: 0 }] };
+      if (String(sql).includes("from public.agent_knowledge_chunks c")) return { rows: [] };
       if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee with clear approval rules.", personality: {}, model_name: "gpt-5-mini" }] };
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
@@ -296,6 +298,8 @@ test("AI runtime does not expose unconfigured tools", async () => {
       if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 100, ai_tokens_per_month: 100000 } }] };
       if (String(sql).includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
       if (String(sql).includes("insert into public.usage_records")) return { rows: [] };
+      if (String(sql).includes("from public.agents a")) return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Ada", role: "assistant", instructions: "You are a helpful employee.", language: "English", tone: "helpful", goal: "Support customers", settings: {}, version_number: 1, version_instructions: "You are a helpful employee.", knowledge_sources: 0 }] };
+      if (String(sql).includes("from public.agent_knowledge_chunks c")) return { rows: [] };
       if (String(sql).includes("select v.instructions")) return { rows: [{ instructions: "You are a helpful employee.", personality: {}, model_name: "gpt-5-mini" }] };
       if (String(sql).includes("select content from agent_knowledge_chunks")) return { rows: [] };
       if (String(sql).includes("select name,price_minor,currency from products")) return { rows: [] };
