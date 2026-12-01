@@ -63,7 +63,7 @@ async function recordFailure(
 }
 
 async function recordRetry(client: any, item: ClaimedMessage, code: string): Promise<"queued" | "dead_letter"> {
-  await client.query(
+  const updated = await client.query(
     `update public.whatsapp_outbox
         set status=case when attempt_count>=5 then 'dead_letter' else 'queued' end,
             processing_started_at=null,
