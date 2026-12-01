@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { isJsonRequest, isSameOriginRequest } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -7,6 +8,8 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export async function PATCH(request: Request, { params }: Context) {
   const { id } = await params;
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
   if (!uuid.test(id)) return Response.json({ error: "Invalid workflow ID." }, { status: 400, headers });
   let body: any;
   try {
@@ -39,8 +42,9 @@ export async function PATCH(request: Request, { params }: Context) {
   return Response.json({ workflow: result.workflow }, { headers });
 }
 
-export async function DELETE(_: Request, { params }: Context) {
+export async function DELETE(request: Request, { params }: Context) {
   const { id } = await params;
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   if (!uuid.test(id)) return Response.json({ error: "Invalid workflow ID." }, { status: 400, headers });
   const result = await tenant(async (client, workspaceId) => {
     const member = await client.query(
