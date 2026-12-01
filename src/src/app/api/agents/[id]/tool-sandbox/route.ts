@@ -1,0 +1,57 @@
+import { tenant } from "@/lib/tenant";
+import { createSandboxPreview, SANDBOX_TOOL_DEFINITIONS, validateSandboxInput } from "@/lib/agent-tool-sandbox";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+type Context = { params: Promise<{ id: string }> };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+
+export async function GET(_: Request, { params }: Context) {
+  const { id } = await params;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
+  const result = await tenant(async (client, workspaceId) => {
+    const agent = await client.query("select id from agents where workspace_id=$1 and id=$2 and deleted_at is null", [workspaceId, id]);
+    if (!agent.rows[0]) return { missing: true as const };
+    const configured = await client.query(
+      "select tool_key, enabled from agent_tools where workspace_id=$1 and agent_id=$2 order by tool_key",
+      [workspaceId, id]
+    );
+    const enabled = new Set(configured.rows.filter((row: { enabled: boolean }) => row.enabled).map((row: { tool_key: string }) => row.tool_key));
+    return { missing: false as const, tools: SANDBOX_TOOL_DEFINITIONS.map((tool) => ({ ...tool, configured: enabled.has(tool.key), available_in_sandbox: true })) };
+  });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (result.missing) return Response.json({ error: "Employee not found." }, { status: 404 });
+  return Response.json({ mode: "dry_run", tools: result.tools, live_execution_enabled: false }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function POST(request: Request, { params }: Context) {
+  const { id } = await params;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > 12000) return Response.json({ error: "Sandbox request is too large." }, { status: 413 });
+  let body: unknown;
+  try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body." }, { status: 400 }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Provide a tool_key and input object." }, { status: 400 });
+  const payload = body as { tool_key?: unknown; input?: unknown };
+  if (typeof payload.tool_key !== "string") return Response.json({ error: "tool_key is required." }, { status: 400 });
+
+  let validated: ReturnType<typeof validateSandboxInput>;
+  try { validated = validateSandboxInput(payload.tool_key, payload.input); }
+  catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Invalid sandbox input." }, { status: 400 }); }
+
+  const result = await tenant(async (client, workspaceId) => {
+    const agent = await client.query("select id from agents where workspace_id=$1 and id=$2 and deleted_at is null", [workspaceId, id]);
+    if (!agent.rows[0]) return { kind: "missing" as const };
+    const configured = await client.query(
+      "select enabled from agent_tools where workspace_id=$1 and agent_id=$2 and tool_key=$3",
+      [workspaceId, id, validated.key]
+    );
+    if (!configured.rows[0]?.enabled) return { kind: "not_configured" as const };
+    return { kind: "ok" as const };
+  });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (result.kind === "missing") return Response.json({ error: "Employee not found." }, { status: 404 });
+  if (result.kind === "not_configured") return Response.json({ error: "Enable this capability for the employee before testing it.", code: "TOOL_NOT_ENABLED" }, { status: 409 });
+
+  return Response.json({ preview: createSandboxPreview(validated.key, validated.input) }, { headers: { "Cache-Control": "private, no-store" } });
+}
