@@ -280,6 +280,10 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     );
     assert.equal(nextCheckoutAttempt.rowCount, 1);
     await client.query(
+      "UPDATE public.billing_checkout_attempts SET status='failed' WHERE id=$1",
+      [nextCheckoutAttempt.rows[0].id],
+    );
+    await client.query(
       "SELECT set_config('app.user_id',$1,false)",
       [member],
     );
