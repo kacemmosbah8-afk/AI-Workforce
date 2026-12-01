@@ -65,13 +65,13 @@ export async function getAgentReadiness(
             (select count(*)::int from agent_test_cases tc
               where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.enabled=true and tc.severity='critical') as critical_cases,
             (select count(*)::int from (
-              select distinct on (r.case_id) r.case_id,r.status
+              select distinct on (r.case_id) r.case_id,r.status,r.created_at as tested_at
                 from agent_test_results r
                where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id and r.case_id is not null
                order by r.case_id,r.created_at desc
             ) latest where latest.status='passed' and exists (
               select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id
-                and tc.id=latest.case_id and tc.enabled=true and latest.case_id is not null and tc.severity='critical'
+                and tc.id=latest.case_id and tc.enabled=true and latest.tested_at>=tc.updated_at and tc.severity='critical'
             )) as critical_cases_passed,
             (select count(*)::int from agent_channels ac
               join channel_accounts ca on ca.workspace_id=ac.workspace_id and ca.id=ac.channel_account_id
