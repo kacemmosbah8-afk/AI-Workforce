@@ -65,6 +65,7 @@ DECLARE
   v_transcript_object jsonb;
   v_cost bigint;
   v_inserted uuid;
+  v_mapping_count integer;
 BEGIN
   IF jsonb_typeof(p_payload) <> 'object'
      OR jsonb_typeof(v_call) <> 'object'
@@ -74,16 +75,19 @@ BEGIN
     RAISE EXCEPTION 'Invalid Retell call event';
   END IF;
 
+  SELECT count(*)::integer INTO v_mapping_count
+    FROM public.agents a
+   WHERE a.settings->>'retell_agent_id'=v_retell_agent_id
+     AND a.deleted_at IS NULL;
+  IF v_mapping_count <> 1 THEN
+    RAISE EXCEPTION 'Retell agent mapping is missing or ambiguous';
+  END IF;
   SELECT a.workspace_id,a.id,a.settings->>'retell_from_number'
     INTO v_workspace_id,v_agent_id,v_platform_number
     FROM public.agents a
    WHERE a.settings->>'retell_agent_id'=v_retell_agent_id
      AND a.deleted_at IS NULL
-   ORDER BY a.created_at,a.id
    LIMIT 1;
-  IF v_agent_id IS NULL THEN
-    RAISE EXCEPTION 'Retell agent is not mapped to an AI Workforce employee';
-  END IF;
 
   IF v_call->>'direction' IN ('inbound','outbound') THEN
     v_direction := v_call->>'direction';
