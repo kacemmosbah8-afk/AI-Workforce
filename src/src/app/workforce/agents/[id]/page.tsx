@@ -222,7 +222,7 @@ export default function AgentSettingsPage() {
         setRegressionProgress(`Running suite "${suite.name}" · ${completed + 1}/${suite.case_ids.length}`);
         const response = await fetch(`/api/agents/${encodeURIComponent(id)}/test`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ case_id: caseId, language: testLanguage }),
+          body: JSON.stringify({ case_id: caseId, language: testLanguage, suite_id: suite.id }),
         });
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
