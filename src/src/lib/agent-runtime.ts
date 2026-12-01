@@ -5,6 +5,17 @@ import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "./agent-tool-sc
 import { hashAgentToolInput } from "./agent-tool-adapters.ts";
 import { validateSandboxInput } from "./agent-tool-sandbox.ts";
 
+export class AgentRuntimeError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+    readonly code: string,
+  ) {
+    super(message);
+    this.name = "AgentRuntimeError";
+  }
+}
+
 type GatewayReply = {
   choices?: Array<{
     message?: {
@@ -30,7 +41,7 @@ export async function makeReply(
   const agent = await getAgentContext(client, workspaceId, agentId);
   const token = process.env.NEON_AI_GATEWAY_TOKEN;
   const base = process.env.NEON_AI_GATEWAY_BASE_URL;
-  if (!token || !base) throw new Error("AI gateway not configured");
+  if (!token || !base) throw new AgentRuntimeError("AI gateway is not configured.", false, "AI_GATEWAY_NOT_CONFIGURED");
 
   const configured = await client.query(
     "select tool_key from public.agent_tools where workspace_id=$1 and agent_id=$2 and enabled=true",
@@ -75,7 +86,10 @@ export async function makeReply(
       max_tokens: 500,
     }),
   });
-  if (!response.ok) throw new Error("Neon AI Gateway " + response.status);
+  if (!response.ok) {
+    const retryable = response.status === 429 || response.status >= 500;
+    throw new AgentRuntimeError("AI inference request failed.", retryable, "AI_GATEWAY_" + response.status);
+  }
   const data = await response.json() as GatewayReply;
   await recordUsage(client, workspaceId, agentId, "ai_requests", 1, "request");
   if (data.usage?.total_tokens) {
