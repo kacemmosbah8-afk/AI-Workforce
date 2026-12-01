@@ -59,14 +59,14 @@ export async function getAgentContext(client: any, workspaceId: string, agentId:
             count(distinct k.id)::int as knowledge_sources
        from public.agents a
        left join lateral (
-         select version_number,instructions from public.agent_versions
+         select version_number,instructions,model_name,temperature,max_output_tokens from public.agent_versions
           where workspace_id=a.workspace_id and agent_id=a.id and id=a.current_version_id
           limit 1
        ) v on true
        left join public.agent_knowledge k
          on k.workspace_id=a.workspace_id and k.agent_id=a.id and k.status='ready'
       where a.workspace_id=$1 and a.id=$2 and a.deleted_at is null
-      group by a.id,v.version_number,v.instructions
+      group by a.id,v.version_number,v.instructions,v.model_name,v.temperature,v.max_output_tokens
       limit 1`,
     [workspaceId, agentId],
   );
