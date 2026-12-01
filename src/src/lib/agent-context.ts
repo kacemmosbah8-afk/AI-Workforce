@@ -55,7 +55,7 @@ export function rankKnowledge(chunks: KnowledgeChunk[], query: string) {
 export async function getAgentContext(client: any, workspaceId: string, agentId: string, query = "") {
   const result = await client.query(
     `select a.id,a.name,a.role,a.instructions,a.language,a.tone,a.goal,a.settings,
-            v.version_number,v.instructions as version_instructions,
+            v.version_number,v.instructions as version_instructions,v.model_name,v.temperature,v.max_output_tokens,
             count(distinct k.id)::int as knowledge_sources
        from public.agents a
        left join lateral (
