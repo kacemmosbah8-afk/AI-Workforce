@@ -351,7 +351,7 @@ export async function POST(request: Request) {
       ],
     );
 
-    if (subscriptionSaved.rowCount > 0) {
+    if (subscriptionSaved.rows.length > 0) {
       await client.query(
         "update public.workspaces set plan_key=$1,updated_at=now() where id=$2",
         [["cancelled", "expired", "paused"].includes(status) ? "free" : planKey, workspaceId],
