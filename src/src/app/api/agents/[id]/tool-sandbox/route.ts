@@ -52,16 +52,10 @@ export async function POST(request: Request, { params }: Context) {
   const result = await tenant(async (client, workspaceId) => {
     const agent = await client.query("select id from agents where workspace_id=$1 and id=$2 and deleted_at is null", [workspaceId, id]);
     if (!agent.rows[0]) return { kind: "missing" as const };
-    const configured = await client.query(
-      "select enabled from agent_tools where workspace_id=$1 and agent_id=$2 and tool_key=$3",
-      [workspaceId, id, validated.key]
-    );
-    if (!configured.rows[0]?.enabled) return { kind: "not_configured" as const };
     return { kind: "ok" as const };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (result.kind === "missing") return Response.json({ error: "Employee not found." }, { status: 404 });
-  if (result.kind === "not_configured") return Response.json({ error: "Enable this capability for the employee before testing it.", code: "TOOL_NOT_ENABLED" }, { status: 409 });
 
   return Response.json({ preview: createSandboxPreview(validated.key, validated.input) }, { headers: { "Cache-Control": "private, no-store" } });
 }
