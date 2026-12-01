@@ -11,6 +11,7 @@ export default function AutomationsPage() {
   const [name, setName] = useState("New business workflow");
   const [description, setDescription] = useState("");
   const [triggerType, setTriggerType] = useState("manual");
+  const [eventType, setEventType] = useState("order.created");
   const [scheduleFrequency, setScheduleFrequency] = useState("daily");
   const [scheduleStartAt, setScheduleStartAt] = useState("");
   const [scheduleTimezone, setScheduleTimezone] = useState("UTC");
@@ -44,12 +45,13 @@ export default function AutomationsPage() {
         body: JSON.stringify({
           name, description, trigger_type: triggerType, enabled,
           ...(triggerType === "scheduled" ? { schedule_frequency: scheduleFrequency, schedule_start_at: new Date(scheduleStartAt).toISOString(), schedule_timezone: scheduleTimezone } : {}),
+          ...(triggerType === "event" ? { event_type: eventType } : {}),
           definition: { steps: [{ type: "create_task", title: taskTitle, priority }] },
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create automation.");
-      setShowBuilder(false); setNotice(triggerType === "scheduled" ? "Scheduled automation saved. It will run at its next scheduled time." : "Automation saved. It is ready for a manual test run.");
+      setShowBuilder(false); setNotice(triggerType === "scheduled" ? "Scheduled automation saved. It will run at its next scheduled time." : triggerType === "event" ? "Event automation saved. It will run when the selected business event occurs." : "Automation saved. It is ready for a manual test run.");
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create automation."); }
     finally { setSaving(false); }
@@ -110,17 +112,18 @@ export default function AutomationsPage() {
           {error && <div className="notice compact" role="alert">{error}</div>}
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {showBuilder && <form className="automation-builder" onSubmit={createWorkflow}>
-            <div className="automation-builder-heading"><div><span className="eyebrow">WORKFLOW BUILDER</span><h2>New automation</h2><p>Choose a manual or recurring schedule, then define the business action to run.</p></div><span className="automation-step-number">01</span></div>
+            <div className="automation-builder-heading"><div><span className="eyebrow">WORKFLOW BUILDER</span><h2>New automation</h2><p>Choose what starts this workflow, then define the business action to run.</p></div><span className="automation-step-number">01</span></div>
             <label>Workflow name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required/></label>
             <label>Description<input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} placeholder="What should this workflow accomplish?"/></label>
-            <label>Trigger type<select value={triggerType} onChange={(event) => setTriggerType(event.target.value)}><option value="manual">Manual run</option><option value="scheduled">Recurring schedule</option></select></label>
+            <label>Trigger type<select value={triggerType} onChange={(event) => setTriggerType(event.target.value)}><option value="manual">Manual run</option><option value="scheduled">Recurring schedule</option><option value="event">Business event</option></select></label>
+            {triggerType === "event" && <label>When this happens<select value={eventType} onChange={(event) => setEventType(event.target.value)}><option value="order.created">A new order is created</option><option value="appointment.created">A new appointment is booked</option><option value="contact.created">A new contact is added</option></select></label> }
             {triggerType === "scheduled" && <div className="automation-schedule-fields">
               <label>Repeat<select value={scheduleFrequency} onChange={(event) => setScheduleFrequency(event.target.value)}><option value="hourly">Every hour</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label>
               <label>First run<input type="datetime-local" value={scheduleStartAt} onChange={(event) => setScheduleStartAt(event.target.value)} required/></label>
               <small>Times are interpreted in {scheduleTimezone}. The first run must be at least one minute in the future.</small>
             </div>}
             <div className="automation-flow">
-              <div className="automation-node trigger"><span>TRIGGER</span><b>{triggerType === "scheduled" ? "Recurring schedule" : "Manual run"}</b><small>{triggerType === "scheduled" ? scheduleFrequency + " · " + scheduleTimezone : "Started by a workspace member"}</small></div>
+              <div className="automation-node trigger"><span>TRIGGER</span><b>{triggerType === "scheduled" ? "Recurring schedule" : triggerType === "event" ? "Business event" : "Manual run"}</b><small>{triggerType === "scheduled" ? scheduleFrequency + " · " + scheduleTimezone : triggerType === "event" ? eventType : "Started by a workspace member"}</small></div>
               <span className="automation-connector">↓</span>
               <div className="automation-node action"><span>ACTION 01</span><b>Create a task</b><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} maxLength={160} required/><select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select></div>
             </div>
@@ -132,7 +135,7 @@ export default function AutomationsPage() {
             {loading ? <p className="loading-line">Loading workflows…</p> : !data.workflows?.length ? <div className="muted-empty"><span>⌘</span><p>No workflows yet. Create a manual workflow to automate a repeatable task.</p></div> :
               data.workflows.map((workflow: any) => <article className="automation-row" key={workflow.id}>
                 <div className="automation-row-icon">⌘</div>
-                <div className="automation-row-copy"><strong>{workflow.name}</strong><small>{workflow.description || "No description"} · {workflow.trigger_type === "scheduled" ? `${workflow.schedule_frequency} · ${workflow.schedule_timezone}` : "manual trigger"} · {(workflow.definition?.steps || []).length} action(s)</small><em>{workflow.next_run_at ? `Next run ${new Date(workflow.next_run_at).toLocaleString()}` : `Created ${new Date(workflow.created_at).toLocaleDateString()}`}</em></div>
+                <div className="automation-row-copy"><strong>{workflow.name}</strong><small>{workflow.description || "No description"} · {workflow.trigger_type === "scheduled" ? `${workflow.schedule_frequency} · ${workflow.schedule_timezone}` : workflow.trigger_type === "event" ? `event · ${workflow.event_type}` : "manual trigger"} · {(workflow.definition?.steps || []).length} action(s)</small><em>{workflow.next_run_at ? `Next run ${new Date(workflow.next_run_at).toLocaleString()}` : `Created ${new Date(workflow.created_at).toLocaleDateString()}`}</em></div>
                 <label className="automation-toggle"><input type="checkbox" checked={workflow.enabled} onChange={(event) => void toggleWorkflow(workflow.id,event.target.checked)}/><span>{workflow.enabled ? "Enabled" : "Paused"}</span></label>
                 <button className="secondary-button" disabled={!workflow.enabled || running === workflow.id} onClick={() => void runWorkflow(workflow.id)}>{running === workflow.id ? "Running…" : "Run now"}</button>
                 <button className="cancel-button" onClick={() => void deleteWorkflow(workflow.id)}>Pause</button>
