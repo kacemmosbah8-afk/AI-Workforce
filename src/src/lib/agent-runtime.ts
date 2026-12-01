@@ -1,1 +1,122 @@
-import {recordUsage} from "@/lib/usage";import {getAgentContext} from "@/lib/agent-context";export async function makeReply(c:any,w:string,id:string,msg:string){const a=await getAgentContext(c,w,id),token=process.env.NEON_AI_GATEWAY_TOKEN,base=process.env.NEON_AI_GATEWAY_BASE_URL;if(!token||!base)throw Error("AI gateway not configured");const model=a.model&&a.model!=="gpt-4.1-mini"?a.model:process.env.NEON_AI_MODEL||"gpt-5-mini";const r=await fetch(base+"/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:a.system},{role:"user",content:msg}],max_tokens:300})}),d=await r.json();if(!r.ok)throw Error("Neon AI Gateway "+r.status);await recordUsage(c,w,id,"ai_requests",1,"request");if(d.usage?.total_tokens)await recordUsage(c,w,id,"ai_tokens",d.usage.total_tokens,"token");return d.choices?.[0]?.message?.content||""}
+import { createHash, randomUUID } from "node:crypto";
+import { recordUsage } from "@/lib/usage";
+import { getAgentContext } from "@/lib/agent-context";
+import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "@/lib/agent-tool-schemas";
+import { hashAgentToolInput } from "@/lib/agent-tool-adapters";
+import { validateSandboxInput } from "@/lib/agent-tool-sandbox";
+
+type GatewayReply = {
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+      tool_calls?: Array<{
+        id?: string;
+        function?: { name?: string; arguments?: string };
+      }>;
+    };
+  }>;
+  usage?: { total_tokens?: number };
+};
+
+export async function makeReply(
+  client: any,
+  workspaceId: string,
+  agentId: string,
+  message: string,
+  inboundMessageId?: string,
+): Promise<string> {
+  const agent = await getAgentContext(client, workspaceId, agentId);
+  const token = process.env.NEON_AI_GATEWAY_TOKEN;
+  const base = process.env.NEON_AI_GATEWAY_BASE_URL;
+  if (!token || !base) throw new Error("AI gateway not configured");
+
+  const configured = await client.query(
+    "select tool_key from public.agent_tools where workspace_id=$1 and agent_id=$2 and enabled=true",
+    [workspaceId, agentId],
+  );
+  const enabledKeys = configured.rows.map((row: { tool_key: string }) => row.tool_key);
+  const tools = getAgentFunctionTools(enabledKeys);
+  const toolInstructions = tools.length
+    ? "\n\nYou may propose business actions using the available functions. A function call creates a pending approval request; it does not execute the action. Never claim an action is completed until the platform returns a confirmed execution result. Tell the customer in their language that owner/admin review is required."
+    : "";
+
+  const model = agent.model && agent.model !== "gpt-4.1-mini"
+    ? agent.model
+    : process.env.NEON_AI_MODEL || "gpt-5-mini";
+  const response = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(25000),
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: agent.system + toolInstructions },
+        { role: "user", content: message },
+      ],
+      ...(tools.length ? { tools, tool_choice: "auto", parallel_tool_calls: false } : {}),
+      max_tokens: 500,
+    }),
+  });
+  if (!response.ok) throw new Error("Neon AI Gateway " + response.status);
+  const data = await response.json() as GatewayReply;
+  await recordUsage(client, workspaceId, agentId, "ai_requests", 1, "request");
+  if (data.usage?.total_tokens) {
+    await recordUsage(client, workspaceId, agentId, "ai_tokens", data.usage.total_tokens, "token");
+  }
+
+  const assistant = data.choices?.[0]?.message;
+  const toolCalls = Array.isArray(assistant?.tool_calls) ? assistant!.tool_calls!.slice(0, 3) : [];
+  if (toolCalls.length) {
+    const actor = await client.query("select current_setting('app.user_id',true)::uuid as user_id");
+    const actorId = actor.rows[0]?.user_id ?? null;
+    const queued: string[] = [];
+
+    for (let index = 0; index < toolCalls.length; index += 1) {
+      const call = toolCalls[index];
+      const toolKey = call.function?.name ? AGENT_TOOL_FUNCTION_KEYS[call.function.name] : undefined;
+      if (!toolKey || !enabledKeys.includes(toolKey)) continue;
+
+      let rawInput: unknown;
+      try { rawInput = JSON.parse(call.function?.arguments || "{}"); }
+      catch { continue; }
+
+      let validated: ReturnType<typeof validateSandboxInput>;
+      try { validated = validateSandboxInput(toolKey, rawInput); }
+      catch { continue; }
+
+      const requestIdentity = inboundMessageId
+        ? inboundMessageId + ":" + index
+        : randomUUID() + ":" + index;
+      const requestKey = "aiw_" + createHash("sha256").update(requestIdentity).digest("hex");
+      const inputHash = hashAgentToolInput(validated.input);
+      const inserted = await client.query(
+        `insert into public.agent_tool_approvals
+          (workspace_id,agent_id,tool_key,input_hash,input_payload,request_key,requested_by,expires_at)
+         values ($1,$2,$3,$4,$5::jsonb,$6,$7,now()+interval '15 minutes')
+         on conflict (workspace_id,agent_id,request_key) do nothing
+         returning id,status`,
+        [workspaceId, agentId, validated.key, inputHash, JSON.stringify(validated.input), requestKey, actorId],
+      );
+      if (inserted.rows[0]) {
+        queued.push(validated.key);
+      } else {
+        const existing = await client.query(
+          "select id,status from public.agent_tool_approvals where workspace_id=$1 and agent_id=$2 and request_key=$3",
+          [workspaceId, agentId, requestKey],
+        );
+        if (existing.rows[0]) queued.push(validated.key);
+      }
+    }
+
+    const reply = typeof assistant?.content === "string" ? assistant.content.trim() : "";
+    if (queued.length) {
+      const distinct = [...new Set(queued)];
+      const labels = distinct.join(", ");
+      return [reply, `I've sent the requested action for workspace owner/admin approval: ${labels}. No change is made until it is approved.`].filter(Boolean).join("\n\n");
+    }
+    return reply || "I couldn't safely prepare that action. Please check the details and try again.";
+  }
+
+  return typeof assistant?.content === "string" ? assistant.content.trim() : "";
+}
