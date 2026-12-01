@@ -51,7 +51,8 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const agentId = "20000000-0000-4000-8000-000000000001";
-    await setup.query("INSERT INTO public.plans(plan_key,features) VALUES('pro','{\\\"voice\\\":true}'::jsonb)");\n    await setup.query("INSERT INTO public.workspaces(id,name,plan_key) VALUES($1,'Test workspace','pro')", [workspaceId]);
+    await setup.query("INSERT INTO public.plans(plan_key,features) VALUES($1,$2::jsonb)", ["pro", JSON.stringify({ voice: true })]);
+    await setup.query("INSERT INTO public.workspaces(id,name,plan_key) VALUES($1,'Test workspace','pro')", [workspaceId]);
     await setup.query(
       "INSERT INTO public.agents(id,workspace_id,settings) VALUES($1,$2,$3::jsonb)",
       [agentId, workspaceId, JSON.stringify({ retell_agent_id: "agent_test1234", retell_from_number: "+15550001111" })],
