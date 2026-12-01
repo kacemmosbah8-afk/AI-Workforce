@@ -4,7 +4,7 @@
 
 | Domain | Required capability | Existing evidence / known baseline | Initial status | Acceptance evidence required |
 |---|---|---|---|---|
-| AI Employees | Employee CRUD, role templates, custom roles | agents, agent_versions, agent_tools, APIs and workforce UI exist | PARTIAL | Full CRUD, validation, role templates, permissions, version publish/rollback, tests |
+| AI Employees | Employee CRUD, role templates, custom roles | CRUD APIs, settings page, tenant-scoped version history/restore, 10 curated templates and authenticated template creation flow; latest template build pending | PARTIAL | Full CRUD, validation, role templates, permissions, version publish/rollback, DB-backed E2E and authorization tests |
 | AI Employees | Employee runtime, tool execution, evaluations | AI gateway configured; live inference not verified and credits not ready | BLOCKED | Live non-prod inference, tool sandbox, traces, evaluations, failure handling |
 | Channels | Unified inbox, normalized messages, assignment | conversations, messages, agent_channels, handoffs exist | PARTIAL | End-to-end inbox flows, filters, assignment, notes, human takeover |
 | WhatsApp | Embedded signup and real message send/receive | Webhook foundation exists; required Meta app/WABA credentials and approvals absent | BLOCKED | Embedded signup, verified webhook, sandbox send/receive, token refresh and reconnect |
