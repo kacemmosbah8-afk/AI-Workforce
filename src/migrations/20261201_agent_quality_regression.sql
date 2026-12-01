@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS public.agent_test_results (
   CONSTRAINT agent_test_results_agent_fk FOREIGN KEY (workspace_id,agent_id)
     REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
   CONSTRAINT agent_test_results_case_fk FOREIGN KEY (workspace_id,case_id)
-    REFERENCES public.agent_test_cases(workspace_id,id) ON DELETE SET NULL,
+    REFERENCES public.agent_test_cases(workspace_id,id) ON DELETE SET NULL (case_id),
   CONSTRAINT agent_test_results_version_fk FOREIGN KEY (workspace_id,version_id)
     REFERENCES public.agent_versions(workspace_id,id)
 );
