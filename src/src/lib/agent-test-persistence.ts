@@ -20,13 +20,13 @@ type TestRunOutcome = {
 export async function createAgentTestRun(agentId: string, versionId: string, requestKey: string) {
   return tenant(async (client, workspaceId) => {
     const inserted = await client.query(
-      "insert into agent_test_runs(workspace_id,agent_id,run_type,status,candidate_version_id,request_key,started_at) values($1,$2,'single','running',$3,$4,now()) on conflict (workspace_id,request_key) where request_key is not null do nothing returning id",
+      "insert into agent_test_runs(workspace_id,agent_id,run_type,status,candidate_version_id,request_key,started_at) values($1,$2,'single','running',$3,$4,now()) on conflict (workspace_id,agent_id,request_key) where request_key is not null do nothing returning id",
       [workspaceId, agentId, versionId, requestKey]
     );
     if (inserted.rows[0]?.id) return { id: inserted.rows[0].id as string, reused: false };
     const existing = await client.query(
-      "select id,status from agent_test_runs where workspace_id=$1 and request_key=$2",
-      [workspaceId, requestKey]
+      "select id,status from agent_test_runs where workspace_id=$1 and agent_id=$2 and request_key=$3",
+      [workspaceId, agentId, requestKey]
     );
     if (!existing.rows[0]) throw new Error("Could not create a durable employee test run.");
     return { id: existing.rows[0].id as string, reused: true, status: existing.rows[0].status as string };
