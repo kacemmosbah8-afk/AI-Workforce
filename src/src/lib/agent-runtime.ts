@@ -24,6 +24,8 @@ export async function makeReply(
   agentId: string,
   message: string,
   inboundMessageId?: string,
+  conversationId?: string,
+  contactId?: string,
 ): Promise<string> {
   const agent = await getAgentContext(client, workspaceId, agentId);
   const token = process.env.NEON_AI_GATEWAY_TOKEN;
@@ -39,6 +41,17 @@ export async function makeReply(
   const toolInstructions = tools.length
     ? "\n\nYou may propose business actions using the available functions. A function call creates a pending approval request; it does not execute the action. Never claim an action is completed until the platform returns a confirmed execution result. Tell the customer in their language that owner/admin review is required."
     : "";
+  const conversationContext = [
+    conversationId ? `Current conversation ID: ${conversationId}` : "",
+    contactId ? `Current customer contact ID: ${contactId}` : "",
+  ].filter(Boolean).join("\n");
+  const contact = contactId ? await client.query(
+    "select name,phone,email from public.contacts where workspace_id=$1 and id=$2 limit 1",
+    [workspaceId, contactId],
+  ) : { rows: [] };
+  const customerContext = contact.rows[0]
+    ? `Current customer profile: ${JSON.stringify(contact.rows[0])}`
+    : "";
 
   const model = agent.model && agent.model !== "gpt-4.1-mini"
     ? agent.model
@@ -51,7 +64,7 @@ export async function makeReply(
     body: JSON.stringify({
       model,
       messages: [
-        { role: "system", content: agent.system + toolInstructions },
+        { role: "system", content: [agent.system, toolInstructions, conversationContext, customerContext].filter(Boolean).join("\n\n") },
         { role: "user", content: message },
       ],
       ...(tools.length ? { tools, tool_choice: "auto", parallel_tool_calls: false } : {}),
