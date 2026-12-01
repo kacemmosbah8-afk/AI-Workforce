@@ -8,8 +8,20 @@ const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 test("approval migration enforces tenant scope, owner decisions, immutability and one-time consumption", {
   skip: !databaseUrl,
 }, async () => {
-  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
-  const client = await pool.connect();
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 2000 });
+  let client;
+  let lastError;
+  for (let attempt = 0; attempt < 20 && !client; attempt += 1) {
+    try { client = await pool.connect(); }
+    catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+  if (!client) {
+    await pool.end();
+    throw lastError || new Error("PostgreSQL test service did not become available.");
+  }
   try {
     await client.query(`
       CREATE ROLE aiw_app NOLOGIN;
