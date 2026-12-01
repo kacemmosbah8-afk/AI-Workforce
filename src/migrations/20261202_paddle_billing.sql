@@ -48,6 +48,30 @@ CREATE INDEX IF NOT EXISTS idx_billing_events_failed
   ON public.billing_events(status,received_at)
   WHERE status='failed';
 
+DROP POLICY IF EXISTS workspaces_owner_admin_update ON public.workspaces;
+CREATE POLICY workspaces_owner_admin_update ON public.workspaces
+  FOR UPDATE
+  USING (
+    id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (
+      SELECT 1 FROM public.workspace_members m
+      WHERE m.workspace_id=workspaces.id
+        AND m.user_id::text=current_setting('app.user_id',true)
+        AND m.status='active'
+        AND m.role IN ('owner','admin')
+    )
+  )
+  WITH CHECK (
+    id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (
+      SELECT 1 FROM public.workspace_members m
+      WHERE m.workspace_id=workspaces.id
+        AND m.user_id::text=current_setting('app.user_id',true)
+        AND m.status='active'
+        AND m.role IN ('owner','admin')
+    )
+  );
+
 ALTER TABLE public.billing_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.billing_events FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS billing_events_workspace_access ON public.billing_events;
