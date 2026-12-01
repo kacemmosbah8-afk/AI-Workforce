@@ -175,6 +175,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "utf8",
     );
     await client.query(billingMigration);
+    const checkoutGuardMigration = await readFile(
+      new URL("../../migrations/20261207_paddle_checkout_guard.sql", import.meta.url),
+      "utf8",
+    );
+    await client.query(checkoutGuardMigration);
     const webhookMigration = await readFile(
       new URL("../../migrations/20261203_webhook_event_retries.sql", import.meta.url),
       "utf8",
@@ -243,6 +248,49 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
       "SELECT set_config('app.workspace_id',$1,false), set_config('app.user_id',$2,false)",
       [workspace, owner],
     );
+    const firstCheckoutAttempt = await client.query(
+      `INSERT INTO public.billing_checkout_attempts(workspace_id,plan_key,status)
+       VALUES($1,'starter','creating') RETURNING id`,
+      [workspace],
+    );
+    assert.equal(firstCheckoutAttempt.rowCount, 1);
+    const duplicateCheckoutAttempt = await client.query(
+      `INSERT INTO public.billing_checkout_attempts(workspace_id,plan_key,status)
+       VALUES($1,'pro','creating')
+       ON CONFLICT (workspace_id) WHERE status IN ('creating','ready') DO NOTHING
+       RETURNING id`,
+      [workspace],
+    );
+    assert.equal(duplicateCheckoutAttempt.rowCount, 0);
+    await client.query(
+      `UPDATE public.billing_checkout_attempts
+          SET status='ready',provider_transaction_id='txn_migration_checkout_001'
+        WHERE id=$1`,
+      [firstCheckoutAttempt.rows[0].id],
+    );
+    const completedCheckout = await client.query(
+      `UPDATE public.billing_checkout_attempts SET status='paid',updated_at=now()
+        WHERE provider_transaction_id='txn_migration_checkout_001' RETURNING status`,
+    );
+    assert.equal(completedCheckout.rows[0]?.status, "paid");
+    const nextCheckoutAttempt = await client.query(
+      `INSERT INTO public.billing_checkout_attempts(workspace_id,plan_key,status)
+       VALUES($1,'pro','creating') RETURNING id`,
+      [workspace],
+    );
+    assert.equal(nextCheckoutAttempt.rowCount, 1);
+    await client.query(
+      "SELECT set_config('app.user_id',$1,false)",
+      [member],
+    );
+    const memberCheckoutAttempt = await client.query(
+      `INSERT INTO public.billing_checkout_attempts(workspace_id,plan_key,status)
+       VALUES($1,'business','creating') RETURNING id`,
+      [workspace],
+    );
+    assert.equal(memberCheckoutAttempt.rowCount, 0);
+    await client.query("SELECT set_config('app.user_id',$1,false)", [owner]);
+
     const ownerWorkspaceUpdate = await client.query(
       "UPDATE public.workspaces SET name='Updated test workspace',timezone='Africa/Algiers' WHERE id=$1 RETURNING name,timezone",
       [workspace],
