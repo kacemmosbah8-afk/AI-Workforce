@@ -127,9 +127,9 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
           AND a.grantee=0 AND a.privilege_type='EXECUTE'
       ) AS public_execute,
       has_function_privilege('aiw_app','public.ingest_retell_call_event(jsonb)','EXECUTE') AS app_execute,
-      NOT has_table_privilege('aiw_app','public.voice_call_events','INSERT') AS app_cannot_insert_events
+      NOT has_table_privilege('aiw_app','public.voice_call_events','INSERT') AS app_cannot_insert_events,\n      NOT has_table_privilege('aiw_app','public.voice_call_events','SELECT') AS app_cannot_read_event_ledger
     `);
-    assert.deepEqual(privileges.rows[0], { public_execute: true, app_execute: true, app_cannot_insert_events: true });
+    assert.deepEqual(privileges.rows[0], { public_execute: true, app_execute: true, app_cannot_insert_events: true, app_cannot_read_event_ledger: true });
   } finally {
     setup.release();
     await pool.end();
