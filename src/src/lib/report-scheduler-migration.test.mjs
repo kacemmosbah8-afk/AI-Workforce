@@ -8,7 +8,7 @@ const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 test("scheduled report migration serializes concurrent workers and avoids duplicate runs", {
   skip: !databaseUrl,
 }, async () => {
-  const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000 });
+  const pool = new Pool({ connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 5000 });
   const setup = await pool.connect();
   let workerA;
   let workerB;
