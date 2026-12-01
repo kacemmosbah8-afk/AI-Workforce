@@ -110,23 +110,62 @@ export function validateSandboxInput(toolKey: string, raw: unknown): { key: Sand
   return { key: definition.key, input };
 }
 
-export function createSandboxPreview(toolKey: SandboxToolKey, input: Record<string, unknown>) {
+export type SandboxSimulationCase = "success" | "not_found" | "permission_denied" | "provider_unavailable" | "conflict";
+
+export const SANDBOX_SIMULATION_CASES: Array<{ key: SandboxSimulationCase; label: string; description: string }> = [
+  { key: "success", label: "Successful path", description: "All simulated checks pass; the final live action remains blocked." },
+  { key: "not_found", label: "Target not found", description: "Simulate a missing contact, product, appointment target, task assignee or conversation." },
+  { key: "permission_denied", label: "Permission denied", description: "Simulate a target that exists but is outside the employee's allowed scope." },
+  { key: "provider_unavailable", label: "Provider unavailable", description: "Simulate a calendar or external service outage before any action." },
+  { key: "conflict", label: "Business rule conflict", description: "Simulate a duplicate, schedule conflict or policy rejection." },
+];
+
+export function createSandboxSimulation(toolKey: SandboxToolKey, input: Record<string, unknown>, scenario: SandboxSimulationCase) {
   const definition = SANDBOX_TOOL_DEFINITIONS.find((item) => item.key === toolKey)!;
   const steps: Record<SandboxToolKey, string[]> = {
-    "crm.contact.update": ["Resolve the contact inside the current workspace", "Validate the requested field changes", "Apply the update only after explicit live-action authorization"],
-    "orders.create": ["Resolve the contact and active products inside the current workspace", "Recalculate all prices from the trusted product catalog", "Require customer confirmation before creating the order"],
-    "appointments.book": ["Check live calendar availability for the requested time and timezone", "Check for conflicts before booking", "Require customer confirmation and verify the provider response"],
-    "tasks.create": ["Validate the assignee belongs to the current workspace", "Check due-date and task policy", "Create the task only after live-action authorization"],
-    "conversations.handoff": ["Resolve the conversation inside the current workspace", "Preserve conversation context and reason", "Reassign to an eligible human queue only after authorization"],
+    "crm.contact.update": ["Resolve the contact inside the current workspace", "Authorize the requested field changes", "Prepare the CRM update; live write is blocked"],
+    "orders.create": ["Resolve the customer and products inside the current workspace", "Recalculate prices from the trusted catalog and check order policy", "Prepare the order; live write is blocked"],
+    "appointments.book": ["Resolve the customer and requested service", "Check calendar availability, timezone and booking policy", "Prepare the booking; provider call and live write are blocked"],
+    "tasks.create": ["Resolve the task assignee inside the current workspace", "Validate task policy and due date", "Prepare the task; live write is blocked"],
+    "conversations.handoff": ["Resolve the conversation inside the current workspace", "Authorize access to the human queue and preserve context", "Prepare handoff; reassignment and message sending are blocked"],
   };
+  const labels = steps[toolKey];
+  const failureAt: Partial<Record<SandboxSimulationCase, number>> = {
+    not_found: 0,
+    permission_denied: 1,
+    provider_unavailable: 1,
+    conflict: 1,
+  };
+  const failedIndex = failureAt[scenario];
+  const trace = labels.map((label, index) => ({
+    step: index + 1,
+    label,
+    status: failedIndex === undefined ? (index === labels.length - 1 ? "blocked" : "passed") : index < failedIndex ? "passed" : index === failedIndex ? "failed" : "skipped",
+    detail: failedIndex === undefined
+      ? (index === labels.length - 1 ? "Intentionally blocked in dry-run mode." : "Passed using the selected simulation fixture; no live target was queried.")
+      : index < failedIndex
+        ? "Passed using the selected simulation fixture; no live target was queried."
+        : index === failedIndex
+          ? ({
+              not_found: "Simulated target was not found.",
+              permission_denied: "Simulated authorization policy rejected this operation.",
+              provider_unavailable: "Simulated external provider is unavailable.",
+              conflict: "Simulated business rule conflict prevented this operation.",
+            } as Record<string, string>)[scenario]
+          : "Skipped because an earlier simulated check failed.",
+  }));
+  const failed = failedIndex !== undefined;
   return {
     mode: "dry_run" as const,
+    simulation: true as const,
+    simulation_case: scenario,
+    simulation_label: SANDBOX_SIMULATION_CASES.find((item) => item.key === scenario)!.label,
     tool_key: toolKey,
     tool_label: definition.label,
-    status: "preview_only" as const,
+    status: failed ? "simulated_failure" as const : "simulated_success_live_action_blocked" as const,
     input,
-    planned_steps: steps[toolKey],
+    trace,
     effects: { database_writes: 0, external_requests: 0, messages_sent: 0, records_created: 0, records_updated: 0 },
-    notice: "This is a validated preview only. No live action has been executed and no target record or provider state has been verified.",
+    notice: "SIMULATED RESULT — these outcomes use local fixtures, not real customer records or provider responses. No live action was executed.",
   };
 }
