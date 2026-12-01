@@ -60,8 +60,8 @@ export async function getAgentContext(client: any, workspaceId: string, agentId:
        from public.agents a
        left join lateral (
          select version_number,instructions from public.agent_versions
-          where workspace_id=a.workspace_id and agent_id=a.id
-          order by version_number desc limit 1
+          where workspace_id=a.workspace_id and agent_id=a.id and id=a.current_version_id
+          limit 1
        ) v on true
        left join public.agent_knowledge k
          on k.workspace_id=a.workspace_id and k.agent_id=a.id and k.status='ready'
