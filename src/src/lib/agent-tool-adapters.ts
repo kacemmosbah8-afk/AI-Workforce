@@ -30,7 +30,7 @@ export type AgentToolAdapterResult = {
   error?: string;
 };
 
-export type AgentToolAdapter = {
+export function hashAgentToolInput(input: Record<string, unknown>): string {\n  const canonical = (value: unknown): unknown => {\n    if (Array.isArray(value)) return value.map(canonical);\n    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)]));\n    return value;\n  };\n  return createHash("sha256").update(JSON.stringify(canonical(input))).digest("hex");\n}\n\nexport type AgentToolAdapter = {
   key: SandboxToolKey;
   execute(input: Record<string, unknown>, context: Pick<AgentToolContext, "workspaceId" | "agentId">): Promise<AgentToolAdapterResult>;
 };
@@ -78,7 +78,7 @@ export async function dispatchAgentTool(
     return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };
   }
 
-  const adapter = adapters[validated.key];
+  if (!context.consumeApproval) {\n    return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };\n  }\n  const consumed = await context.consumeApproval(approval.approval_id, inputHash);\n  if (!consumed) return { mode: "live", status: "blocked", reason: "approval_scope_mismatch" };\n\n  const adapter = adapters[validated.key];
   if (!adapter || adapter.key !== validated.key) {
     return { mode: "live", status: "blocked", reason: "adapter_unavailable" };
   }
