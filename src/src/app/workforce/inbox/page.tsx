@@ -37,8 +37,8 @@ export default function InboxPage() {
     if (!response.ok) throw new Error(data.error || "Could not load conversations.");
     const next: Conversation[] = data.conversations || [];
     setItems(next);
-    setSelected((current) => next.find((item) => item.id === current?.id) || current || next[0] || null);
-  }, []);
+    setSelected((current) => next.find((item) => item.id === current?.id) || next[0] || null);
+  }, [filters]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
     const response = await fetch("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", { cache: "no-store" });
