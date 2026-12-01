@@ -43,6 +43,8 @@ export async function POST(request: Request, { params }: Context) {
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Provide a tool_key and input object." }, { status: 400 });
   const payload = body as { tool_key?: unknown; input?: unknown; simulation_case?: unknown };
+  const unexpectedKeys = Object.keys(body as Record<string, unknown>).filter((key) => !["tool_key", "input", "simulation_case"].includes(key));
+  if (unexpectedKeys.length) return Response.json({ error: `Unsupported request field(s): ${unexpectedKeys.join(", ")}.` }, { status: 400 });
   if (typeof payload.tool_key !== "string") return Response.json({ error: "tool_key is required." }, { status: 400 });
   const scenario = payload.simulation_case === undefined ? "success" : payload.simulation_case;
   if (typeof scenario !== "string" || !SANDBOX_SIMULATION_CASES.some((item) => item.key === scenario)) {
