@@ -115,13 +115,13 @@ export async function POST(request: Request, { params }: Context) {
       "Do not invent company facts, prices, availability, completed actions, or human handoffs.",
       "If information is missing, say so and ask a useful follow-up question.",
       "This is a test only. Do not claim that any real-world action has been performed.",
-      employee.personality ? `Communication preferences: ${JSON.stringify(agent.personality)}` : "",
+      employee.personality ? `Communication preferences: ${JSON.stringify(employee.personality)}` : "",
     ].filter(Boolean).join("\n");
     const generated = await gatewayRequest<ChatResponse>(`${config.base}/v1/chat/completions`, config.token, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: agent.model_name,
+        model: employee.model_name,
         temperature: Number(employee.temperature ?? 0.3),
         max_tokens: Math.min(Number(employee.max_output_tokens ?? 500), 700),
         messages: [{ role: "system", content: system }, { role: "user", content: scenario.customerMessage }],
