@@ -226,6 +226,10 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
 
     const planRows = await client.query("SELECT plan_key FROM public.plans WHERE is_active=true ORDER BY sort_order");
     assert.deepEqual(planRows.rows.map((row) => row.plan_key), ["free", "starter", "pro", "business"]);
+    const orderingColumns = await client.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='subscriptions' AND column_name IN ('provider_event_occurred_at','provider_event_id') ORDER BY column_name",
+    );
+    assert.deepEqual(orderingColumns.rows.map((row) => row.column_name), ["provider_event_id", "provider_event_occurred_at"]);
 
     const resolvedSubscription = await client.query(
       "SELECT workspace_id,owner_user_id FROM public.resolve_paddle_subscription_workspace($1)",
