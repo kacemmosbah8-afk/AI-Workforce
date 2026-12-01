@@ -50,7 +50,7 @@ export default function AgentToolApprovalsPanel({ employeeId }: { employeeId: st
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Approval decision failed.");
-      setNotice(action === "approve" ? "Action approved. It still cannot execute until a live adapter is enabled." : "Action rejected.");
+      setNotice(action === "approve" ? "Action approved and executed successfully." : "Action rejected.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Approval decision failed.");
@@ -86,6 +86,10 @@ export default function AgentToolApprovalsPanel({ employeeId }: { employeeId: st
                   <span className={`agent-approval-status ${approval.status}`}>{approval.status}</span>
                 </div>
                 {pending && <p className="agent-approval-expiry">Expires {new Date(approval.expires_at).toLocaleString()}</p>}
+                {canApprove && approval.preview && <details className="agent-approval-preview">
+                  <summary>Review action details</summary>
+                  <pre>{JSON.stringify(approval.preview, null, 2)}</pre>
+                </details>}
                 {pending && canApprove && <div className="agent-approval-actions">
                   <button type="button" onClick={() => void decide(approval.id, "approve")} disabled={busy === approval.id}>{busy === approval.id ? "Saving…" : "Approve"}</button>
                   <button type="button" className="secondary" onClick={() => void decide(approval.id, "reject")} disabled={busy === approval.id}>Reject</button>
