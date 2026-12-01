@@ -77,6 +77,7 @@ export default function IntegrationsPage() {
                   <div key={employee.id}><b>{employee.name}</b><small>{employee.retell_from_number || "Voice number assigned"} · Voice agent linked</small></div>
                 )) : <small>{retellConfigured ? "The platform voice API is ready. Voice agent and phone provisioning is managed centrally; no agent IDs or API keys are required from your team." : "Voice will become available after the platform owner connects the provider. Your team will not need to configure technical credentials."}</small>}
               </div>
+              <a className="secondary-button" href="/workforce/voice">View call history ↗</a>
             </article>
           </div>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
