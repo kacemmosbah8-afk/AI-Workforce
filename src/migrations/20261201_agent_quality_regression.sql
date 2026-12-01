@@ -192,4 +192,48 @@ REVOKE DELETE, TRUNCATE ON public.agent_test_runs FROM aiw_app;
 GRANT SELECT, INSERT ON public.agent_test_results TO aiw_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON public.agent_test_results FROM aiw_app;
 
+
+CREATE TABLE IF NOT EXISTS public.agent_quality_alerts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  agent_id uuid NOT NULL,
+  alert_type text NOT NULL CHECK (alert_type IN ('regression_detected','critical_test_failed','quality_drop')),
+  severity text NOT NULL DEFAULT 'high' CHECK (severity IN ('critical','high','medium')),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','acknowledged','resolved')),
+  baseline_version_id uuid,
+  candidate_version_id uuid,
+  title text NOT NULL CHECK (length(btrim(title)) BETWEEN 3 AND 180),
+  details jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details)='object'),
+  acknowledged_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  acknowledged_at timestamptz,
+  resolved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT agent_quality_alerts_agent_fk FOREIGN KEY (workspace_id,agent_id)
+    REFERENCES public.agents(workspace_id,id) ON DELETE CASCADE,
+  CONSTRAINT agent_quality_alerts_baseline_fk FOREIGN KEY (workspace_id,baseline_version_id)
+    REFERENCES public.agent_versions(workspace_id,id),
+  CONSTRAINT agent_quality_alerts_candidate_fk FOREIGN KEY (workspace_id,candidate_version_id)
+    REFERENCES public.agent_versions(workspace_id,id),
+  CONSTRAINT agent_quality_alerts_workspace_id_id_key UNIQUE (workspace_id,id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_quality_alerts_inbox
+  ON public.agent_quality_alerts(workspace_id,status,created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_quality_alerts_active_regression
+  ON public.agent_quality_alerts(workspace_id,agent_id,alert_type,baseline_version_id,candidate_version_id)
+  WHERE status IN ('open','acknowledged') AND baseline_version_id IS NOT NULL AND candidate_version_id IS NOT NULL;
+
+ALTER TABLE public.agent_quality_alerts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS agent_quality_alerts_tenant_access ON public.agent_quality_alerts;
+CREATE POLICY agent_quality_alerts_tenant_access ON public.agent_quality_alerts
+  USING (workspace_id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.workspace_id=agent_quality_alerts.workspace_id
+      AND m.user_id::text=current_setting('app.user_id',true) AND m.status='active'))
+  WITH CHECK (workspace_id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.workspace_id=agent_quality_alerts.workspace_id
+      AND m.user_id::text=current_setting('app.user_id',true) AND m.status='active'));
+
+GRANT SELECT, INSERT, UPDATE ON public.agent_quality_alerts TO aiw_app;
+REVOKE DELETE, TRUNCATE ON public.agent_quality_alerts FROM aiw_app;
+
 COMMIT;
