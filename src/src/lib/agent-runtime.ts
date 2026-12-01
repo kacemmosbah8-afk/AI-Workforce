@@ -89,8 +89,8 @@ export async function makeReply(
   await assertPlanLimit(client, workspaceId, "ai_tokens_per_month", "ai_tokens", estimatedTokens);
 
   const model = agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini";
-  const temperature = Number.isFinite(Number(agent.temperature)) ? Math.max(0, Math.min(2, Number(agent.temperature))) : 0.4;
-  const maxTokens = Number.isInteger(Number(agent.max_output_tokens)) ? Math.max(128, Math.min(16000, Number(agent.max_output_tokens))) : 700;
+  const temperature = typeof agent.temperature === "number" && Number.isFinite(agent.temperature) ? Math.max(0, Math.min(2, agent.temperature)) : 0.4;
+  const maxTokens = typeof agent.max_output_tokens === "number" && Number.isInteger(agent.max_output_tokens) ? Math.max(128, Math.min(16000, agent.max_output_tokens)) : 700;
   const response = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
