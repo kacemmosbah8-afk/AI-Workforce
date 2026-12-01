@@ -151,11 +151,11 @@ export async function persistWhatsAppConnection(
 
   const updated = await client.query(
     `update public.integrations
-        set status='connected',external_account_id=$3,
-            config=$4::jsonb,connected_at=now(),updated_at=now()
+        set status='connected',external_account_id=$2,
+            config=$3::jsonb,connected_at=now(),updated_at=now()
       where workspace_id=$1 and provider='whatsapp'
       returning id`,
-    [workspaceId, channelAccountId, connection.phoneNumberId, JSON.stringify({ channel_account_id: channelAccountId, ...metadata })],
+    [workspaceId, connection.phoneNumberId, JSON.stringify({ channel_account_id: channelAccountId, ...metadata })],
   );
   if (!updated.rows[0]) {
     await client.query(
