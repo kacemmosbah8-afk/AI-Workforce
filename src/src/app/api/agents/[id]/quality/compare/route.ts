@@ -6,6 +6,8 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Context) {
   const { id } = await params;
+  const employeeIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!employeeIdPattern.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
   const url = new URL(request.url);
   const baselineId = url.searchParams.get("baseline_version_id");
   const candidateId = url.searchParams.get("candidate_version_id");
