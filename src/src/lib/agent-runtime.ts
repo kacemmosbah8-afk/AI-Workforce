@@ -122,6 +122,9 @@ export async function makeReply(
   const assistant = data.choices?.[0]?.message;
   const toolCalls = Array.isArray(assistant?.tool_calls) ? assistant!.tool_calls!.slice(0, 3) : [];
   if (toolCalls.length) {
+    // Reserve quota for the result-generation round trip before any business action is executed.
+    await assertPlanLimit(client, workspaceId, "ai_requests_per_month", "ai_requests", 1);
+    await assertPlanLimit(client, workspaceId, "ai_tokens_per_month", "ai_tokens", estimatedTokens);
     const actor = await client.query("select current_setting('app.user_id',true)::uuid as user_id");
     const actorId = actor.rows[0]?.user_id ?? null;
     const queued: string[] = [];
@@ -180,7 +183,7 @@ export async function makeReply(
         } catch (error) {
           await client.query("rollback to savepoint aiw_auto_tool_action");
           await client.query("release savepoint aiw_auto_tool_action");
-          toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: "failed", message: error instanceof Error ? error.message : "The action failed safely and was rolled back." }) });
+          toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: "failed", message: error instanceof Error ? error.message : "The action failed safely and was rolled back. Do not expose internal error details; offer a human handoff." }) });
           continue;
         }
       }
