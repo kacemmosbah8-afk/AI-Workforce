@@ -402,3 +402,13 @@ test("knowledge upload rejects files that claim to be PDF without a PDF signatur
     /valid PDF signature/,
   );
 });
+
+
+test("company knowledge retrieval does not inject unrelated chunks when there is no match", async () => {
+  const { rankKnowledge } = await import("./agent-context.ts");
+  const chunks = [
+    { title: "Delivery", source_type: "text", chunk_index: 0, content: "Delivery takes two days.", updated_at: new Date("2026-01-01") },
+    { title: "Returns", source_type: "faq", chunk_index: 0, content: "Refunds are available within fourteen days.", updated_at: new Date("2026-01-02") },
+  ];
+  assert.deepEqual(rankKnowledge(chunks, "What is the clinic opening schedule?"), []);
+});
