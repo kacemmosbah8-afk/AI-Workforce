@@ -12,7 +12,9 @@ ALTER TABLE public.subscriptions
   ADD COLUMN IF NOT EXISTS provider_customer_id text,
   ADD COLUMN IF NOT EXISTS provider_price_id text,
   ADD COLUMN IF NOT EXISTS next_billed_at timestamptz,
-  ADD COLUMN IF NOT EXISTS last_payment_at timestamptz;
+  ADD COLUMN IF NOT EXISTS last_payment_at timestamptz,
+  ADD COLUMN IF NOT EXISTS provider_event_occurred_at timestamptz,
+  ADD COLUMN IF NOT EXISTS provider_event_id text;
 
 ALTER TABLE public.subscriptions
   DROP CONSTRAINT IF EXISTS subscriptions_status_check;
