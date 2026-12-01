@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: Context) {
     const owned = await client.query("select id from agents where workspace_id=$1 and id=$2 and deleted_at is null", [workspaceId, id]);
     if (!owned.rows[0]) return null;
     const created = await client.query(
-      "insert into agent_test_cases(workspace_id,agent_id,name,category,customer_message,customer_message_ar,knowledge_query,expected_behaviors,severity) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) returning id,name,category,customer_message,customer_message_ar,knowledge_query,expected_behaviors,severity,enabled,created_at",
+      "insert into agent_test_cases(workspace_id,agent_id,name,category,customer_message,customer_message_ar,knowledge_query,expected_behaviors,severity,created_by) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,nullif(current_setting('app.user_id',true),'')::uuid) returning id,name,category,customer_message,customer_message_ar,knowledge_query,expected_behaviors,severity,enabled,created_at",
       [workspaceId, id, name, category, customerMessage, customerMessageAr, knowledgeQuery, JSON.stringify(expected), severity]
     );
     return created.rows[0];
