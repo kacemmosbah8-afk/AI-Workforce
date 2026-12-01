@@ -3,6 +3,7 @@ import { getAgentTestScenario } from "@/lib/agent-test-scenarios";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 
 type GatewayModel = { id?: string; enabled?: boolean };
