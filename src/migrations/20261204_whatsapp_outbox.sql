@@ -84,11 +84,41 @@ SET search_path=pg_catalog,public
 AS $$
 BEGIN
   -- A worker lease that expired after an HTTP request is ambiguous. Never resend it automatically.
+  -- An expired HTTP attempt is ambiguous: mark it unknown, stop the conversation and create a human-review handoff.
+  UPDATE public.messages m
+     SET status='failed',
+         metadata=metadata || jsonb_build_object('delivery_state','unknown','delivery_error_code','delivery_lease_expired')
+    FROM public.whatsapp_outbox o
+   WHERE o.workspace_id=m.workspace_id AND o.message_id=m.id
+     AND o.status='processing'
+     AND o.processing_started_at < clock_timestamp()-interval '5 minutes'
+     AND m.status='queued';
+
+  UPDATE public.conversations c
+     SET status='handed_off',updated_at=clock_timestamp()
+    FROM public.messages m
+    JOIN public.whatsapp_outbox o ON o.workspace_id=m.workspace_id AND o.message_id=m.id
+   WHERE c.workspace_id=m.workspace_id AND c.id=m.conversation_id
+     AND o.status='processing'
+     AND o.processing_started_at < clock_timestamp()-interval '5 minutes'
+     AND c.status IN ('open','pending');
+
+  INSERT INTO public.handoffs(workspace_id,conversation_id,reason,status)
+  SELECT m.workspace_id,m.conversation_id,
+         'WhatsApp delivery outcome is uncertain; verify provider status before replying','open'
+    FROM public.messages m
+    JOIN public.whatsapp_outbox o ON o.workspace_id=m.workspace_id AND o.message_id=m.id
+   WHERE o.status='processing'
+     AND o.processing_started_at < clock_timestamp()-interval '5 minutes'
+     AND NOT EXISTS (
+       SELECT 1 FROM public.handoffs h
+        WHERE h.workspace_id=m.workspace_id AND h.conversation_id=m.conversation_id
+          AND h.status IN ('open','accepted')
+     );
+
   UPDATE public.whatsapp_outbox o
-     SET status='unknown',
-         processing_started_at=NULL,
-         last_error_code='delivery_lease_expired',
-         updated_at=clock_timestamp()
+     SET status='unknown',processing_started_at=NULL,
+         last_error_code='delivery_lease_expired',updated_at=clock_timestamp()
     FROM public.messages m
    WHERE m.workspace_id=o.workspace_id AND m.id=o.message_id
      AND o.status='processing'
