@@ -190,7 +190,7 @@ async function requestPinnedWebsite(url: URL, address: string, family: number) {
       response.on("end", () => resolve({ status, location: null, contentType, body: Buffer.concat(chunks) }));
       response.on("error", reject);
     });
-    request.setTimeout(8000, () => request.destroy(new Error("Website request timed out.")));
+    request.setTimeout(5000, () => request.destroy(new Error("Website request timed out.")));
     request.on("error", reject);
     request.end();
   });
