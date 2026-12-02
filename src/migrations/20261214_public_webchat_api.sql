@@ -119,9 +119,15 @@ BEGIN
   INSERT INTO public.contacts(workspace_id,channel,external_contact_id,name,metadata)
   VALUES(cfg.workspace_id,'webchat','visitor:'||left(p_visitor_token_hash,40),'Website visitor',
     jsonb_build_object('source','hosted_live_chat'))
-  ON CONFLICT(workspace_id,channel,external_contact_id)
-  DO UPDATE SET updated_at=now()
-  RETURNING id INTO visitor_contact;
+  ON CONFLICT DO NOTHING;
+
+  SELECT c.id INTO visitor_contact
+    FROM public.contacts c
+   WHERE c.workspace_id=cfg.workspace_id
+     AND c.channel='webchat'
+     AND c.external_contact_id='visitor:'||left(p_visitor_token_hash,40)
+   LIMIT 1;
+  IF visitor_contact IS NULL THEN RETURN; END IF;
 
   SELECT co.id INTO visitor_conversation
     FROM public.conversations co
