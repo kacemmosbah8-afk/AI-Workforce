@@ -47,8 +47,9 @@ test("workflow executor rejects appointment conflicts before insert", async () =
     }]),
     /conflicts with an existing booking/,
   );
-  assert.equal(calls.length, 1);
-  assert.match(calls[0], /select id from public\.appointments/);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /pg_advisory_xact_lock/);
+  assert.match(calls[1], /select id from public\.appointments/);
 });
 
 test("workflow executor creates tenant-scoped appointments after checking conflicts", async () => {
@@ -71,10 +72,12 @@ test("workflow executor creates tenant-scoped appointments after checking confli
   }]);
   assert.equal(output[0].type, "create_appointment");
   assert.equal(output[0].id, "appointment-1");
-  assert.match(calls[0].sql, /select id from public\.appointments/);
-  assert.match(calls[1].sql, /insert into public\.appointments/);
-  assert.equal(calls[1].values[0], "workspace-1");
-  assert.equal(calls[1].values[6], "Africa/Algiers");
+  assert.match(calls[0].sql, /pg_advisory_xact_lock/);
+  assert.equal(calls[0].values[0], "workspace-1");
+  assert.match(calls[1].sql, /select id from public\.appointments/);
+  assert.match(calls[2].sql, /insert into public\.appointments/);
+  assert.equal(calls[2].values[0], "workspace-1");
+  assert.equal(calls[2].values[6], "Africa/Algiers");
 });
 
 test("workflow executor rejects invalid appointment timezones before database writes", async () => {
