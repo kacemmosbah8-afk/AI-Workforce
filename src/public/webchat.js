@@ -24,6 +24,9 @@
       .panel{position:fixed;z-index:2147483000;right:22px;bottom:90px;width:min(370px,calc(100vw - 28px));height:min(560px,calc(100vh - 120px));background:#fff;border:1px solid #e5ebe7;border-radius:18px;box-shadow:0 18px 60px #14281f30;display:none;overflow:hidden}
       .panel.left{right:auto;left:22px}
       .panel.open{display:flex;flex-direction:column}
+      .panel.full{position:relative;inset:auto;width:min(100%,820px);height:min(760px,calc(100vh - 48px));margin:24px auto;border-radius:18px;display:flex;box-shadow:0 16px 50px #14281f20}
+      .panel.full .messages{min-height:0}
+      @media(max-width:600px){.panel.full{width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}}
       .head{display:flex;align-items:center;gap:11px;padding:16px 17px;background:var(--accent,#315b4c);color:white}
       .avatar{width:37px;height:37px;border-radius:50%;display:grid;place-items:center;background:#ffffff25;font-size:18px}
       .head-copy{flex:1;min-width:0}.head-copy strong{display:block;font-size:14px;font-weight:650}.head-copy span{display:block;margin-top:3px;font-size:11px;opacity:.8}
@@ -55,6 +58,8 @@
     panel.innerHTML = '<header class="head"><div class="avatar">✳</div><div class="head-copy"><strong>Support</strong><span>Usually replies instantly</span></div><button class="close" type="button" aria-label="Close chat">×</button></header><div class="error" role="status"></div><div class="messages" aria-live="polite"></div><form class="composer"><textarea rows="1" maxlength="4000" placeholder="Write your message…" aria-label="Your message"></textarea><button class="send" type="submit" aria-label="Send message">➤</button></form><div class="foot">Powered by AI Workforce</div>';
     root.appendChild(launcher);
     root.appendChild(panel);
+    var fullPage = script.dataset.mode === "full";
+    if (fullPage) { launcher.style.display = "none"; panel.classList.add("full","open"); }
 
     var messagesEl = panel.querySelector(".messages");
     var textarea = panel.querySelector("textarea");
@@ -126,6 +131,7 @@
       welcome.textContent = sessionData.session.welcome_message || (rtl ? "مرحباً! كيف يمكننا مساعدتك؟" : "Hi! How can we help?");
       messagesEl.appendChild(welcome);
       await poll();
+      if (fullPage) panel.classList.add("open");
       pollTimer = window.setInterval(poll, 3000);
     }
     async function poll() {
