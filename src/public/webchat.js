@@ -44,6 +44,7 @@
       .send:disabled{opacity:.45;cursor:wait}
       .foot{padding:0 12px 9px;background:white;text-align:center;color:#a0aaa4;font-size:9px}
       .error{padding:8px 12px;background:#fff5ed;color:#99623c;font-size:11px;display:none}
+      .handoff-banner{display:none;padding:9px 13px;background:#edf5ef;color:#426c4e;font-size:11px;line-height:1.5}
       @media(max-width:480px){.panel,.panel.left{left:10px;right:10px;bottom:82px;width:auto;height:min(590px,calc(100vh - 100px));}.launcher{bottom:14px;right:14px}.launcher.left{left:14px}}
     `;
     root.appendChild(style);
@@ -56,7 +57,7 @@
     var panel = document.createElement("section");
     panel.className = "panel";
     panel.setAttribute("aria-label", "Customer support chat");
-    panel.innerHTML = '<header class="head"><div class="avatar">✳</div><div class="head-copy"><strong>Support</strong><span>Usually replies instantly</span></div><button class="close" type="button" aria-label="Close chat">×</button></header><div class="error" role="status"></div><div class="messages" aria-live="polite"></div><form class="composer"><textarea rows="1" maxlength="4000" placeholder="Write your message…" aria-label="Your message"></textarea><button class="send" type="submit" aria-label="Send message">➤</button></form><div class="foot">Powered by AI Workforce</div>';
+    panel.innerHTML = '<header class="head"><div class="avatar">✳</div><div class="head-copy"><strong>Support</strong><span>Usually replies instantly</span></div><button class="close" type="button" aria-label="Close chat">×</button></header><div class="error" role="status"></div><div class="handoff-banner" role="status"></div><div class="messages" aria-live="polite"></div><form class="composer"><textarea rows="1" maxlength="4000" placeholder="Write your message…" aria-label="Your message"></textarea><button class="send" type="submit" aria-label="Send message">➤</button></form><div class="foot">Powered by AI Workforce</div>';
     root.appendChild(launcher);
     root.appendChild(panel);
     var fullPage = script.dataset.mode === "full";
@@ -66,7 +67,8 @@
     var textarea = panel.querySelector("textarea");
     var sendButton = panel.querySelector(".send");
     var errorEl = panel.querySelector(".error");
-    var config = null, token = "", lastSeen = null, known = Object.create(null), pendingClientMessages = Object.create(null), pollTimer = null;
+    var handoffBanner = panel.querySelector(".handoff-banner");
+    var config = null, token = "", lastSeen = null, known = Object.create(null), pendingClientMessages = Object.create(null), pollTimer = null, currentLanguage = "en";
 
     function showError(message) { errorEl.textContent = message; errorEl.style.display = message ? "block" : "none"; }
     function addMessage(message) {
@@ -122,12 +124,14 @@
       var left = config.launcher_position === "left";
       launcher.classList.toggle("left", left);
       panel.classList.toggle("left", left);
-      var rtl = config.locale === "ar" || (config.locale === "auto" && /^ar/i.test(navigator.language || ""));
+      var language = config.locale === "auto" ? (navigator.language || "en").slice(0,2).toLowerCase() : config.locale;
+      currentLanguage = language;
+      var rtl = language === "ar";
       panel.dir = rtl ? "rtl" : "auto";
-      launcher.querySelector("span:last-child").textContent = rtl ? "تحدث معنا" : "Chat with us";
-      panel.querySelector(".head-copy strong").textContent = config.display_name || "Support";
-      panel.querySelector(".head-copy span").textContent = rtl ? "نحن هنا لمساعدتك" : "We’re here to help";
-      textarea.placeholder = rtl ? "اكتب رسالتك..." : "Write your message…";
+      launcher.querySelector("span:last-child").textContent = rtl ? "تحدث معنا" : language === "fr" ? "Discuter" : "Chat with us";
+      panel.querySelector(".head-copy strong").textContent = config.display_name || (language === "fr" ? "Assistance" : "Support");
+      panel.querySelector(".head-copy span").textContent = rtl ? "نحن هنا لمساعدتك" : language === "fr" ? "Nous sommes là pour vous aider" : "We’re here to help";
+      textarea.placeholder = rtl ? "اكتب رسالتك..." : language === "fr" ? "Écrivez votre message…" : "Write your message…";
       sendButton.textContent = rtl ? "➤" : "➤";
 
       try { token = window.localStorage.getItem(storageKey) || ""; } catch (_) { token = ""; }
@@ -159,10 +163,21 @@
       try {
         var suffix = lastSeen ? "?after=" + encodeURIComponent(new Date(new Date(lastSeen).getTime() - 2).toISOString()) : "";
         var response = await request("/api/public/webchat/messages" + suffix, { headers: authHeaders() });
-        if (response.status === 401 && await renewSession()) return poll();
         if (!response.ok) return;
         var data = await response.json();
         (data.messages || []).forEach(addMessage);
+        var statusResponse = await request("/api/public/webchat/status", { headers: authHeaders() });
+        if (statusResponse.status === 401 && await renewSession()) {
+          statusResponse = await request("/api/public/webchat/status", { headers: authHeaders() });
+        }
+        if (statusResponse.ok) {
+          var chatStatus = await statusResponse.json();
+          var activeHandoff = chatStatus.handoff_active === true;
+          handoffBanner.style.display = activeHandoff ? "block" : "none";
+          handoffBanner.textContent = activeHandoff
+            ? (currentLanguage === "ar" ? "انضم أحد أعضاء فريق الدعم لمتابعة محادثتك." : currentLanguage === "fr" ? "Un membre de notre équipe a rejoint la conversation." : "A team member has joined and will continue this conversation.")
+            : "";
+        }
       } catch (_) {}
     }
     panel.querySelector(".composer").addEventListener("submit", async function (event) {
@@ -186,14 +201,6 @@
           body: JSON.stringify({ content: content, client_message_id: clientMessageId })
         });
         var data = await response.json();
-        if (response.status === 401 && await renewSession()) {
-          response = await request("/api/public/webchat/messages", {
-            method: "POST",
-            headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
-            body: JSON.stringify({ content: content, client_message_id: clientMessageId })
-          });
-          data = await response.json();
-        }
         if (!response.ok) throw new Error(data.error || "Message could not be sent.");
         await poll();
       } catch (error) {

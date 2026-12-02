@@ -1,1 +1,24 @@
-{"crons":[{"path":"/api/cron/reports","schedule":"0 7 * * *"}]}
+{
+  "crons": [
+    {
+      "path": "/api/cron/reports",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/whatsapp-outbox",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/workflows",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/workflow-events",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/webchat-replies",
+      "schedule": "* * * * *"
+    }
+  ]
+}
