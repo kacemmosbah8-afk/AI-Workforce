@@ -3,6 +3,15 @@ import { tenant } from "@/lib/tenant";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { return new URL(origin).origin === new URL(request.url).origin; }
+    catch { return false; }
+  }
+  return request.headers.get("sec-fetch-site") !== "cross-site";
+}
+
 export async function GET() {
   const result = await tenant(async (client, workspaceId) => {
     const row = await client.query(
@@ -29,6 +38,10 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  if (!sameOrigin(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  }
   let body: any;
   try {
     const raw = await request.text();
