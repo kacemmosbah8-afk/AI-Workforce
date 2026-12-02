@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { assertPlanFeature } from "@/lib/usage";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -19,14 +20,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  let body: any;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 3000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  const body = await readJsonObject(request, 3_000);
+  if (!body) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
   const id = typeof body?.agent_id === "string" ? body.agent_id.trim() : "";
   const retellId = typeof body?.retell_agent_id === "string" ? body.retell_agent_id.trim() : "";
   const from = typeof body?.from_number === "string" ? body.from_number.trim() : "";
