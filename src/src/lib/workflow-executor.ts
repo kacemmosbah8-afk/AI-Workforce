@@ -13,17 +13,17 @@ export function evaluateWorkflowCondition(context: Record<string, any>, conditio
     case "not_equals": return String(actual ?? "") !== String(expected ?? "");
     case "contains": return Array.isArray(actual) ? actual.some((item) => String(item) === String(expected)) : typeof actual === "string" && actual.includes(String(expected ?? ""));
     case "not_contains": return Array.isArray(actual) ? !actual.some((item) => String(item) === String(expected)) : typeof actual === "string" && !actual.includes(String(expected ?? ""));
-    case "greater_than": return Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) > Number(expected);
-    case "greater_or_equal": return Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) >= Number(expected);
-    case "less_than": return Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) < Number(expected);
-    case "less_or_equal": return Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) <= Number(expected);
+    case "greater_than": return actual !== undefined && actual !== null && expected !== undefined && expected !== null && Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) > Number(expected);
+    case "greater_or_equal": return actual !== undefined && actual !== null && expected !== undefined && expected !== null && Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) >= Number(expected);
+    case "less_than": return actual !== undefined && actual !== null && expected !== undefined && expected !== null && Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) < Number(expected);
+    case "less_or_equal": return actual !== undefined && actual !== null && expected !== undefined && expected !== null && Number.isFinite(Number(actual)) && Number.isFinite(Number(expected)) && Number(actual) <= Number(expected);
     default: throw new Error("Unsupported workflow condition operator.");
   }
 }
 
 function renderWorkflowTemplate(value: unknown, context: Record<string, any>) {
   if (typeof value !== "string") return value;
-  return value.replace(/\\{\\{\\s*([a-zA-Z0-9_.]+)\\s*\\}\\}/g, (_match, path: string) => {
+  return value.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_match, path: string) => {
     const resolved = getContextValue(context, path);
     return resolved === undefined || resolved === null ? "" : String(resolved);
   }).slice(0, 4000);
