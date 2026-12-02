@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { tenant } from "@/lib/tenant";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -30,17 +31,10 @@ export async function POST(request: Request) {
   } else if (request.headers.get("sec-fetch-site") === "cross-site") {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   }
-  let body: any;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 8000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
+  const body = await readJsonObject(request, 8_000);
+  if (!body) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
 
-  if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some((key) => !["name", "phone", "email"].includes(key))) {
+  if (Object.keys(body).some((key) => !["name", "phone", "email"].includes(key))) {
     return Response.json({ error: "Provide only name, phone and email." }, { status: 400, headers });
   }
   const name = typeof body.name === "string" ? body.name.trim() : "";
