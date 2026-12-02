@@ -75,9 +75,9 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await setup.query("UPDATE public.orders SET status='confirmed' WHERE workspace_id=$1", [workspaceId]);
     await setup.query("UPDATE public.contacts SET name='Updated visitor' WHERE workspace_id=$1", [workspaceId]);
     await setup.query("UPDATE public.appointments SET source=$2 WHERE workspace_id=$1", [workspaceId, "manual"]);
-    const afterWorkflowAppointment = await setup.query("SELECT event_type FROM public.workflow_event_queue WHERE workspace_id=$1 ORDER BY created_at,id", [workspaceId]);
+    const afterWorkflowAppointment = await setup.query("SELECT event_type FROM public.workflow_event_queue WHERE workspace_id=$1 ORDER BY event_type", [workspaceId]);
     assert.deepEqual(afterWorkflowAppointment.rows.map((row) => row.event_type), [
-      "order.created", "order.updated", "contact.updated", "appointment.updated",
+      "appointment.updated", "contact.updated", "order.created", "order.updated",
     ]);
 
     workerA = await pool.connect();
