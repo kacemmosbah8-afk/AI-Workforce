@@ -57,11 +57,16 @@ export async function GET(request: Request) {
   const afterRaw=new URL(request.url).searchParams.get("after");
   const after=afterRaw?new Date(afterRaw):null;
   if(afterRaw&&(!after||!Number.isFinite(after.getTime()))) return Response.json({error:"Invalid message cursor."},{status:400,headers:cors(origin)});
-  const result=await pool.query(
-    "select * from public.read_public_webchat_messages($1,$2,$3,75)",
-    [tokenHash,origin,after],
-  );
-  return Response.json({messages:result.rows},{headers:cors(origin)});
+  try {
+    const result=await pool.query(
+      "select * from public.read_public_webchat_messages($1,$2,$3,75)",
+      [tokenHash,origin,after],
+    );
+    return Response.json({messages:result.rows},{headers:cors(origin)});
+  } catch(error) {
+    if(rateLimited(error))return Response.json({error:"You are refreshing the chat too quickly."},{status:429,headers:cors(origin)});
+    return Response.json({error:"Could not load chat messages."},{status:503,headers:cors(origin)});
+  }
 }
 
 export async function POST(request: Request) {
