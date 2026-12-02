@@ -1,6 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { pool } from "@/lib/db";
-import { makeReply } from "@/lib/agent-runtime";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
