@@ -11,7 +11,7 @@ type KnowledgeSource = {
   has_file: boolean;
   chunk_count: number;
   created_at: string;
-  metadata: { file_name?: string; size_bytes?: number; character_count?: number };
+  metadata: { file_name?: string; size_bytes?: number; character_count?: number; website_page_count?: number; website_source_urls?: string[] };
 };
 
 export default function AgentKnowledgePanel({ employeeId }: { employeeId: string }) {
