@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
+
+test("event workflow migration enqueues inserts and claims events once across workers", {
+  skip: !databaseUrl,
+}, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 5000 });
+  const setup = await pool.connect();
+  let workerA;
+  let workerB;
+  try {
+    await setup.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
+    await setup.query(`DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
+        EXECUTE 'CREATE ROLE aiw_app NOLOGIN';
+      END IF;
+    END $$;`);
+    await setup.query(`
+      CREATE TABLE public.workflows (
+        id uuid PRIMARY KEY,
+        workspace_id uuid NOT NULL,
+        name text NOT NULL,
+        description text,
+        trigger_type text NOT NULL DEFAULT 'manual',
+        enabled boolean NOT NULL DEFAULT false,
+        definition jsonb NOT NULL DEFAULT '{}'::jsonb,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE public.workflow_runs (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid NOT NULL,
+        workflow_id uuid NOT NULL,
+        status text NOT NULL,
+        input jsonb NOT NULL DEFAULT '{}'::jsonb,
+        output jsonb NOT NULL DEFAULT '[]'::jsonb,
+        error text,
+        started_at timestamptz,
+        finished_at timestamptz,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE public.orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
+      CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, source text);
+      CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
+    `);
+
+    const scheduler = await readFile(new URL("../../migrations/20261210_workflow_scheduler.sql", import.meta.url), "utf8");
+    await setup.query(scheduler);
+    const migration = await readFile(new URL("../../migrations/20261211_workflow_events.sql", import.meta.url), "utf8");
+    await setup.query(migration);
+
+    const workspaceId = "10000000-0000-4000-8000-000000000001";
+    const workflowId = "20000000-0000-4000-8000-000000000001";
+    await setup.query(
+      `INSERT INTO public.workflows(id,workspace_id,name,trigger_type,enabled,definition,event_type)
+       VALUES($1,$2,'Order follow-up','event',true,'{"steps":[{"type":"create_task","title":"Follow up"}]}'::jsonb,'order.created')`,
+      [workflowId, workspaceId],
+    );
+    await setup.query("INSERT INTO public.orders(workspace_id) VALUES($1)", [workspaceId]);
+
+    const queued = await setup.query(
+      "SELECT id,event_type,payload FROM public.workflow_event_queue WHERE workspace_id=$1",
+      [workspaceId],
+    );
+    assert.equal(queued.rows.length, 1);
+    assert.equal(queued.rows[0].event_type, "order.created");
+    assert.ok(queued.rows[0].payload.record_id);
+    await setup.query("INSERT INTO public.appointments(workspace_id,source) VALUES($1,$2)", [workspaceId, "workflow"]);
+    const afterWorkflowAppointment = await setup.query("SELECT count(*)::int AS count FROM public.workflow_event_queue WHERE workspace_id=$1", [workspaceId]);
+    assert.equal(afterWorkflowAppointment.rows[0].count, 1);
+
+    workerA = await pool.connect();
+    workerB = await pool.connect();
+    await workerA.query("BEGIN");
+    await workerA.query("SET ROLE aiw_app");
+    await workerB.query("SET ROLE aiw_app");
+    const first = await workerA.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
+    assert.equal(first.rows.length, 1);
+    const concurrent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
+    assert.equal(concurrent.rows.length, 0);
+    await workerA.query("COMMIT");
+    const subsequent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
+    assert.equal(subsequent.rows.length, 1);
+
+    const eventId = queued.rows[0].id;
+    await setup.query(
+      "INSERT INTO public.workflow_runs(workspace_id,workflow_id,event_id,status) VALUES($1,$2,$3,'completed')",
+      [workspaceId, workflowId, eventId],
+    );
+    await assert.rejects(
+      () => setup.query(
+        "INSERT INTO public.workflow_runs(workspace_id,workflow_id,event_id,status) VALUES($1,$2,$3,'completed')",
+        [workspaceId, workflowId, eventId],
+      ),
+      (error) => error.code === "23505",
+    );
+
+    const privileges = await setup.query(`
+      SELECT NOT EXISTS (
+        SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) a
+        WHERE p.oid='public.claim_due_workflow_events(integer)'::regprocedure
+          AND a.grantee=0 AND a.privilege_type='EXECUTE'
+      ) AS public_execute,
+      has_function_privilege('aiw_app','public.claim_due_workflow_events(integer)','EXECUTE') AS app_execute
+    `);
+    assert.deepEqual(privileges.rows[0], { public_execute: true, app_execute: true });
+  } catch (error) {
+    if (workerA) await workerA.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    workerA?.release();
+    workerB?.release();
+    setup.release();
+    await pool.end();
+  }
+});

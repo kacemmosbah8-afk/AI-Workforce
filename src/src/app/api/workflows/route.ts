@@ -1,1 +1,142 @@
-import{tenant}from"@/lib/tenant";export async function GET(){const x=await tenant(async(c:any,w:string)=>{const a=await c.query("select * from workflows where workspace_id=$1 order by created_at desc",[w]);const b=await c.query("select * from workflow_runs where workspace_id=$1 order by created_at desc limit 20",[w]);return{workflows:a.rows,runs:b.rows}});return x===null?Response.json({error:"Unauthorized"},{status:401}):Response.json(x)}export async function POST(req:Request){const b=await req.json(),name=String(b.name||"").trim(),steps=Array.isArray(b.definition?.steps)?b.definition.steps:[];const valid=steps.length<=10&&steps.every((s:any)=>s.type==="create_task"?String(s.title||"").trim().length>0:s.type==="create_appointment"?Boolean(s.customer_name&&s.service_name&&s.starts_at&&s.ends_at&&new Date(s.ends_at)>new Date(s.starts_at)):false);if(!name||!valid)return Response.json({error:"A workflow needs a name and up to 10 supported task or appointment steps"},{status:400});const x=await tenant(async(c:any,w:string)=>(await c.query("insert into workflows(workspace_id,name,description,trigger_type,enabled,definition) values($1,$2,$3,$4,$5,$6) returning *",[w,name,b.description||null,b.trigger_type||"manual",Boolean(b.enabled),JSON.stringify({steps})])).rows[0]);return x===null?Response.json({error:"Unauthorized"},{status:401}):Response.json({workflow:x},{status:201})}
+import { tenant } from "@/lib/tenant";
+import { assertWorkflowCountLimit, PlanLimitError } from "@/lib/usage";
+import { isJsonRequest, isSameOriginRequest } from "@/lib/request-security";
+
+export const runtime = "nodejs";
+const headers = { "Cache-Control": "private, no-store" };
+const priorities = new Set(["low", "normal", "high", "urgent"]);
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function GET() {
+  const result = await tenant(async (client, workspaceId) => {
+    const [workflows, runs] = await Promise.all([
+      client.query("select * from public.workflows where workspace_id=$1 order by created_at desc", [workspaceId]),
+      client.query("select r.*,w.name as workflow_name from public.workflow_runs r left join public.workflows w on w.workspace_id=r.workspace_id and w.id=r.workflow_id where r.workspace_id=$1 order by r.created_at desc limit 30", [workspaceId]),
+    ]);
+    return { workflows: workflows.rows, runs: runs.rows };
+  });
+  return result === null
+    ? Response.json({ error: "Unauthorized" }, { status: 401, headers })
+    : Response.json(result, { headers });
+}
+
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  let body: any;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 24000) return Response.json({ error: "Workflow definition is too large." }, { status: 413, headers });
+    body = JSON.parse(raw);
+  } catch {
+    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
+  }
+
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const description = typeof body?.description === "string" ? body.description.trim() : "";
+  const triggerType = body?.trigger_type || "manual";
+  const steps = Array.isArray(body?.definition?.steps) ? body.definition.steps : [];
+  if (!name || name.length > 120 || description.length > 1000) {
+    return Response.json({ error: "Workflow name is required and must be 120 characters or fewer." }, { status: 400, headers });
+  }
+  if (!["manual", "scheduled", "event"].includes(triggerType)) {
+    return Response.json({ error: "Unsupported trigger type." }, { status: 400, headers });
+  }
+  const eventType = triggerType === "event" ? body?.event_type : null;
+  if (triggerType === "event" && !["order.created", "appointment.created", "contact.created"].includes(eventType)) {
+    return Response.json({ error: "Choose a supported event trigger." }, { status: 400, headers });
+  }
+  let scheduleFrequency: string | null = null;
+  let scheduleTimezone = "UTC";
+  let nextRunAt: string | null = null;
+  if (triggerType === "scheduled") {
+    scheduleFrequency = body?.schedule_frequency;
+    scheduleTimezone = typeof body?.schedule_timezone === "string" ? body.schedule_timezone : "UTC";
+    if (!scheduleTimezone || scheduleTimezone.length > 80) return Response.json({ error: "Invalid schedule timezone." }, { status: 400, headers });
+    const scheduledStart = new Date(body?.schedule_start_at);
+    try { new Intl.DateTimeFormat("en-US", { timeZone: scheduleTimezone }); }
+    catch { return Response.json({ error: "Invalid schedule timezone." }, { status: 400, headers }); }
+    if (!["hourly", "daily", "weekly"].includes(scheduleFrequency || "") ||
+        !Number.isFinite(scheduledStart.getTime()) ||
+        scheduledStart.getTime() < Date.now() + 60_000 ||
+        scheduledStart.getTime() > Date.now() + 366 * 24 * 60 * 60 * 1000) {
+      return Response.json({ error: "Scheduled workflows need an hourly, daily or weekly frequency and a start time at least one minute in the future, within one year." }, { status: 400, headers });
+    }
+    nextRunAt = scheduledStart.toISOString();
+  }
+  if (steps.length < 1 || steps.length > 10) {
+    return Response.json({ error: "A workflow must contain between 1 and 10 steps." }, { status: 400, headers });
+  }
+
+  const normalized: any[] = [];
+  for (const step of steps) {
+    if (!step || typeof step !== "object" || Array.isArray(step)) {
+      return Response.json({ error: "Every workflow step must be an object." }, { status: 400, headers });
+    }
+    if (step.type === "create_task") {
+      const title = typeof step.title === "string" ? step.title.trim() : "";
+      const priority = step.priority || "normal";
+      if (!title || title.length > 160 || !priorities.has(priority)) {
+        return Response.json({ error: "Task steps need a title and valid priority." }, { status: 400, headers });
+      }
+      const dueAt = step.due_at || null;
+      if (dueAt && (typeof dueAt !== "string" || !Number.isFinite(Date.parse(dueAt)))) {
+        return Response.json({ error: "Task due date is invalid." }, { status: 400, headers });
+      }
+      normalized.push({ type: "create_task", title, description: String(step.description || "").slice(0, 2000), priority, due_at: dueAt });
+      continue;
+    }
+    if (step.type === "create_appointment") {
+      const customerName = typeof step.customer_name === "string" ? step.customer_name.trim() : "";
+      const serviceName = typeof step.service_name === "string" ? step.service_name.trim() : "";
+      const startsAt = new Date(step.starts_at);
+      const endsAt = new Date(step.ends_at);
+      if (!customerName || customerName.length > 120 || !serviceName || serviceName.length > 160 ||
+          !Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) {
+        return Response.json({ error: "Appointment steps need a customer, service and valid time range." }, { status: 400, headers });
+      }
+      normalized.push({
+        type: "create_appointment",
+        customer_name: customerName,
+        customer_phone: typeof step.customer_phone === "string" ? step.customer_phone.slice(0, 24) : null,
+        service_name: serviceName,
+        starts_at: startsAt.toISOString(),
+        ends_at: endsAt.toISOString(),
+        timezone: typeof step.timezone === "string" ? step.timezone.slice(0, 80) : "UTC",
+      });
+      continue;
+    }
+    return Response.json({ error: "Unsupported workflow step type." }, { status: 400, headers });
+  }
+
+  let result: any;
+  try {
+    result = await tenant(async (client, workspaceId) => {
+    const member = await client.query(
+      `select role from public.workspace_members
+        where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active'
+        limit 1`,
+      [workspaceId],
+    );
+    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
+    await assertWorkflowCountLimit(client, workspaceId);
+    const inserted = await client.query(
+      `insert into public.workflows
+        (workspace_id,name,description,trigger_type,enabled,definition,schedule_frequency,schedule_timezone,next_run_at,event_type)
+       values ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10)
+       returning *`,
+      [workspaceId, name, description || null, triggerType, body.enabled === true, JSON.stringify({ steps: normalized }), scheduleFrequency, scheduleTimezone, nextRunAt, eventType],
+    );
+    return { workflow: inserted.rows[0] };
+    });
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402, headers });
+    }
+    throw error;
+  }
+
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can create automations." }, { status: 403, headers });
+  return Response.json({ workflow: result.workflow }, { status: 201, headers });
+}
