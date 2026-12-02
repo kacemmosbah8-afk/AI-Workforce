@@ -73,6 +73,7 @@ test("event workflow migration enqueues inserts and claims events once across wo
     assert.ok(queued.rows[0].payload.record_id);
     await setup.query("INSERT INTO public.appointments(workspace_id,source) VALUES($1,$2)", [workspaceId, "workflow"]);
     await setup.query("UPDATE public.orders SET status='confirmed' WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("INSERT INTO public.contacts(workspace_id) VALUES($1)", [workspaceId]);
     await setup.query("UPDATE public.contacts SET name='Updated visitor' WHERE workspace_id=$1", [workspaceId]);
     await setup.query("UPDATE public.appointments SET source=$2 WHERE workspace_id=$1", [workspaceId, "manual"]);
     const afterWorkflowAppointment = await setup.query("SELECT event_type FROM public.workflow_event_queue WHERE workspace_id=$1 ORDER BY event_type", [workspaceId]);
