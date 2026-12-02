@@ -242,7 +242,7 @@ export async function fetchWebsiteKnowledge(input: string) {
         if (link.origin !== allowedOrigin || !["https:"].includes(link.protocol)) continue;
         link.hash = "";
         link.search = "";
-        if (/\.(?:pdf|png|jpe?g|gif|svg|webp|zip|mp4|mp3|css|js|xml|ico)(?:$|\\?)/i.test(link.pathname)) continue;
+        if (/\.(?:pdf|png|jpe?g|gif|svg|webp|zip|mp4|mp3|css|js|xml|ico)(?:$|\?)/i.test(link.pathname)) continue;
         if (!visited.has(link.toString())) queue.push(link);
       } catch {
         // Ignore malformed or non-HTTP links from untrusted page markup.
