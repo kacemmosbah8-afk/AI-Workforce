@@ -23,6 +23,25 @@ $$;
 ALTER TABLE public.contacts
   VALIDATE CONSTRAINT contacts_lifecycle_stage_check;
 
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname='contacts_workspace_assigned_user_fk'
+       AND conrelid='public.contacts'::regclass
+  ) THEN
+    ALTER TABLE public.contacts
+      ADD CONSTRAINT contacts_workspace_assigned_user_fk
+      FOREIGN KEY (workspace_id,assigned_user_id)
+      REFERENCES public.workspace_members(workspace_id,user_id)
+      ON DELETE SET NULL (assigned_user_id) NOT VALID;
+  END IF;
+END;
+$;
+
+ALTER TABLE public.contacts
+  VALIDATE CONSTRAINT contacts_workspace_assigned_user_fk;
+
 CREATE INDEX IF NOT EXISTS idx_contacts_workspace_stage_updated
   ON public.contacts(workspace_id,lifecycle_stage,updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_contacts_workspace_assignee
