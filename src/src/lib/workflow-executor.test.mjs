@@ -103,7 +103,7 @@ test("workflow conditions evaluate nested event values with safe operators", () 
   assert.equal(evaluateWorkflowCondition(context, { field: "payload.product_name", operator: "contains", value: "bay" }), true);
   assert.equal(evaluateWorkflowCondition(context, { field: "payload.tags", operator: "contains", value: "restock" }), true);
   assert.equal(evaluateWorkflowCondition(context, { field: "payload.missing", operator: "exists" }), false);
-  assert.throws(() => evaluateWorkflowCondition(context, { field: "payload.__proto__", operator: "exists" }), /Unsupported workflow condition operator/);
+  assert.equal(evaluateWorkflowCondition(context, { field: "payload.__proto__", operator: "exists" }), false);
 });
 
 test("workflow condition branches run the matching tenant-scoped actions and render event templates", async () => {
