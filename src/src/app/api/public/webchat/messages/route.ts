@@ -115,20 +115,37 @@ export async function POST(request: Request) {
           await client.query("COMMIT");
           replyStatus="pending";
         } else {
-        const reply=await makeReply(client,event.workspace_id,event.agent_id,content,event.message_id,event.conversation_id,event.contact_id);
-        if(reply) {
-          await client.query(
-            "insert into public.messages(workspace_id,conversation_id,direction,sender_type,content,status) values($1,$2,'outbound','agent',$3,'sent')",
-            [event.workspace_id,event.conversation_id,reply],
+          const state=await client.query(
+            `select co.status,a.status as agent_status
+               from public.conversations co
+               join public.agents a on a.workspace_id=co.workspace_id and a.id=$3 and a.deleted_at is null
+              where co.workspace_id=$1 and co.id=$2
+              for update of co`,
+            [event.workspace_id,event.conversation_id,event.agent_id],
           );
-          await client.query("update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",[event.workspace_id,event.conversation_id]);
-        }
-        await client.query(
-          "update public.webchat_reply_queue set status='completed',locked_until=null,last_error=null,updated_at=now() where workspace_id=$1 and id=$2",
-          [event.workspace_id,queue.rows[0].id],
-        );
-        await client.query("COMMIT");
-        replyStatus="responded";
+          if(!state.rows[0]||state.rows[0].status!=="open"||state.rows[0].agent_status!=="active") {
+            await client.query(
+              "update public.webchat_reply_queue set status='completed',locked_until=null,last_error='conversation_not_eligible',updated_at=now() where workspace_id=$1 and id=$2",
+              [event.workspace_id,queue.rows[0].id],
+            );
+            await client.query("COMMIT");
+            replyStatus="received";
+          } else {
+            const reply=await makeReply(client,event.workspace_id,event.agent_id,content,event.message_id,event.conversation_id,event.contact_id);
+            if(reply) {
+              await client.query(
+                "insert into public.messages(workspace_id,conversation_id,direction,sender_type,content,status) values($1,$2,'outbound','agent',$3,'sent')",
+                [event.workspace_id,event.conversation_id,reply],
+              );
+              await client.query("update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",[event.workspace_id,event.conversation_id]);
+            }
+            await client.query(
+              "update public.webchat_reply_queue set status='completed',locked_until=null,last_error=null,updated_at=now() where workspace_id=$1 and id=$2",
+              [event.workspace_id,queue.rows[0].id],
+            );
+            await client.query("COMMIT");
+            replyStatus="responded";
+          }
         }
       } catch {
         await client.query("ROLLBACK").catch(()=>undefined);
