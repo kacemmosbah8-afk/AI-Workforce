@@ -52,6 +52,8 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await setup.query(scheduler);
     const migration = await readFile(new URL("../../migrations/20261211_workflow_events.sql", import.meta.url), "utf8");
     await setup.query(migration);
+    const updateEvents = await readFile(new URL("../../migrations/20261217_workflow_update_events.sql", import.meta.url), "utf8");
+    await setup.query(updateEvents);
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const workflowId = "20000000-0000-4000-8000-000000000001";
@@ -70,8 +72,13 @@ test("event workflow migration enqueues inserts and claims events once across wo
     assert.equal(queued.rows[0].event_type, "order.created");
     assert.ok(queued.rows[0].payload.record_id);
     await setup.query("INSERT INTO public.appointments(workspace_id,source) VALUES($1,$2)", [workspaceId, "workflow"]);
-    const afterWorkflowAppointment = await setup.query("SELECT count(*)::int AS count FROM public.workflow_event_queue WHERE workspace_id=$1", [workspaceId]);
-    assert.equal(afterWorkflowAppointment.rows[0].count, 1);
+    await setup.query("UPDATE public.orders SET workspace_id=workspace_id WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("UPDATE public.contacts SET workspace_id=workspace_id WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("UPDATE public.appointments SET source=$2 WHERE workspace_id=$1", [workspaceId, "manual"]);
+    const afterWorkflowAppointment = await setup.query("SELECT event_type FROM public.workflow_event_queue WHERE workspace_id=$1 ORDER BY created_at,id", [workspaceId]);
+    assert.deepEqual(afterWorkflowAppointment.rows.map((row) => row.event_type), [
+      "order.created", "order.updated", "contact.updated", "appointment.updated",
+    ]);
 
     workerA = await pool.connect();
     workerB = await pool.connect();
@@ -79,12 +86,12 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await workerA.query("SET ROLE aiw_app");
     await workerB.query("SET ROLE aiw_app");
     const first = await workerA.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
-    assert.equal(first.rows.length, 1);
+    assert.equal(first.rows.length, 4);
     const concurrent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
     assert.equal(concurrent.rows.length, 0);
     await workerA.query("COMMIT");
     const subsequent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
-    assert.equal(subsequent.rows.length, 1);
+    assert.equal(subsequent.rows.length, 4);
 
     const eventId = queued.rows[0].id;
     await setup.query(
