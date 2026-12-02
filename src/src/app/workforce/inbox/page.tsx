@@ -151,6 +151,7 @@ export default function InboxPage() {
         <nav className="side-nav">
           <a href="/workforce"><span>▦</span> Overview</a>
           <a className="active" href="/workforce/inbox"><span>▤</span> Inbox</a>
+          <a href="/workforce/live-chat"><span>▣</span> Live Chat</a>
           <a href="/workforce/handoffs"><span>↗</span> Human handoffs</a>
           <a href="/workforce#employees"><span>◈</span> AI employees</a>
           <a href="/workforce/reports"><span>▥</span> Reports</a>
