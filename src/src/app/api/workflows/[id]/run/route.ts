@@ -1,6 +1,7 @@
 import { tenant } from "@/lib/tenant";
 import { assertPlanFeature, assertPlanLimit, PlanLimitError, recordUsage } from "@/lib/usage";
 import { executeWorkflowSteps } from "@/lib/workflow-executor";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -25,15 +26,8 @@ export async function POST(
   } else if (req.headers.get("sec-fetch-site") === "cross-site") {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   }
-  let input: any = {};
-  try {
-    const raw = await req.text();
-    if (new TextEncoder().encode(raw).byteLength > 16000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    input = JSON.parse(raw);
-    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("JSON object required");
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
+  const input = await readJsonObject(req, 16_000);
+  if (!input) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
 
   let result: any;
   try {
