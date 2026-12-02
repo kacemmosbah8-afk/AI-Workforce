@@ -45,6 +45,13 @@ test("event workflow migration enqueues inserts and claims events once across wo
       );
       CREATE TABLE public.orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, status text DEFAULT 'new');
       CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, source text);
+      CREATE TABLE public.workspace_members (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        workspace_id uuid NOT NULL,
+        user_id uuid NOT NULL,
+        status text NOT NULL DEFAULT 'active',
+        UNIQUE(workspace_id,user_id)
+      );
       CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, name text DEFAULT 'Visitor', updated_at timestamptz NOT NULL DEFAULT now());
     `);
 
