@@ -68,8 +68,9 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
-DECLARE matched_session public.webchat_sessions%ROWTYPE;
-DECLARE matched_agent uuid;
+DECLARE
+  matched_session public.webchat_sessions%ROWTYPE;
+  matched_agent uuid;
 BEGIN
   IF NEW.direction<>'inbound' OR NEW.sender_type<>'contact'
      OR NEW.metadata->>'channel' IS DISTINCT FROM 'webchat' THEN RETURN NEW; END IF;
