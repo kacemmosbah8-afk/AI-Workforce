@@ -134,7 +134,7 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
             </select>
           </label>
         </div>
-        {sourceType === "website" && <label>Website URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} maxLength={2048} placeholder="https://example.com/products" required/><small>Imports one public HTTPS page (up to 2 MB). Private networks and unsafe redirects are blocked.</small></label>}
+        {sourceType === "website" && <label>Website URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} maxLength={2048} placeholder="https://example.com/products" required/><small>Imports up to 10 public HTTPS pages on the same domain (5 MB total). Private networks and unsafe redirects are blocked.</small></label>}
         {sourceType !== "website" && <label className="agent-knowledge-file">
           <span>Document upload</span>
           <input
