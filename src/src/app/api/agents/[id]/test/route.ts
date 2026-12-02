@@ -66,19 +66,18 @@ function parseEvaluation(raw: string): { score: number; passed: boolean; summary
 
 export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 4096) return Response.json({ error: "Test request is too large." }, { status: 413 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415 });
+  const requestBody = await readJsonObject(request, 4_096) as { scenario_id?: unknown; case_id?: unknown; language?: unknown; version_id?: unknown; suite_id?: unknown } | null;
+  if (!requestBody || Object.keys(requestBody).some((key) => !["scenario_id","case_id","language","version_id","suite_id"].includes(key))) {
     return Response.json({ error: "Choose a valid test scenario or custom test case." }, { status: 400 });
   }
-  const requestBody = body as { scenario_id?: unknown; case_id?: unknown; language?: unknown; version_id?: unknown; suite_id?: unknown };
   const hasScenario = typeof requestBody.scenario_id === "string";
   const hasCase = typeof requestBody.case_id === "string";
   if (hasCase && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.case_id as string)) return Response.json({ error: "Invalid custom test case ID." }, { status: 400 });
   if (hasScenario === hasCase) return Response.json({ error: "Choose exactly one built-in scenario or custom test case." }, { status: 400 });
-  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (requestBody.version_id !== undefined && (typeof requestBody.version_id !== "string" || !uuidPattern.test(requestBody.version_id))) return Response.json({ error: "Invalid employee version." }, { status: 400 });
   if (requestBody.suite_id !== undefined && (typeof requestBody.suite_id !== "string" || !uuidPattern.test(requestBody.suite_id))) return Response.json({ error: "Invalid test suite." }, { status: 400 });
   const language = requestBody.language === undefined ? "en" : requestBody.language;
