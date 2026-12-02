@@ -191,8 +191,8 @@ BEGIN
   END IF;
 
   PERFORM pg_advisory_xact_lock(hashtext(s.id::text),hashtext(p_client_message_id));
-  SELECT message_id INTO prior FROM public.webchat_message_receipts
-   WHERE session_id=s.id AND client_message_id=p_client_message_id;
+  SELECT receipt.message_id INTO prior FROM public.webchat_message_receipts AS receipt
+   WHERE receipt.session_id=s.id AND receipt.client_message_id=p_client_message_id;
   IF prior IS NOT NULL THEN
     RETURN QUERY SELECT s.workspace_id,cfg.agent_id,s.conversation_id,s.contact_id,prior,false,
       (SELECT wm.user_id FROM public.workspace_members wm WHERE wm.workspace_id=s.workspace_id AND wm.role='owner' AND wm.status='active' ORDER BY wm.created_at NULLS LAST LIMIT 1);
