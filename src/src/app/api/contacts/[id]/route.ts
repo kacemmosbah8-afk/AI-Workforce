@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -23,16 +24,8 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   }
 
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 2000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid contact update." }, { status: 400, headers });
-  const input = body as Record<string, unknown>;
+  const input = await readJsonObject(request, 2_000);
+  if (!input) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
   const keys = Object.keys(input);
   if (!keys.length || keys.some((key) => !["lifecycle_stage", "assigned_user_id"].includes(key))) {
     return Response.json({ error: "Only lifecycle_stage and assigned_user_id can be updated." }, { status: 400, headers });
