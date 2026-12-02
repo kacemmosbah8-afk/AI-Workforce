@@ -208,11 +208,15 @@ CREATE OR REPLACE FUNCTION public.read_public_webchat_messages(
   p_visitor_token_hash text,p_origin text,p_after timestamptz,p_limit integer DEFAULT 50
 )
 RETURNS TABLE(id uuid,direction text,sender_type text,content text,status text,created_at timestamptz,client_message_id text)
-LANGUAGE sql
-STABLE
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
+BEGIN
+  IF NOT public.consume_webchat_rate_limit(p_visitor_token_hash,60) THEN
+    RAISE EXCEPTION 'rate_limited' USING ERRCODE='P0001';
+  END IF;
+  RETURN QUERY
   SELECT m.id,m.direction,m.sender_type,m.content,m.status,m.created_at,m.metadata->>'client_message_id'
     FROM public.webchat_sessions s
     JOIN public.webchat_configs c ON c.workspace_id=s.workspace_id AND c.id=s.config_id
@@ -223,18 +227,23 @@ AS $fn$
      AND m.direction IN ('inbound','outbound','system')
      AND (p_after IS NULL OR m.created_at>p_after)
    ORDER BY m.created_at,m.id
-   LIMIT greatest(1,least(coalesce(p_limit,50),100))
+   LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END;
 $fn$;
 
 CREATE OR REPLACE FUNCTION public.get_public_webchat_status(
   p_visitor_token_hash text,p_origin text
 )
 RETURNS TABLE(conversation_status text,handoff_active boolean)
-LANGUAGE sql
-STABLE
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
+BEGIN
+  IF NOT public.consume_webchat_rate_limit(p_visitor_token_hash,60) THEN
+    RAISE EXCEPTION 'rate_limited' USING ERRCODE='P0001';
+  END IF;
+  RETURN QUERY
   SELECT co.status,(co.status='handed_off')
     FROM public.webchat_sessions s
     JOIN public.webchat_configs c ON c.workspace_id=s.workspace_id AND c.id=s.config_id
@@ -242,7 +251,8 @@ AS $fn$
    WHERE s.visitor_token_hash=p_visitor_token_hash AND s.status='active'
      AND s.expires_at>now() AND c.is_enabled=true
      AND s.origin=p_origin AND p_origin=ANY(c.allowed_origins)
-   LIMIT 1
+   LIMIT 1;
+END;
 $fn$;
 
 REVOKE ALL ON FUNCTION public.consume_webchat_rate_limit(text,integer) FROM PUBLIC;
