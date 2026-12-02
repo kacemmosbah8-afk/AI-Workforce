@@ -110,6 +110,15 @@ SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
 BEGIN
+  UPDATE public.webchat_sessions
+     SET status='expired'
+   WHERE status='active' AND expires_at<=clock_timestamp();
+  DELETE FROM public.webchat_sessions
+   WHERE status IN ('expired','closed','blocked')
+     AND expires_at<clock_timestamp()-interval '30 days';
+  DELETE FROM public.webchat_reply_queue
+   WHERE status IN ('completed','dead') AND updated_at<clock_timestamp()-interval '30 days';
+
   UPDATE public.webchat_reply_queue
      SET status='dead',locked_until=NULL,last_error='lease_expired_after_max_attempts',
          updated_at=clock_timestamp()
