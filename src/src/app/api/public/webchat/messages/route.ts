@@ -97,6 +97,19 @@ export async function POST(request: Request) {
           "select set_config('app.user_id',$1,true),set_config('app.workspace_id',$2,true)",
           [event.actor_user_id,event.workspace_id],
         );
+        const queue=await client.query(
+          `update public.webchat_reply_queue
+              set status='processing',attempt_count=attempt_count+1,
+                  locked_until=now()+interval '90 seconds',updated_at=now()
+            where workspace_id=$1 and message_id=$2 and status='queued'
+              and available_at<=now() and attempt_count<8
+            returning id`,
+          [event.workspace_id,event.message_id],
+        );
+        if(!queue.rows[0]) {
+          await client.query("COMMIT");
+          replyStatus="pending";
+        } else {
         const reply=await makeReply(client,event.workspace_id,event.agent_id,content,event.message_id,event.conversation_id,event.contact_id);
         if(reply) {
           await client.query(
@@ -105,8 +118,13 @@ export async function POST(request: Request) {
           );
           await client.query("update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",[event.workspace_id,event.conversation_id]);
         }
+        await client.query(
+          "update public.webchat_reply_queue set status='completed',locked_until=null,last_error=null,updated_at=now() where workspace_id=$1 and id=$2",
+          [event.workspace_id,queue.rows[0].id],
+        );
         await client.query("COMMIT");
         replyStatus="responded";
+        }
       } catch {
         await client.query("ROLLBACK").catch(()=>undefined);
         replyStatus="pending";
