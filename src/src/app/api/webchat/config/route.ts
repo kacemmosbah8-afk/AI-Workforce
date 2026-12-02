@@ -96,11 +96,12 @@ export async function POST(request: Request) {
       const updated = await client.query(
         `update public.webchat_configs
             set agent_id=$2,allowed_origins=$3,display_name=$4,welcome_message=$5,
-                accent_color=$6,launcher_position=$7,locale=$8,updated_at=now()
+                accent_color=$6,launcher_position=$7,locale=$8,
+                is_enabled=CASE WHEN $9='active' THEN is_enabled ELSE false END,updated_at=now()
           where workspace_id=$1
           returning id,agent_id,public_key_prefix,allowed_origins,display_name,welcome_message,
                     accent_color,launcher_position,locale,is_enabled`,
-        [workspaceId,agentId,origins,displayName,welcome,color,position,locale],
+        [workspaceId,agentId,origins,displayName,welcome,color,position,locale,agent.rows[0].status],
       );
       return { config: updated.rows[0], public_key: null };
     }
