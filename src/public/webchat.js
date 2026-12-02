@@ -18,7 +18,7 @@
     style.textContent = `
       :host{all:initial;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#20312d}
       *{box-sizing:border-box}
-      .launcher{position:fixed;z-index:2147483000;bottom:22px;right:22px;border:0;border-radius:999px;padding:0 19px;height:56px;background:#244c3c;color:#fff;box-shadow:0 8px 28px #10291f38;font:600 14px inherit;cursor:pointer;display:flex;align-items:center;gap:10px}
+      .launcher{position:fixed;z-index:2147483000;bottom:22px;right:22px;border:0;border-radius:999px;padding:0 19px;height:56px;background:#244c3c;color:#fff;box-shadow:0 8px 28px #10291f38;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:10px}
       .launcher.left{right:auto;left:22px}
       .launcher-mark{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#ffffff22;font-size:16px}
       .panel{position:fixed;z-index:2147483000;right:22px;bottom:90px;width:min(370px,calc(100vw - 28px));height:min(560px,calc(100vh - 120px));background:#fff;border:1px solid #e5ebe7;border-radius:18px;box-shadow:0 18px 60px #14281f30;display:none;overflow:hidden}
@@ -34,7 +34,7 @@
       .bubble.mine{align-self:flex-end;background:var(--accent,#315b4c);border-color:var(--accent,#315b4c);color:white;border-radius:13px 4px 13px 13px}
       .bubble.system{align-self:center;background:#eef2ef;color:#617168;border:0;font-size:11px;text-align:center}
       .composer{display:flex;gap:8px;padding:12px;border-top:1px solid #edf0ed;background:#fff}
-      .composer textarea{flex:1;min-width:0;max-height:92px;resize:none;border:1px solid #e1e8e3;border-radius:11px;padding:10px 11px;outline:none;font:13px inherit;color:#253630}
+      .composer textarea{flex:1;min-width:0;max-height:92px;resize:none;border:1px solid #e1e8e3;border-radius:11px;padding:10px 11px;outline:none;font-family:inherit;font-size:13px;color:#253630}
       .composer textarea:focus{border-color:var(--accent,#315b4c)}
       .send{width:42px;height:42px;align-self:flex-end;border:0;border-radius:11px;background:var(--accent,#315b4c);color:#fff;font-size:17px;cursor:pointer}
       .send:disabled{opacity:.45;cursor:wait}
@@ -60,7 +60,7 @@
     var textarea = panel.querySelector("textarea");
     var sendButton = panel.querySelector(".send");
     var errorEl = panel.querySelector(".error");
-    var config = null, token = "", lastSeen = null, known = Object.create(null), pollTimer = null;
+    var config = null, token = "", lastSeen = null, known = Object.create(null), knownClientIds = Object.create(null), pollTimer = null;
 
     function showError(message) { errorEl.textContent = message; errorEl.style.display = message ? "block" : "none"; }
     function addMessage(message) {
@@ -99,7 +99,7 @@
       var left = config.launcher_position === "left";
       launcher.classList.toggle("left", left);
       panel.classList.toggle("left", left);
-      var rtl = config.locale === "ar";
+      var rtl = config.locale === "ar" || (config.locale === "auto" && /^ar/i.test(navigator.language || ""));
       panel.dir = rtl ? "rtl" : "auto";
       launcher.querySelector("span:last-child").textContent = rtl ? "تحدث معنا" : "Chat with us";
       panel.querySelector(".head-copy strong").textContent = config.display_name || "Support";
@@ -154,7 +154,7 @@
         var response = await request("/api/public/webchat/messages", {
           method: "POST",
           headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
-          body: JSON.stringify({ content: content, client_message_id: crypto.randomUUID().replace(/-/g, "") })
+          body: JSON.stringify({ content: content, client_message_id: clientMessageId })
         });
         var data = await response.json();
         if (!response.ok) throw new Error(data.error || "Message could not be sent.");
