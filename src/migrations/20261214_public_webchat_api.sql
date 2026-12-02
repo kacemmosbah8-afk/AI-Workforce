@@ -155,6 +155,7 @@ BEGIN
   SELECT * INTO cfg FROM public.webchat_configs
    WHERE id=s.config_id AND workspace_id=s.workspace_id AND is_enabled=true
      AND p_origin=s.origin AND p_origin=ANY(allowed_origins)
+     AND EXISTS (SELECT 1 FROM public.agents a WHERE a.workspace_id=s.workspace_id AND a.id=c.agent_id AND a.status='active' AND a.deleted_at IS NULL)
    LIMIT 1;
   IF NOT FOUND THEN RETURN; END IF;
   IF length(p_content)<1 OR length(p_content)>4000 OR p_client_message_id IS NULL
