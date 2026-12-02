@@ -8,20 +8,23 @@ export default function IntegrationsPage() {
   const [channels, setChannels] = useState<any[]>([]);
   const [retellConfigured, setRetellConfigured] = useState(false);
   const [voiceEmployees, setVoiceEmployees] = useState<any[]>([]);
+  const [providerStatus, setProviderStatus] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
-    const [integrationsResponse, retellResponse] = await Promise.all([
+    const [integrationsResponse, retellResponse, providerResponse] = await Promise.all([
       fetch("/api/integrations", { cache: "no-store" }),
       fetch("/api/integrations/retell", { cache: "no-store" }),
+      fetch("/api/admin/provider-status", { cache: "no-store" }),
     ]);
-    if ([integrationsResponse, retellResponse].some((response) => response.status === 401)) {
+    if ([integrationsResponse, retellResponse, providerResponse].some((response) => response.status === 401)) {
       window.location.href = "/auth/sign-in"; return;
     }
-    const [integrations, retell] = await Promise.all([
+    const [integrations, retell, providerReadiness] = await Promise.all([
       integrationsResponse.json(), retellResponse.json(),
+      providerResponse.ok ? providerResponse.json() : Promise.resolve(null),
     ]);
     if ([integrationsResponse, retellResponse].some((response) => !response.ok)) {
       throw new Error(integrations.error || retell.error || "Could not load integrations.");
@@ -29,6 +32,7 @@ export default function IntegrationsPage() {
     setChannels(integrations.channels || []);
     setRetellConfigured(retell.api_key_configured === true);
     setVoiceEmployees(retell.employees || []);
+    setProviderStatus(providerReadiness?.providers ? providerReadiness : null);
   }, []);
 
   useEffect(() => {
@@ -82,6 +86,17 @@ export default function IntegrationsPage() {
               <a className="secondary-button" href="/workforce/voice">View call history ↗</a>
             </article>
           </div>}
+          {providerStatus && <section className="provider-readiness-panel">
+            <div className="section-head"><div><div className="eyebrow">OWNER CONSOLE</div><h2>Platform provider readiness</h2><p>Environment readiness only. Secret values are never returned to the browser.</p></div><span className="provider-check-time">Checked {new Date(providerStatus.checked_at).toLocaleTimeString()}</span></div>
+            <div className="provider-readiness-grid">
+              {providerStatus.providers.map((provider: any) => <article className="provider-readiness-card" key={provider.key}>
+                <div className="provider-readiness-heading"><b>{provider.name}</b><span className={provider.configured ? "integration-status connected" : "integration-status"}>{provider.configured ? "Configured" : "Needs setup"}</span></div>
+                <p>{provider.note}</p>
+                {!!provider.missing.length && <div className="provider-missing-list"><small>Missing environment variables</small><div>{provider.missing.map((name: string) => <code key={name}>{name}</code>)}</div></div>}
+              </article>)}
+            </div>
+            <p className="provider-readiness-footnote">This check confirms that required environment variables exist. It does not prove provider approval, valid credentials, available credits, webhook delivery or successful live calls. Verify each integration in staging before enabling it for customers.</p>
+          </section>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
         </div>
       </section>
