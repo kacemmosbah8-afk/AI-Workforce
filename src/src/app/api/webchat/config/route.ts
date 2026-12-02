@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     );
     if (!agent.rows[0]) return { missing: true as const };
     const existing = await client.query(
-      "select id from public.webchat_configs where workspace_id=$1 limit 1",
+      "select id,channel_account_id from public.webchat_configs where workspace_id=$1 limit 1",
       [workspaceId],
     );
     if (existing.rows[0]) {
@@ -102,6 +102,17 @@ export async function POST(request: Request) {
           returning id,agent_id,public_key_prefix,allowed_origins,display_name,welcome_message,
                     accent_color,launcher_position,locale,is_enabled`,
         [workspaceId,agentId,origins,displayName,welcome,color,position,locale,agent.rows[0].status],
+      );
+      await client.query(
+        "update public.agent_channels set is_enabled=false where workspace_id=$1 and channel_account_id=$2 and agent_id<>$3",
+        [workspaceId,existing.rows[0].channel_account_id,agentId],
+      );
+      await client.query(
+        `insert into public.agent_channels(workspace_id,agent_id,channel_account_id,is_enabled,config)
+         values($1,$2,$3,true,$4::jsonb)
+         on conflict(workspace_id,agent_id,channel_account_id)
+         do update set is_enabled=true,config=excluded.config`,
+        [workspaceId,agentId,existing.rows[0].channel_account_id,JSON.stringify({source:"hosted_live_chat",webchat_config_id:updated.rows[0].id})],
       );
       return { config: updated.rows[0], public_key: null };
     }
@@ -124,6 +135,13 @@ export async function POST(request: Request) {
        returning id,agent_id,public_key_prefix,allowed_origins,display_name,welcome_message,
                  accent_color,launcher_position,locale,is_enabled`,
       [workspaceId,account.rows[0].id,agentId,publicKeyHash,prefix,origins,displayName,welcome,color,position,locale],
+    );
+    await client.query(
+      `insert into public.agent_channels(workspace_id,agent_id,channel_account_id,is_enabled,config)
+       values($1,$2,$3,true,$4::jsonb)
+       on conflict(workspace_id,agent_id,channel_account_id)
+       do update set is_enabled=true,config=excluded.config`,
+      [workspaceId,agentId,account.rows[0].id,JSON.stringify({source:"hosted_live_chat",webchat_config_id:created.rows[0].id})],
     );
     return { config: created.rows[0], public_key: publicKey };
   });
