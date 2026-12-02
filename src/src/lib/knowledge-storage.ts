@@ -95,7 +95,7 @@ export function splitKnowledgeText(value: string) {
   return chunks.slice(0, 500);
 }
 
-function isPublicIp(address: string) {
+function isPublicIp(address: string): boolean {
   const family = isIP(address);
   if (family === 4) {
     const [a,b,c,d] = address.split(".").map(Number);
