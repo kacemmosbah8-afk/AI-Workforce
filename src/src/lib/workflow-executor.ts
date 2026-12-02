@@ -23,7 +23,14 @@ export async function executeWorkflowSteps(
     if (step?.type === "create_appointment") {
       const start = new Date(step.starts_at);
       const end = new Date(step.ends_at);
-      if (!step.customer_name || !step.service_name ||
+      const customerName = typeof step.customer_name === "string" ? step.customer_name.trim() : "";
+      const serviceName = typeof step.service_name === "string" ? step.service_name.trim() : "";
+      const customerPhone = typeof step.customer_phone === "string" ? step.customer_phone.trim() : "";
+      const timezone = typeof step.timezone === "string" && step.timezone.trim() ? step.timezone.trim() : "UTC";
+      let validTimezone = true;
+      try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { validTimezone = false; }
+      if (!customerName || customerName.length > 120 || !serviceName || serviceName.length > 160 ||
+          customerPhone.length > 24 || !validTimezone ||
           !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
         throw new Error("Invalid appointment step.");
       }
@@ -34,7 +41,7 @@ export async function executeWorkflowSteps(
       if (overlap.rows.length) throw new Error("Appointment conflicts with an existing booking.");
       const row = await client.query(
         "insert into public.appointments(workspace_id,customer_name,customer_phone,service_name,starts_at,ends_at,timezone,status,source) values($1,$2,$3,$4,$5,$6,$7,'pending','workflow') returning id,customer_name,service_name,starts_at,ends_at,status",
-        [workspaceId, step.customer_name, step.customer_phone || null, step.service_name, start, end, step.timezone || "UTC"],
+        [workspaceId, customerName, customerPhone || null, serviceName, start, end, timezone],
       );
       output.push({ type: step.type, ...row.rows[0] });
       continue;
