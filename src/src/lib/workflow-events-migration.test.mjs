@@ -43,9 +43,9 @@ test("event workflow migration enqueues inserts and claims events once across wo
         finished_at timestamptz,
         created_at timestamptz NOT NULL DEFAULT now()
       );
-      CREATE TABLE public.orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
+      CREATE TABLE public.orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, status text DEFAULT 'new');
       CREATE TABLE public.appointments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, source text);
-      CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL);
+      CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, name text DEFAULT 'Visitor');
     `);
 
     const scheduler = await readFile(new URL("../../migrations/20261210_workflow_scheduler.sql", import.meta.url), "utf8");
@@ -72,8 +72,8 @@ test("event workflow migration enqueues inserts and claims events once across wo
     assert.equal(queued.rows[0].event_type, "order.created");
     assert.ok(queued.rows[0].payload.record_id);
     await setup.query("INSERT INTO public.appointments(workspace_id,source) VALUES($1,$2)", [workspaceId, "workflow"]);
-    await setup.query("UPDATE public.orders SET workspace_id=workspace_id WHERE workspace_id=$1", [workspaceId]);
-    await setup.query("UPDATE public.contacts SET workspace_id=workspace_id WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("UPDATE public.orders SET status='confirmed' WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("UPDATE public.contacts SET name='Updated visitor' WHERE workspace_id=$1", [workspaceId]);
     await setup.query("UPDATE public.appointments SET source=$2 WHERE workspace_id=$1", [workspaceId, "manual"]);
     const afterWorkflowAppointment = await setup.query("SELECT event_type FROM public.workflow_event_queue WHERE workspace_id=$1 ORDER BY created_at,id", [workspaceId]);
     assert.deepEqual(afterWorkflowAppointment.rows.map((row) => row.event_type), [
