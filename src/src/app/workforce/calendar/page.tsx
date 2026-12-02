@@ -34,6 +34,11 @@ export default function CalendarPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [canManageFeed, setCanManageFeed] = useState(false);
+  const [feedConfigured, setFeedConfigured] = useState(false);
+  const [feedUrl, setFeedUrl] = useState("");
+  const [feedCreatedAt, setFeedCreatedAt] = useState<string | null>(null);
+  const [feedBusy, setFeedBusy] = useState(false);
   const [form, setForm] = useState({
     customer_name: "", customer_phone: "", customer_email: "", service_name: "",
     date: dateInput(new Date()), start: "09:00", end: "09:30",
@@ -43,10 +48,19 @@ export default function CalendarPage() {
   const weekEnd = useMemo(() => new Date(week.getTime() + 7 * dayMs), [week]);
   const refresh = useCallback(async () => {
     const query = new URLSearchParams({ from: week.toISOString(), to: weekEnd.toISOString() });
-    const response = await fetch("/api/appointments?" + query.toString(), { cache: "no-store" });
+    const [response, feedResponse] = await Promise.all([
+      fetch("/api/appointments?" + query.toString(), { cache: "no-store" }),
+      fetch("/api/calendar/feed-token", { cache: "no-store" }),
+    ]);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load appointments.");
     setAppointments(data.appointments || []);
+    if (feedResponse.status === 401) { window.location.href = "/auth/sign-in"; return; }
+    if (feedResponse.status === 403) { setCanManageFeed(false); setFeedConfigured(false); }
+    else if (feedResponse.ok) {
+      const feed = await feedResponse.json();
+      setCanManageFeed(true); setFeedConfigured(feed.configured === true); setFeedCreatedAt(feed.created_at || null);
+    }
   }, [week, weekEnd]);
 
   useEffect(() => {
@@ -93,6 +107,36 @@ export default function CalendarPage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create appointment.");
     } finally { setSaving(false); }
+  }
+
+  async function createFeed() {
+    setFeedBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/calendar/feed-token", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not create calendar subscription.");
+      setFeedUrl(data.feed_url); setFeedConfigured(true); setFeedCreatedAt(data.created_at || new Date().toISOString());
+      setNotice("Calendar subscription created. Copy the private URL into Google Calendar, Outlook or Apple Calendar.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create calendar subscription."); }
+    finally { setFeedBusy(false); }
+  }
+
+  async function revokeFeed() {
+    if (!window.confirm("Revoke the calendar subscription URL? External calendars will stop receiving updates.")) return;
+    setFeedBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/calendar/feed-token", { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not revoke calendar subscription.");
+      setFeedUrl(""); setFeedConfigured(false); setFeedCreatedAt(null); setNotice("Calendar subscription revoked.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not revoke calendar subscription."); }
+    finally { setFeedBusy(false); }
+  }
+
+  async function copyFeedUrl() {
+    if (!feedUrl) return;
+    try { await navigator.clipboard.writeText(feedUrl); setNotice("Calendar URL copied."); }
+    catch { setError("Copy is unavailable in this browser. Select and copy the URL manually."); }
   }
 
   async function changeStatus(appointment: Appointment, status: string) {
@@ -152,6 +196,10 @@ export default function CalendarPage() {
               <label className="calendar-notes">Notes<textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} maxLength={4000} rows={2}/></label>
               <div className="calendar-form-actions"><button className="primary-button" disabled={saving}>{saving ? "Booking…" : "Book appointment"}</button><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button></div>
             </form>
+          </section>}
+          {canManageFeed && <section className="panel-card calendar-feed-card"><div className="section-head"><div><h2>Subscribe in your calendar app</h2><p>Read-only ICS feed for Google Calendar, Outlook and Apple Calendar. Updates sync automatically when the calendar app refreshes.</p></div><span className={feedConfigured ? "inventory-status healthy" : "inventory-status untracked"}>{feedConfigured ? "Active" : "Not connected"}</span></div>
+            {feedUrl ? <div className="calendar-feed-url"><input aria-label="Private calendar feed URL" readOnly value={feedUrl}/><button type="button" className="secondary-button" onClick={() => void copyFeedUrl()}>Copy URL</button></div> : feedConfigured ? <p className="calendar-feed-warning">A private subscription is active, but its URL is only shown when first generated. Regenerate to create a new URL and revoke the previous one.</p> : <p className="calendar-feed-warning">Create a private URL to subscribe to this workspace's appointments. Anyone with the URL can view appointment names and times.</p>}
+            <div className="calendar-feed-actions"><button type="button" className="secondary-button" disabled={feedBusy} onClick={() => void createFeed()}>{feedBusy ? "Working…" : feedConfigured ? "Regenerate private URL" : "Create subscription URL"}</button>{feedConfigured && <button type="button" className="text-link danger-link" disabled={feedBusy} onClick={() => void revokeFeed()}>Revoke URL</button>}{feedCreatedAt && <small>Created {new Date(feedCreatedAt).toLocaleString()}</small>}</div>
           </section>}
           <section className="panel-card calendar-board">
             <div className="section-head calendar-toolbar"><div><h2>Weekly schedule</h2><p>{week.toLocaleDateString(undefined,{month:"short",day:"numeric"})} – {new Date(weekEnd.getTime()-dayMs).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</p></div><div className="calendar-controls"><button type="button" className="secondary-button" onClick={() => setWeek(monday(new Date()))}>Today</button><button type="button" className="secondary-button" onClick={() => setWeek((current) => new Date(current.getTime()-7*dayMs))}>←</button><button type="button" className="secondary-button" onClick={() => setWeek((current) => new Date(current.getTime()+7*dayMs))}>→</button></div></div>
