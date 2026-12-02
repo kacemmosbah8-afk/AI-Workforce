@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unsupported trigger type." }, { status: 400, headers });
   }
   const eventType = triggerType === "event" ? body?.event_type : null;
-  if (triggerType === "event" && !["order.created", "appointment.created", "contact.created", "order.updated", "appointment.updated", "contact.updated"].includes(eventType)) {
+  if (triggerType === "event" && !["order.created", "appointment.created", "contact.created", "order.updated", "appointment.updated", "contact.updated", "inventory.low_stock"].includes(eventType)) {
     return Response.json({ error: "Choose a supported event trigger." }, { status: 400, headers });
   }
   let scheduleFrequency: string | null = null;
