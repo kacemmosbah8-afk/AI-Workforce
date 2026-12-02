@@ -7,12 +7,9 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin) {
-    try { if (new URL(origin).origin !== new URL(request.url).origin) return Response.json({error:"Cross-origin request denied."},{status:403,headers}); }
-    catch { return Response.json({error:"Invalid origin."},{status:403,headers}); }
-  } else if (request.headers.get("sec-fetch-site") === "cross-site") {
-    return Response.json({error:"Cross-origin request denied."},{status:403,headers});
-  }
+  if (!origin) return Response.json({error:"Origin header is required."},{status:403,headers});
+  try { if (new URL(origin).origin !== new URL(request.url).origin) return Response.json({error:"Cross-origin request denied."},{status:403,headers}); }
+  catch { return Response.json({error:"Invalid origin."},{status:403,headers}); }
 
   const result = await tenant(async (client,workspaceId) => {
     const member = await client.query(
