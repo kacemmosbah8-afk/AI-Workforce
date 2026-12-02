@@ -65,7 +65,7 @@ export async function POST(
     // A workflow is one logical unit: business writes and usage roll back together on failure.
     await client.query("SAVEPOINT workflow_actions");
     try {
-      const output = await executeWorkflowSteps(client, workspaceId, steps, { trigger: "manual", ...input });
+      const output = await executeWorkflowSteps(client, workspaceId, steps, { ...input, trigger: "manual" });
       await recordUsage(client, workspaceId, null, "workflow_runs", 1, "run");
       await client.query(
         "update workflow_runs set status='completed',output=$3::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
