@@ -197,21 +197,68 @@ async function requestPinnedWebsite(url: URL, address: string, family: number) {
 }
 
 export async function fetchWebsiteKnowledge(input: string) {
-  let url = validateWebsiteUrl(input);
-  for (let redirects = 0; redirects <= 3; redirects += 1) {
-    const addresses = await lookup(url.hostname, { all: true, verbatim: true });
-    if (!addresses.length || addresses.some((item) => !isPublicIp(item.address))) {
-      throw new Error("Website host resolves to a non-public network address.");
-    }
-    const address = addresses[0];
-    const response = await requestPinnedWebsite(url, address.address, address.family);
-    if ([301,302,303,307,308].includes(response.status)) {
-      if (!response.location || redirects === 3) throw new Error("Website redirected too many times.");
-      url = validateWebsiteUrl(new URL(response.location, url).toString());
-      continue;
-    }
-    return { finalUrl: url.toString(), contentType: response.contentType, body: response.body };
-  }
-  throw new Error("Could not import this website.");
-}
+  const startUrl = validateWebsiteUrl(input);
+  const allowedOrigin = startUrl.origin;
+  const queue: URL[] = [startUrl];
+  const visited = new Set<string>();
+  const pages: Array<{ url: string; body: Buffer }> = [];
+  let totalBytes = 0;
 
+  while (queue.length && pages.length < 10 && totalBytes < 5 * 1024 * 1024) {
+    const next = queue.shift()!;
+    next.hash = "";
+    if (visited.has(next.toString())) continue;
+    visited.add(next.toString());
+
+    let url = validateWebsiteUrl(next.toString());
+    let response: { status: number; location: string | null; contentType: string; body: Buffer } | null = null;
+    for (let redirects = 0; redirects <= 3; redirects += 1) {
+      if (url.origin !== allowedOrigin) throw new Error("Website import is restricted to the original domain.");
+      const addresses = await lookup(url.hostname, { all: true, verbatim: true });
+      if (!addresses.length || addresses.some((item) => !isPublicIp(item.address))) {
+        throw new Error("Website host resolves to a non-public network address.");
+      }
+      const address = addresses[0];
+      const result = await requestPinnedWebsite(url, address.address, address.family);
+      if ([301,302,303,307,308].includes(result.status)) {
+        if (!result.location || redirects === 3) throw new Error("Website redirected too many times.");
+        url = validateWebsiteUrl(new URL(result.location, url).toString());
+        continue;
+      }
+      response = result;
+      break;
+    }
+    if (!response) continue;
+    if (pages.length === 0 && response.body.byteLength === 0) throw new Error("The website page is empty.");
+    pages.push({ url: url.toString(), body: response.body });
+    totalBytes += response.body.byteLength;
+
+    const html = response.body.toString("utf8");
+    const links = html.matchAll(/<a\\b[^>]*?href\\s*=\\s*["']([^"'<>]+)["'][^>]*>/gi);
+    for (const match of links) {
+      if (queue.length + pages.length >= 20) break;
+      try {
+        const link = new URL(match[1].replace(/&amp;/gi, "&"), url);
+        if (link.origin !== allowedOrigin || !["https:"].includes(link.protocol)) continue;
+        link.hash = "";
+        link.search = "";
+        if (/\\.(?:pdf|png|jpe?g|gif|svg|webp|zip|mp4|mp3|css|js|xml|ico)(?:$|\\?)/i.test(link.pathname)) continue;
+        if (!visited.has(link.toString())) queue.push(link);
+      } catch {
+        // Ignore malformed or non-HTTP links from untrusted page markup.
+      }
+    }
+  }
+
+  if (!pages.length) throw new Error("No readable pages were found on this website.");
+  const combined = pages.map((page) =>
+    "<h1>Source page: " + page.url.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</h1>\\n" + page.body.toString("utf8")
+  ).join("\\n<hr>\\n");
+  return {
+    finalUrl: startUrl.toString(),
+    contentType: "text/html",
+    body: Buffer.from(combined, "utf8"),
+    pageCount: pages.length,
+    sourceUrls: pages.map((page) => page.url),
+  };
+}
