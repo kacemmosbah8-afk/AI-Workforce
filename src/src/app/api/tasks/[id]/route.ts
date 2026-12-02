@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -9,30 +10,10 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(request: Request, { params }: Context) {
   const { id } = await params;
   if (!uuid.test(id)) return Response.json({ error: "Invalid task ID." }, { status: 400, headers });
-  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
-    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
-  }
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
-    } catch {
-      return Response.json({ error: "Invalid request origin." }, { status: 403, headers });
-    }
-  } else if (request.headers.get("sec-fetch-site") === "cross-site") {
-    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
-  }
-
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 2000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid request body." }, { status: 400, headers });
-  const input = body as Record<string, unknown>;
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  const input = await readJsonObject(request, 2_000);
+  if (!input) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
   if (Object.keys(input).length < 1 || Object.keys(input).some((key) => !["status", "assigned_user_id"].includes(key))) {
     return Response.json({ error: "Provide a task status and/or assignee." }, { status: 422, headers });
   }
