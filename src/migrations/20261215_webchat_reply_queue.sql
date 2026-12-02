@@ -72,7 +72,7 @@ DECLARE matched_session public.webchat_sessions%ROWTYPE;
 DECLARE matched_agent uuid;
 BEGIN
   IF NEW.direction<>'inbound' OR NEW.sender_type<>'contact'
-     OR NEW.metadata->>'channel'<>'webchat' THEN RETURN NEW; END IF;
+     OR NEW.metadata->>'channel' IS DISTINCT FROM 'webchat' THEN RETURN NEW; END IF;
 
   SELECT s,c.agent_id INTO matched_session,matched_agent
     FROM public.webchat_sessions s
@@ -104,10 +104,17 @@ FOR EACH ROW EXECUTE FUNCTION public.enqueue_webchat_ai_reply();
 CREATE OR REPLACE FUNCTION public.claim_due_webchat_replies(p_limit integer DEFAULT 2)
 RETURNS TABLE(queue_id uuid,workspace_id uuid,message_id uuid,agent_id uuid,
   conversation_id uuid,contact_id uuid,message_content text,actor_user_id uuid)
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
+BEGIN
+  UPDATE public.webchat_reply_queue
+     SET status='dead',locked_until=NULL,last_error='lease_expired_after_max_attempts',
+         updated_at=clock_timestamp()
+   WHERE status='processing' AND locked_until<=clock_timestamp() AND attempt_count>=8;
+
+  RETURN QUERY
   WITH due AS (
     SELECT q.id FROM public.webchat_reply_queue q
      WHERE q.attempt_count<8
@@ -132,7 +139,8 @@ AS $fn$
       SELECT wm.user_id FROM public.workspace_members wm
        WHERE wm.workspace_id=c.workspace_id AND wm.role='owner' AND wm.status='active'
        ORDER BY wm.created_at LIMIT 1
-    ) owner ON true
+    ) owner ON true;
+END;
 $fn$;
 
 CREATE OR REPLACE FUNCTION public.fail_webchat_reply(p_queue_id uuid,p_error_code text)
