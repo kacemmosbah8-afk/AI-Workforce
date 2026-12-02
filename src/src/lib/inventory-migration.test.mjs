@@ -10,7 +10,7 @@ test("inventory migration enforces stock constraints, immutable ledger and works
   const client = await pool.connect();
   try {
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
-    await client.query("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN CREATE ROLE aiw_app NOLOGIN; END IF; END $$;");
+    await client.query("DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN EXECUTE 'CREATE ROLE aiw_app NOLOGIN'; END IF; END $;");
     await client.query(`
       CREATE TABLE public.profiles(id uuid PRIMARY KEY);
       CREATE TABLE public.workspace_members(
