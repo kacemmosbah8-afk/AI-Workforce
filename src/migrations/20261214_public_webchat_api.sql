@@ -197,13 +197,13 @@ $fn$;
 CREATE OR REPLACE FUNCTION public.read_public_webchat_messages(
   p_visitor_token_hash text,p_origin text,p_after timestamptz,p_limit integer DEFAULT 50
 )
-RETURNS TABLE(id uuid,direction text,sender_type text,content text,status text,created_at timestamptz)
+RETURNS TABLE(id uuid,direction text,sender_type text,content text,status text,created_at timestamptz,client_message_id text)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
-  SELECT m.id,m.direction,m.sender_type,m.content,m.status,m.created_at
+  SELECT m.id,m.direction,m.sender_type,m.content,m.status,m.created_at,m.metadata->>'client_message_id'
     FROM public.webchat_sessions s
     JOIN public.webchat_configs c ON c.workspace_id=s.workspace_id AND c.id=s.config_id
     JOIN public.messages m ON m.workspace_id=s.workspace_id AND m.conversation_id=s.conversation_id
