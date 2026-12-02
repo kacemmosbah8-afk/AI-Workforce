@@ -4,6 +4,31 @@ import WorkspaceIdentity from "@/components/workspace-identity";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+type WorkflowStepDraft = {
+  id: number;
+  type: "create_task" | "create_appointment" | "condition";
+  title: string;
+  priority: string;
+  customer_name: string;
+  customer_phone: string;
+  service_name: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  condition_field: string;
+  condition_operator: string;
+  condition_value: string;
+  then_title: string;
+  else_title: string;
+};
+
+const emptyStep = (id: number, type: WorkflowStepDraft["type"], timezone = "UTC"): WorkflowStepDraft => ({
+  id, type, title: "", priority: "normal", customer_name: "", customer_phone: "",
+  service_name: "", starts_at: "", ends_at: "", timezone,
+  condition_field: "payload.stock_quantity", condition_operator: "less_or_equal",
+  condition_value: "5", then_title: "", else_title: "",
+});
+
 export default function AutomationsPage() {
   const [data, setData] = useState<any>({ workflows: [], runs: [] });
   const [loading, setLoading] = useState(true);
@@ -15,7 +40,7 @@ export default function AutomationsPage() {
   const [scheduleFrequency, setScheduleFrequency] = useState("daily");
   const [scheduleStartAt, setScheduleStartAt] = useState("");
   const [scheduleTimezone, setScheduleTimezone] = useState("UTC");
-  const [actionSteps, setActionSteps] = useState<Array<{ id: number; type: "create_task" | "create_appointment"; title: string; priority: string; customer_name: string; customer_phone: string; service_name: string; starts_at: string; ends_at: string; timezone: string }>>([{ id: 1, type: "create_task", title: "Follow up with the customer", priority: "normal", customer_name: "", customer_phone: "", service_name: "", starts_at: "", ends_at: "", timezone: "UTC" }]);
+  const [actionSteps, setActionSteps] = useState<WorkflowStepDraft[]>([{ ...emptyStep(1, "create_task"), title: "Follow up with the customer" }]);
   const nextActionId = actionSteps.length ? Math.max(...actionSteps.map((step) => step.id)) + 1 : 1;
   const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -46,7 +71,17 @@ export default function AutomationsPage() {
           name, description, trigger_type: triggerType, enabled,
           ...(triggerType === "scheduled" ? { schedule_frequency: scheduleFrequency, schedule_start_at: new Date(scheduleStartAt).toISOString(), schedule_timezone: scheduleTimezone } : {}),
           ...(triggerType === "event" ? { event_type: eventType } : {}),
-          definition: { steps: actionSteps.map((step) => step.type === "create_task" ? ({ type: "create_task", title: step.title, priority: step.priority }) : ({ type: "create_appointment", customer_name: step.customer_name, customer_phone: step.customer_phone, service_name: step.service_name, starts_at: new Date(step.starts_at).toISOString(), ends_at: new Date(step.ends_at).toISOString(), timezone: step.timezone })) },
+          definition: { steps: actionSteps.map((step) => {
+            if (step.type === "create_task") return { type: "create_task", title: step.title, priority: step.priority };
+            if (step.type === "create_appointment") return { type: "create_appointment", customer_name: step.customer_name, customer_phone: step.customer_phone, service_name: step.service_name, starts_at: new Date(step.starts_at).toISOString(), ends_at: new Date(step.ends_at).toISOString(), timezone: step.timezone };
+            const numeric = ["greater_than", "greater_or_equal", "less_than", "less_or_equal"].includes(step.condition_operator);
+            return {
+              type: "condition", field: step.condition_field, operator: step.condition_operator,
+              ...(step.condition_operator === "exists" || step.condition_operator === "not_exists" ? {} : { value: numeric ? Number(step.condition_value) : step.condition_value }),
+              then_steps: [{ type: "create_task", title: step.then_title, priority: "normal" }],
+              else_steps: step.else_title.trim() ? [{ type: "create_task", title: step.else_title, priority: "normal" }] : [],
+            };
+          }) },
         }),
       });
       const result = await response.json();
@@ -128,22 +163,28 @@ export default function AutomationsPage() {
               {actionSteps.map((step, index) => <div className="automation-action-group" key={step.id}>
                 <span className="automation-connector">↓</span>
                 <div className="automation-node action">
-                  <span>ACTION {String(index + 1).padStart(2, "0")}</span><b>{step.type === "create_task" ? "Create a task" : "Book an appointment"}</b>
+                  <span>{step.type === "condition" ? "CONDITION" : "ACTION"} {String(index + 1).padStart(2, "0")}</span><b>{step.type === "create_task" ? "Create a task" : step.type === "create_appointment" ? "Book an appointment" : "If / otherwise"}</b>
                   {step.type === "create_task" ? <>
                     <input aria-label={`Task ${index + 1} title`} value={step.title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} maxLength={160} required/>
                     <select aria-label={`Task ${index + 1} priority`} value={step.priority} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, priority: event.target.value } : item))}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select>
-                  </> : <div className="automation-schedule-fields">
+                  </> : step.type === "create_appointment" ? <div className="automation-schedule-fields">
                     <input aria-label="Customer name" placeholder="Customer name" value={step.customer_name} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, customer_name: event.target.value } : item))} maxLength={120} required/>
                     <input aria-label="Customer phone" placeholder="Customer phone (optional)" value={step.customer_phone} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, customer_phone: event.target.value } : item))} maxLength={24}/>
                     <input aria-label="Service name" placeholder="Service name" value={step.service_name} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, service_name: event.target.value } : item))} maxLength={160} required/>
                     <label>Starts at<input aria-label="Appointment starts at" type="datetime-local" value={step.starts_at} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, starts_at: event.target.value } : item))} required/></label>
                     <label>Ends at<input aria-label="Appointment ends at" type="datetime-local" value={step.ends_at} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, ends_at: event.target.value } : item))} required/></label>
                     <input aria-label="Appointment timezone" placeholder="Timezone (e.g. Africa/Algiers)" value={step.timezone} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, timezone: event.target.value } : item))} maxLength={80}/>
+                  </div> : <div className="automation-condition-fields">
+                    <label>Event field<input value={step.condition_field} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_field: event.target.value } : item))} maxLength={160} placeholder="payload.stock_quantity" required/><small>Use event fields such as payload.stock_quantity or payload.record_id.</small></label>
+                    <label>Operator<select value={step.condition_operator} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_operator: event.target.value } : item))}><option value="less_or_equal">Less than or equal to</option><option value="less_than">Less than</option><option value="greater_or_equal">Greater than or equal to</option><option value="greater_than">Greater than</option><option value="equals">Equals</option><option value="not_equals">Does not equal</option><option value="contains">Contains</option><option value="exists">Exists</option><option value="not_exists">Does not exist</option></select></label>
+                    {!["exists","not_exists"].includes(step.condition_operator) && <label>Compare with<input type={["greater_than","greater_or_equal","less_than","less_or_equal"].includes(step.condition_operator) ? "number" : "text"} value={step.condition_value} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_value: event.target.value } : item))} required/></label>}
+                    <label>When true — create task<input value={step.then_title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, then_title: event.target.value } : item))} maxLength={160} placeholder="Restock {{payload.record_id}}" required/></label>
+                    <label>Otherwise — create task (optional)<input value={step.else_title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, else_title: event.target.value } : item))} maxLength={160} placeholder="No action required"/></label>
                   </div>}
                   {actionSteps.length > 1 && <button type="button" className="cancel-button" onClick={() => setActionSteps((current) => current.filter((item) => item.id !== step.id))}>Remove action</button>}
                 </div>
               </div>)}
-              <div className="automation-builder-actions"><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, { id: nextActionId, type: "create_task", title: "", priority: "normal", customer_name: "", customer_phone: "", service_name: "", starts_at: "", ends_at: "", timezone: scheduleTimezone }])}>＋ Add task</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, { id: nextActionId, type: "create_appointment", title: "", priority: "normal", customer_name: "", customer_phone: "", service_name: "", starts_at: "", ends_at: "", timezone: scheduleTimezone }])}>＋ Add appointment</button><small>{actionSteps.length}/10 actions</small></div>
+              <div className="automation-builder-actions"><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_task", scheduleTimezone)])}>＋ Add task</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_appointment", scheduleTimezone)])}>＋ Add appointment</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "condition", scheduleTimezone)])}>＋ Add condition</button><small>{actionSteps.length}/10 steps</small></div>
             </div>
             <label className="automation-enable"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)}/> Enable workflow after saving</label>
             <div className="automation-builder-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save workflow"}</button><button type="button" className="cancel-button" onClick={() => setShowBuilder(false)}>Cancel</button></div>
