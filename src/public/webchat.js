@@ -17,7 +17,7 @@
     var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
     var style = document.createElement("style");
     style.textContent = `
-      :host{all:initial;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#20312d}
+      :host{all:initial;display:block;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#20312d}
       *{box-sizing:border-box}
       .launcher{position:fixed;z-index:2147483000;bottom:22px;right:22px;border:0;border-radius:999px;padding:0 19px;height:56px;background:#244c3c;color:#fff;box-shadow:0 8px 28px #10291f38;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:10px}
       .launcher.left{right:auto;left:22px}
