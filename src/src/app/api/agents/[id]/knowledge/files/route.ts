@@ -2,6 +2,7 @@ import { tenant } from "@/lib/tenant";
 import { assertKnowledgeStorageLimit, PlanLimitError } from "@/lib/usage";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
+import { isSameOriginRequest } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -54,6 +55,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400, headers });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data;")) return Response.json({ error: "Expected multipart form data." }, { status: 415, headers });
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > 11 * 1024 * 1024) return Response.json({ error: "Upload must be smaller than 10 MB." }, { status: 413, headers });
   const store = storage();
   if (!store) return Response.json({ error: "Private knowledge storage is not configured on the platform." }, { status: 503, headers });
 
@@ -148,6 +155,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400, headers });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   const knowledgeId = new URL(request.url).searchParams.get("knowledge_id");
   const store = storage();
   if (!knowledgeId) return Response.json({ error: "knowledge_id is required." }, { status: 400, headers });
