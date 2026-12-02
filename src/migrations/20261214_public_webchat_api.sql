@@ -213,6 +213,13 @@ SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.webchat_sessions s
+      JOIN public.webchat_configs c ON c.workspace_id=s.workspace_id AND c.id=s.config_id
+     WHERE s.visitor_token_hash=p_visitor_token_hash AND s.status='active'
+       AND s.expires_at>now() AND c.is_enabled=true
+       AND s.origin=p_origin AND p_origin=ANY(c.allowed_origins)
+  ) THEN RETURN; END IF;
   IF NOT public.consume_webchat_rate_limit(p_visitor_token_hash,60) THEN
     RAISE EXCEPTION 'rate_limited' USING ERRCODE='P0001';
   END IF;
@@ -240,6 +247,13 @@ SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.webchat_sessions s
+      JOIN public.webchat_configs c ON c.workspace_id=s.workspace_id AND c.id=s.config_id
+     WHERE s.visitor_token_hash=p_visitor_token_hash AND s.status='active'
+       AND s.expires_at>now() AND c.is_enabled=true
+       AND s.origin=p_origin AND p_origin=ANY(c.allowed_origins)
+  ) THEN RETURN; END IF;
   IF NOT public.consume_webchat_rate_limit(p_visitor_token_hash,60) THEN
     RAISE EXCEPTION 'rate_limited' USING ERRCODE='P0001';
   END IF;
