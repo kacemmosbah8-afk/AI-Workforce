@@ -1,6 +1,7 @@
 import { tenant } from "@/lib/tenant";
 import { getAgentTestScenario, type AgentTestScenario } from "@/lib/agent-test-scenarios";
 import { blockAgentTestRun, createAgentTestRun, finishAgentTestRun } from "@/lib/agent-test-persistence";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
