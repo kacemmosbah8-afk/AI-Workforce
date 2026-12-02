@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string; caseId: string }> };
@@ -7,10 +8,10 @@ export async function PATCH(request: Request, { params }: Context) {
   const { id, caseId } = await params;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuid.test(id) || !uuid.test(caseId)) return Response.json({ error: "Invalid employee or test case ID." }, { status: 400 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid test case" }, { status: 400 });
-  const value = body as Record<string, unknown>;
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415 });
+  const value = await readJsonObject(request, 12_000);
+  if (!value) return Response.json({ error: "Invalid test case or request is too large." }, { status: 400 });
   const allowed = ["name","category","customer_message","customer_message_ar","knowledge_query","expected_behaviors","severity","enabled"];
   if (Object.keys(value).some(key => !allowed.includes(key))) return Response.json({ error: "Unsupported test case field" }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
@@ -39,10 +40,11 @@ export async function PATCH(request: Request, { params }: Context) {
   return Response.json({ case: result.case }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
-export async function DELETE(_: Request, { params }: Context) {
+export async function DELETE(request: Request, { params }: Context) {
   const { id, caseId } = await params;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuid.test(id) || !uuid.test(caseId)) return Response.json({ error: "Invalid employee or test case ID." }, { status: 400 });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
   const result = await tenant(async (client, workspaceId) => {
     const deleted = await client.query("delete from agent_test_cases where workspace_id=$1 and agent_id=$2 and id=$3 returning id", [workspaceId,id,caseId]);
     return deleted.rowCount === 1;
