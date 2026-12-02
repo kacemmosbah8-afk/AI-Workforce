@@ -61,6 +61,8 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     await client.query(first);
     const second = await readFile(new URL("../../migrations/20261214_public_webchat_api.sql", import.meta.url), "utf8");
     await client.query(second);
+    const third = await readFile(new URL("../../migrations/20261215_webchat_reply_queue.sql", import.meta.url), "utf8");
+    await client.query(third);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -142,6 +144,15 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     assert.equal(message.rows[0].should_respond,true);
     assert.equal(message.rows[0].actor_user_id,owner);
 
+    const queued=await client.query("select id,status,attempt_count from public.webchat_reply_queue where workspace_id=$1 and message_id=$2",[workspace,message.rows[0].message_id]);
+    assert.equal(queued.rows.length,1);
+    assert.equal(queued.rows[0].status,"queued");
+    const claimed=await client.query("select * from public.claim_due_webchat_replies(1)");
+    assert.equal(claimed.rows.length,1);
+    assert.equal(claimed.rows[0].actor_user_id,owner);
+    const retry=await client.query("select public.fail_webchat_reply($1,'test_failure') as status",[claimed.rows[0].queue_id]);
+    assert.equal(retry.rows[0].status,"queued");
+
     const duplicate = await client.query(
       "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
       [visitorHash,"https://shop.example","1".repeat(64),"Hello from the website","clientmsg0001"],
@@ -156,18 +167,21 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     const policies = await client.query(`
       SELECT tablename, rowsecurity, forcerowsecurity
       FROM pg_tables
-      WHERE schemaname='public' AND tablename IN ('webchat_configs','webchat_sessions','webchat_rate_limits','webchat_message_receipts')
+      WHERE schemaname='public' AND tablename IN ('webchat_configs','webchat_sessions','webchat_rate_limits','webchat_message_receipts','webchat_reply_queue')
       ORDER BY tablename
     `);
-    assert.equal(policies.rows.length,4);
+    assert.equal(policies.rows.length,5);
     assert.ok(policies.rows.every(row=>row.rowsecurity&&row.forcerowsecurity));
     const privileges = await client.query(`
       SELECT has_table_privilege('aiw_app','public.webchat_configs','SELECT') AS config_read,
              has_table_privilege('aiw_app','public.webchat_sessions','INSERT') AS session_insert,
              has_table_privilege('aiw_app','public.webchat_sessions','DELETE') AS session_delete,
-             has_function_privilege('aiw_app','public.get_public_webchat_config(text,text)','EXECUTE') AS public_config
+             has_table_privilege('aiw_app','public.webchat_reply_queue','SELECT') AS queue_read,
+             has_table_privilege('aiw_app','public.webchat_reply_queue','INSERT') AS queue_insert,
+             has_function_privilege('aiw_app','public.get_public_webchat_config(text,text)','EXECUTE') AS public_config,
+             has_function_privilege('aiw_app','public.claim_due_webchat_replies(integer)','EXECUTE') AS claim_queue
     `);
-    assert.deepEqual(privileges.rows[0], { config_read: true, session_insert: true, session_delete: false, public_config:true });
+    assert.deepEqual(privileges.rows[0], { config_read: true, session_insert: true, session_delete: false, queue_read:true, queue_insert:false, public_config:true, claim_queue:true });
   } finally {
     client.release();
     await pool.end();
