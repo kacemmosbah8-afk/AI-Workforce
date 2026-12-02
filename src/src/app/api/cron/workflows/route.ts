@@ -50,7 +50,7 @@ export async function GET(request: Request) {
         await assertPlanFeature(client, workspaceId, "basic_automation");
         await assertPlanLimit(client, workspaceId, "workflow_runs_per_month", "workflow_runs", 1);
         const steps = Array.isArray(definition.definition?.steps) ? definition.definition.steps : [];
-        const output = await executeWorkflowSteps(client, workspaceId, steps);
+        const output = await executeWorkflowSteps(client, workspaceId, steps, { trigger: "scheduled" });
         await recordUsage(client, workspaceId, null, "workflow_runs", 1, "scheduled_run");
         await client.query(
           "update public.workflow_runs set status='completed',output=$3::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
