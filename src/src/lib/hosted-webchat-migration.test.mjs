@@ -101,6 +101,24 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
       (error) => error.code === "23505",
     );
 
+    const limitKey = "9".repeat(64);
+    for (let index=0; index<30; index+=1) {
+      const allowed = await client.query("select public.consume_webchat_rate_limit($1,30) as allowed",[limitKey]);
+      assert.equal(allowed.rows[0].allowed,true);
+    }
+    const blocked = await client.query("select public.consume_webchat_rate_limit($1,30) as allowed",[limitKey]);
+    assert.equal(blocked.rows[0].allowed,false);
+
+    await client.query("BEGIN");
+    await client.query("SET LOCAL ROLE aiw_app");
+    await client.query("select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",[workspace,owner]);
+    const ownRows=await client.query("select count(*)::int as count from public.webchat_configs");
+    assert.equal(ownRows.rows[0].count,1);
+    await client.query("select set_config('app.user_id',$1,true)",["11000000-0000-4000-8000-000000000099"]);
+    const otherRows=await client.query("select count(*)::int as count from public.webchat_configs");
+    assert.equal(otherRows.rows[0].count,0);
+    await client.query("COMMIT");
+
     const configResult = await client.query("select * from public.get_public_webchat_config($1,$2)", [publicHash,"https://shop.example"]);
     assert.equal(configResult.rows[0]?.display_name,"Support");
     const deniedConfig = await client.query("select * from public.get_public_webchat_config($1,$2)", [publicHash,"https://attacker.example"]);
