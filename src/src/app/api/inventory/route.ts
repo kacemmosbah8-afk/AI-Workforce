@@ -48,12 +48,32 @@ export async function PATCH(request: Request) {
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid inventory adjustment." }, { status: 400, headers });
   const input = body as Record<string, unknown>;
-  if (Object.keys(input).some((key) => !["product_id", "quantity_delta", "reason"].includes(key)) ||
-      typeof input.product_id !== "string" || !uuid.test(input.product_id) ||
-      !Number.isSafeInteger(input.quantity_delta) || Number(input.quantity_delta) === 0 ||
-      Math.abs(Number(input.quantity_delta)) > 100000 ||
-      typeof input.reason !== "string" || !input.reason.trim() || input.reason.trim().length > 200) {
-    return Response.json({ error: "Provide a product, a non-zero quantity adjustment (up to 100,000 units) and a short reason." }, { status: 422, headers });
+  const enabling = input.enable_tracking === true;
+  const allowed = enabling
+    ? ["product_id", "enable_tracking", "initial_stock", "low_stock_threshold", "reason"]
+    : ["product_id", "quantity_delta", "reason"];
+  if (Object.keys(input).some((key) => !allowed.includes(key)) ||
+      typeof input.product_id !== "string" || !uuid.test(input.product_id)) {
+    return Response.json({ error: "Invalid inventory adjustment." }, { status: 422, headers });
+  }
+  if (enabling) {
+    const initialStock = input.initial_stock === undefined ? 0 : input.initial_stock;
+    const threshold = input.low_stock_threshold === undefined ? 5 : input.low_stock_threshold;
+    const reason = typeof input.reason === "string" ? input.reason.trim() : "Inventory tracking enabled";
+    if (typeof initialStock !== "number" || !Number.isSafeInteger(initialStock) || initialStock < 0 || initialStock > 1_000_000 ||
+        typeof threshold !== "number" || !Number.isSafeInteger(threshold) || threshold < 0 || threshold > 1_000_000 ||
+        reason.length < 1 || reason.length > 200) {
+      return Response.json({ error: "Provide valid opening stock, low-stock threshold and reason." }, { status: 422, headers });
+    }
+    input.initial_stock = initialStock;
+    input.low_stock_threshold = threshold;
+    input.reason = reason;
+  } else if (
+    typeof input.quantity_delta !== "number" || !Number.isSafeInteger(input.quantity_delta) ||
+    input.quantity_delta === 0 || Math.abs(input.quantity_delta) > 100000 ||
+    typeof input.reason !== "string" || !input.reason.trim() || input.reason.trim().length > 200
+  ) {
+    return Response.json({ error: "Provide a non-zero quantity adjustment (up to 100,000 units) and a short reason." }, { status: 422, headers });
   }
 
   const result = await tenant(async (client, workspaceId) => {
@@ -67,6 +87,20 @@ export async function PATCH(request: Request) {
       [workspaceId, input.product_id],
     );
     if (!product.rows[0]) return { missing: true as const };
+    if (enabling) {
+      if (product.rows[0].track_inventory) return { product: product.rows[0], already_tracked: true as const };
+      const enabled = await client.query(
+        "update public.products set track_inventory=true,stock_quantity=$3,low_stock_threshold=$4,updated_at=now() where workspace_id=$1 and id=$2 returning id,name,stock_quantity,low_stock_threshold,track_inventory",
+        [workspaceId, input.product_id, input.initial_stock, input.low_stock_threshold],
+      );
+      if (Number(input.initial_stock) > 0) {
+        await client.query(
+          "insert into public.inventory_movements(workspace_id,product_id,movement_type,quantity_delta,reason,idempotency_key,actor_user_id) values($1,$2,'manual_adjustment',$3,$4,$5,NULLIF(current_setting('app.user_id',true),'')::uuid)",
+          [workspaceId, input.product_id, input.initial_stock, input.reason, "enable-tracking:" + randomUUID()],
+        );
+      }
+      return { product: enabled.rows[0] };
+    }
     if (!product.rows[0].track_inventory) return { not_tracked: true as const };
     const nextStock = Number(product.rows[0].stock_quantity) + Number(input.quantity_delta);
     if (!Number.isSafeInteger(nextStock) || nextStock < 0 || nextStock > 1_000_000) return { invalid_stock: true as const };
@@ -83,6 +117,7 @@ export async function PATCH(request: Request) {
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("forbidden" in result) return Response.json({ error: "Only workspace owners, admins and managers can adjust inventory." }, { status: 403, headers });
   if ("missing" in result) return Response.json({ error: "Active product not found." }, { status: 404, headers });
+  if ("already_tracked" in result) return Response.json({ error: "Inventory tracking is already enabled for this product.", product: result.product }, { status: 409, headers });
   if ("not_tracked" in result) return Response.json({ error: "Enable inventory tracking for this product before adjusting stock." }, { status: 409, headers });
   if ("invalid_stock" in result) return Response.json({ error: "Stock cannot become negative or exceed one million units." }, { status: 409, headers });
   return Response.json(result, { headers });
