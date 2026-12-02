@@ -21,6 +21,7 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
   const [deleting, setDeleting] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [sourceType, setSourceType] = useState("text");
+  const [sourceUrl, setSourceUrl] = useState("");
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -43,7 +44,12 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
     setSaving(true); setError(""); setNotice("");
     try {
       let response: Response;
-      if (file) {
+      if (sourceType === "website") {
+        response = await fetch(`/api/agents/${encodeURIComponent(employeeId)}/knowledge`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, source_type: "website", source_url: sourceUrl }),
+        });
+      } else if (file) {
         const form = new FormData();
         form.set("file", file);
         form.set("title", title.trim() || file.name);
@@ -60,7 +66,7 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
       }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not add this knowledge source.");
-      setTitle(""); setContent(""); setFile(null);
+      setTitle(""); setContent(""); setFile(null); setSourceUrl(""); setSourceType("text");
       const input = document.getElementById(`knowledge-file-${employeeId}`) as HTMLInputElement | null;
       if (input) input.value = "";
       setNotice("Knowledge source added and indexed for this employee.");
@@ -124,26 +130,29 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
               <option value="text">Company information</option>
               <option value="faq">Frequently asked questions</option>
               <option value="product_catalog">Product catalogue text</option>
+              <option value="website">Import a public website</option>
             </select>
           </label>
         </div>
-        <label className="agent-knowledge-file">
+        {sourceType === "website" && <label>Website URL<input type="url" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} maxLength={2048} placeholder="https://example.com/products" required/><small>Imports one public HTTPS page (up to 2 MB). Private networks and unsafe redirects are blocked.</small></label>}
+        {sourceType !== "website" && <label className="agent-knowledge-file">
           <span>Document upload</span>
           <input
             id={`knowledge-file-${employeeId}`}
             type="file"
             accept=".pdf,.txt,.md,.csv,.json,.html,.htm,application/pdf,text/plain,text/markdown,text/csv,application/json,text/html"
             onChange={(event) => { setFile(event.target.files?.[0] || null); if (event.target.files?.[0]) setContent(""); }}
+            disabled={sourceType === "website"}
           />
           {file && <small>{file.name} · {size(file.size)}</small>}
-        </label>
-        <label className="agent-knowledge-text">
+        </label>}
+        {sourceType !== "website" && <label className="agent-knowledge-text">
           Or paste knowledge text
-          <textarea value={content} onChange={(event) => { setContent(event.target.value); if (event.target.value) setFile(null); }} rows={5} maxLength={500000} disabled={!!file} placeholder="Paste product details, business policies, FAQs, service information or other trusted context…" />
-        </label>
+          <textarea value={content} onChange={(event) => { setContent(event.target.value); if (event.target.value) setFile(null); }} rows={5} maxLength={500000} disabled={!!file || sourceType === "website"} placeholder="Paste product details, business policies, FAQs, service information or other trusted context…" />
+        </label>}
         <div className="agent-knowledge-submit">
-          <small>Text is split into searchable chunks and made available to this employee at runtime.</small>
-          <button type="submit" disabled={saving || (!file && content.trim().length < 10) || (!!file && file.size > 10 * 1024 * 1024)}>
+          <small>{sourceType === "website" ? "The platform safely fetches and extracts one public HTTPS page into searchable knowledge." : "Text is split into searchable chunks and made available to this employee at runtime."}</small>
+          <button type="submit" disabled={saving || (sourceType === "website" ? !/^https:\/\//i.test(sourceUrl.trim()) : (!file && content.trim().length < 10) || (!!file && file.size > 10 * 1024 * 1024))}>
             {saving ? "Processing…" : "＋ Add to knowledge"}
           </button>
         </div>
