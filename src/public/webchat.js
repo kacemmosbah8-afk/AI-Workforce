@@ -112,12 +112,13 @@
       var left = config.launcher_position === "left";
       launcher.classList.toggle("left", left);
       panel.classList.toggle("left", left);
-      var rtl = config.locale === "ar" || (config.locale === "auto" && /^ar/i.test(navigator.language || ""));
+      var language = config.locale === "auto" ? (navigator.language || "en").slice(0,2).toLowerCase() : config.locale;
+      var rtl = language === "ar";
       panel.dir = rtl ? "rtl" : "auto";
-      launcher.querySelector("span:last-child").textContent = rtl ? "تحدث معنا" : "Chat with us";
-      panel.querySelector(".head-copy strong").textContent = config.display_name || "Support";
-      panel.querySelector(".head-copy span").textContent = rtl ? "نحن هنا لمساعدتك" : "We’re here to help";
-      textarea.placeholder = rtl ? "اكتب رسالتك..." : "Write your message…";
+      launcher.querySelector("span:last-child").textContent = rtl ? "تحدث معنا" : language === "fr" ? "Discuter" : "Chat with us";
+      panel.querySelector(".head-copy strong").textContent = config.display_name || (language === "fr" ? "Assistance" : "Support");
+      panel.querySelector(".head-copy span").textContent = rtl ? "نحن هنا لمساعدتك" : language === "fr" ? "Nous sommes là pour vous aider" : "We’re here to help";
+      textarea.placeholder = rtl ? "اكتب رسالتك..." : language === "fr" ? "Écrivez votre message…" : "Write your message…";
       sendButton.textContent = rtl ? "➤" : "➤";
 
       try { token = window.localStorage.getItem(storageKey) || ""; } catch (_) { token = ""; }
@@ -161,7 +162,7 @@
           var activeHandoff = chatStatus.handoff_active === true;
           handoffBanner.style.display = activeHandoff ? "block" : "none";
           handoffBanner.textContent = activeHandoff
-            ? (config.locale === "ar" ? "انضم أحد أعضاء فريق الدعم لمتابعة محادثتك." : "A team member has joined and will continue this conversation.")
+            ? (config.locale === "ar" ? "انضم أحد أعضاء فريق الدعم لمتابعة محادثتك." : config.locale === "fr" ? "Un membre de notre équipe a rejoint la conversation." : "A team member has joined and will continue this conversation.")
             : "";
         }
       } catch (_) {}
