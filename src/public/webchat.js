@@ -68,7 +68,7 @@
     var sendButton = panel.querySelector(".send");
     var errorEl = panel.querySelector(".error");
     var handoffBanner = panel.querySelector(".handoff-banner");
-    var config = null, token = "", lastSeen = null, known = Object.create(null), pendingClientMessages = Object.create(null), pollTimer = null;
+    var config = null, token = "", lastSeen = null, known = Object.create(null), pendingClientMessages = Object.create(null), pollTimer = null, currentLanguage = "en";
 
     function showError(message) { errorEl.textContent = message; errorEl.style.display = message ? "block" : "none"; }
     function addMessage(message) {
@@ -113,6 +113,7 @@
       launcher.classList.toggle("left", left);
       panel.classList.toggle("left", left);
       var language = config.locale === "auto" ? (navigator.language || "en").slice(0,2).toLowerCase() : config.locale;
+      currentLanguage = language;
       var rtl = language === "ar";
       panel.dir = rtl ? "rtl" : "auto";
       launcher.querySelector("span:last-child").textContent = rtl ? "تحدث معنا" : language === "fr" ? "Discuter" : "Chat with us";
@@ -162,7 +163,7 @@
           var activeHandoff = chatStatus.handoff_active === true;
           handoffBanner.style.display = activeHandoff ? "block" : "none";
           handoffBanner.textContent = activeHandoff
-            ? (config.locale === "ar" ? "انضم أحد أعضاء فريق الدعم لمتابعة محادثتك." : config.locale === "fr" ? "Un membre de notre équipe a rejoint la conversation." : "A team member has joined and will continue this conversation.")
+            ? (currentLanguage === "ar" ? "انضم أحد أعضاء فريق الدعم لمتابعة محادثتك." : currentLanguage === "fr" ? "Un membre de notre équipe a rejoint la conversation." : "A team member has joined and will continue this conversation.")
             : "";
         }
       } catch (_) {}
