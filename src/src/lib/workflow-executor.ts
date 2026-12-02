@@ -20,7 +20,7 @@ export function evaluateWorkflowCondition(context: Record<string, any>, conditio
   switch (condition?.operator) {
     case "exists": return actual !== undefined && actual !== null && actual !== "";
     case "not_exists": return actual === undefined || actual === null || actual === "";
-    case "equals": return String(actual ?? "") === String(expected ?? "");
+    case "equals": return actual !== undefined && actual !== null && String(actual) === String(expected ?? "");
     case "not_equals": return String(actual ?? "") !== String(expected ?? "");
     case "contains": return Array.isArray(actual) ? actual.some((item) => String(item) === String(expected)) : typeof actual === "string" && actual.includes(String(expected ?? ""));
     case "not_contains": return Array.isArray(actual) ? !actual.some((item) => String(item) === String(expected)) : typeof actual === "string" && !actual.includes(String(expected ?? ""));
@@ -98,6 +98,10 @@ export async function executeWorkflowSteps(
       continue;
     }
     if (step?.type === "condition") {
+      if ((step.then_steps !== undefined && !Array.isArray(step.then_steps)) ||
+          (step.else_steps !== undefined && !Array.isArray(step.else_steps))) {
+        throw new Error("Workflow condition branches must be arrays of steps.");
+      }
       const passed = evaluateWorkflowCondition(context, step);
       const branch = passed ? step.then_steps : step.else_steps;
       const nested = Array.isArray(branch) && branch.length
