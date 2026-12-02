@@ -163,10 +163,11 @@ export default function AgentKnowledgePanel({ employeeId }: { employeeId: string
           sources.length === 0 ? <p className="agent-knowledge-empty">No knowledge sources yet. Add a document or paste trusted company information above.</p> :
           sources.map((source) => (
             <article className="agent-knowledge-row" key={source.id}>
-              <span className="agent-knowledge-file-icon">{source.has_file ? "PDF" : source.source_type === "faq" ? "FAQ" : "TXT"}</span>
+              <span className="agent-knowledge-file-icon">{source.has_file ? "PDF" : source.source_type === "faq" ? "FAQ" : source.source_type === "website" ? "WEB" : "TXT"}</span>
               <div className="agent-knowledge-copy">
                 <strong>{source.title}</strong>
-                <small>{source.source_type.replaceAll("_", " ")} · {source.chunk_count} chunks {source.metadata?.size_bytes ? `· ${size(source.metadata.size_bytes)}` : ""}</small>
+                <small>{source.source_type.replaceAll("_", " ")} · {source.chunk_count} chunks {source.metadata?.size_bytes ? `· ${size(source.metadata.size_bytes)}` : ""}{source.metadata?.website_page_count ? ` · ${source.metadata.website_page_count} pages` : ""}</small>
+                {source.source_url && <a href={source.source_url} target="_blank" rel="noopener noreferrer">Open source website ↗</a>}
                 <em>{new Date(source.created_at).toLocaleDateString()}</em>
               </div>
               <span className={`agent-knowledge-status ${source.status}`}>{source.status}</span>
