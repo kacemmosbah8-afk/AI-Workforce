@@ -59,7 +59,7 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
 
   const ids = items.map((item) => item.product_id);
   const products = await client.query(
-    "select id,name,sku,price_minor,currency from public.products where workspace_id=$1 and id=any($2::uuid[]) and is_active=true",
+    "select id,name,sku,price_minor,currency,stock_quantity,track_inventory from public.products where workspace_id=$1 and id=any($2::uuid[]) and is_active=true for update",
     [workspaceId, ids],
   );
   if (products.rows.length !== items.length) {
@@ -77,6 +77,9 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
   const pricedItems = items.map((item) => {
     const product: any = productById.get(item.product_id);
     const unitPrice = Number(product.price_minor);
+    if (product.track_inventory === true && (!Number.isSafeInteger(Number(product.stock_quantity)) || Number(product.stock_quantity) < item.quantity)) {
+      throw new OrderValidationError("Not enough stock is available for " + product.name + ".");
+    }
     if (!Number.isSafeInteger(unitPrice) || unitPrice < 0) {
       throw new OrderValidationError("A product has an invalid price and cannot be ordered.");
     }
@@ -113,6 +116,22 @@ export async function createOrder(client: any, workspaceId: string, body: any, a
     await client.query(
       "insert into public.order_items(workspace_id,order_id,product_id,product_name,sku,quantity,unit_price_minor,line_total_minor) values($1,$2,$3,$4,$5,$6,$7,$8)",
       [workspaceId, order.rows[0].id, item.product_id, item.product.name, item.product.sku, item.quantity, item.unitPrice, item.lineTotal],
+    );
+  }
+
+  for (const item of pricedItems) {
+    if (!item.product.track_inventory) continue;
+    const stock = await client.query(
+      "update public.products set stock_quantity=stock_quantity-$3,updated_at=now() where workspace_id=$1 and id=$2 and stock_quantity >= $3 returning stock_quantity",
+      [workspaceId, item.product_id, item.quantity],
+    );
+    if (!stock.rows[0]) throw new OrderValidationError("Stock changed while this order was being saved. Please retry.");
+    await client.query(
+      `insert into public.inventory_movements
+        (workspace_id,product_id,movement_type,quantity_delta,reason,reference_type,reference_id,idempotency_key,actor_user_id)
+       values($1,$2,'order_reserve',$3,'Stock reserved for order','order',$4,$5,NULLIF(current_setting('app.user_id',true),'')::uuid)
+       on conflict (workspace_id,idempotency_key) do nothing`,
+      [workspaceId, item.product_id, -item.quantity, order.rows[0].id, "order:" + order.rows[0].id + ":" + item.product_id + ":reserve"],
     );
   }
 
