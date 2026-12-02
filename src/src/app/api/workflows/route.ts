@@ -91,18 +91,23 @@ export async function POST(request: Request) {
       const serviceName = typeof step.service_name === "string" ? step.service_name.trim() : "";
       const startsAt = new Date(step.starts_at);
       const endsAt = new Date(step.ends_at);
+      const customerPhone = typeof step.customer_phone === "string" ? step.customer_phone.trim() : "";
+      const timezone = typeof step.timezone === "string" && step.timezone.trim() ? step.timezone.trim() : "UTC";
+      let validTimezone = true;
+      try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { validTimezone = false; }
       if (!customerName || customerName.length > 120 || !serviceName || serviceName.length > 160 ||
+          customerPhone.length > 24 || timezone.length > 80 || !validTimezone ||
           !Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) {
-        return Response.json({ error: "Appointment steps need a customer, service and valid time range." }, { status: 400, headers });
+        return Response.json({ error: "Appointment steps need a valid customer, service, phone, timezone and time range." }, { status: 400, headers });
       }
       normalized.push({
         type: "create_appointment",
         customer_name: customerName,
-        customer_phone: typeof step.customer_phone === "string" ? step.customer_phone.slice(0, 24) : null,
+        customer_phone: customerPhone || null,
         service_name: serviceName,
         starts_at: startsAt.toISOString(),
         ends_at: endsAt.toISOString(),
-        timezone: typeof step.timezone === "string" ? step.timezone.slice(0, 80) : "UTC",
+        timezone,
       });
       continue;
     }
