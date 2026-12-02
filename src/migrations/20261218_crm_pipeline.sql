@@ -23,7 +23,7 @@ $$;
 ALTER TABLE public.contacts
   VALIDATE CONSTRAINT contacts_lifecycle_stage_check;
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
