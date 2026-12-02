@@ -37,8 +37,8 @@ const providers = [
   {
     key: "billing",
     name: "Paddle billing",
-    env: ["PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET", "PADDLE_ENVIRONMENT", "PADDLE_PRICE_STARTER", "PADDLE_PRICE_PRO", "PADDLE_PRICE_BUSINESS"],
-    note: "Use Paddle sandbox until checkout, subscription lifecycle and webhook reconciliation have passed staging tests.",
+    env: ["PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET", "PADDLE_PRICE_STARTER", "PADDLE_PRICE_PRO", "PADDLE_PRICE_BUSINESS"],
+    note: "PADDLE_ENVIRONMENT defaults to sandbox. Use production only after checkout, subscription lifecycle and webhook reconciliation have passed staging tests.",
   },
   {
     key: "scheduled_jobs",
@@ -49,8 +49,8 @@ const providers = [
   {
     key: "public_url",
     name: "Public application URL",
-    env: ["NEXT_PUBLIC_APP_URL"],
-    note: "Used for absolute callback, hosted channel and subscription URLs. APP_BASE_URL is accepted by calendar feed generation as a fallback.",
+    env: [],
+    note: "Recommended for absolute callback, hosted channel and subscription URLs. Request origin and APP_BASE_URL fallbacks are available where supported.",
   },
 ] as const;
 
