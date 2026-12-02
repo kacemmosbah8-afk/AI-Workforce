@@ -436,3 +436,9 @@ td b{color:#26372f}
 .calendar-feed-actions small,.calendar-feed-warning{font-size:11px;color:var(--muted,#667085)}
 .danger-link{color:#b42318}
 @media(max-width:600px){.calendar-feed-card{padding:15px}.calendar-feed-url{flex-direction:column}.calendar-feed-url .secondary-button{align-self:flex-start}}
+
+.automation-condition-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.automation-condition-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;color:var(--muted,#667085)}
+.automation-condition-fields input,.automation-condition-fields select{min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--line,#d0d5dd);border-radius:8px;background:var(--surface,#fff);color:var(--foreground,#101828);font:inherit;font-weight:450}
+.automation-condition-fields small{font-size:10px;font-weight:400;color:var(--muted,#667085)}
+@media(max-width:650px){.automation-condition-fields{grid-template-columns:1fr}}
