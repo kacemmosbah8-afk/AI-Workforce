@@ -83,7 +83,7 @@ export async function POST(request: Request) {
   try {
     const accepted=await pool.query(
       "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
-      [tokenHash,origin,ipHash(request,origin,tokenHash),content,clientId],
+      [tokenHash,origin,ipHash(request,origin,"public-webchat-messages"),content,clientId],
     );
     const event=accepted.rows[0];
     if(!event) return Response.json({error:"This chat session has expired. Please start a new chat."},{status:401,headers:cors(origin)});
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
         replyStatus="pending";
       } finally { client.release(); }
     } else if(!event.should_respond) {
-      replyStatus="human_takeover";
+      replyStatus="received";
     }
     return Response.json({accepted:true,reply_status:replyStatus},{status:202,headers:cors(origin)});
   } catch(error) {
