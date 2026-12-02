@@ -54,6 +54,8 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await setup.query(migration);
     const updateEvents = await readFile(new URL("../../migrations/20261217_workflow_update_events.sql", import.meta.url), "utf8");
     await setup.query(updateEvents);
+    const crmPipeline = await readFile(new URL("../../migrations/20261218_crm_pipeline.sql", import.meta.url), "utf8");
+    await setup.query(crmPipeline);
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const workflowId = "20000000-0000-4000-8000-000000000001";
@@ -74,7 +76,7 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await setup.query("INSERT INTO public.appointments(workspace_id,source) VALUES($1,$2)", [workspaceId, "workflow"]);
     await setup.query("UPDATE public.orders SET status='confirmed' WHERE workspace_id=$1", [workspaceId]);
     await setup.query("INSERT INTO public.contacts(workspace_id) VALUES($1)", [workspaceId]);
-    await setup.query("UPDATE public.contacts SET name='Updated visitor' WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("UPDATE public.contacts SET name='Updated visitor',lifecycle_stage='qualified' WHERE workspace_id=$1", [workspaceId]);
     await setup.query("UPDATE public.appointments SET source=$2 WHERE workspace_id=$1", [workspaceId, "manual"]);
     const afterWorkflowAppointment = await setup.query("SELECT event_type FROM public.workflow_event_queue WHERE workspace_id=$1 ORDER BY event_type", [workspaceId]);
     assert.deepEqual(afterWorkflowAppointment.rows.map((row) => row.event_type), [
