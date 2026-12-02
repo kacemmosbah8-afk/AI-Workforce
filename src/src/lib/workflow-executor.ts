@@ -8,7 +8,10 @@ function getContextValue(context: Record<string, any>, path: string) {
 
 export function evaluateWorkflowCondition(context: Record<string, any>, condition: any): boolean {
   if (!condition || typeof condition.field !== "string" || condition.field.length > 160 ||
-      !/^[a-zA-Z0-9_.]+$/.test(condition.field)) throw new Error("Workflow condition field is invalid.");
+      !/^[a-zA-Z0-9_.]+$/.test(condition.field) ||
+      condition.field.split(".").some((part: string) => ["__proto__", "prototype", "constructor"].includes(part))) {
+    throw new Error("Workflow condition field is invalid.");
+  }
   if (condition.value !== undefined && condition.value !== null &&
       !["string", "number", "boolean"].includes(typeof condition.value)) throw new Error("Workflow condition value must be scalar.");
   if (typeof condition.value === "string" && condition.value.length > 2000) throw new Error("Workflow condition value is too long.");
