@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/workflow-events",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/webchat-replies",
+      "schedule": "* * * * *"
     }
   ]
 }
