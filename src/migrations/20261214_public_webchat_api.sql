@@ -117,8 +117,8 @@ BEGIN
   IF FOUND THEN
     IF existing.workspace_id<>cfg.workspace_id OR existing.config_id<>cfg.id
        OR existing.status IN ('closed','blocked') THEN RETURN; END IF;
-    UPDATE public.webchat_sessions SET status='active',last_seen_at=now(),expires_at=now()+interval '7 days'
-     WHERE workspace_id=cfg.workspace_id AND id=existing.id;
+    UPDATE public.webchat_sessions AS session_row SET status='active',last_seen_at=now(),expires_at=now()+interval '7 days'
+     WHERE session_row.workspace_id=cfg.workspace_id AND session_row.id=existing.id;
     RETURN QUERY SELECT cfg.workspace_id,cfg.id,cfg.agent_id,existing.conversation_id,existing.contact_id,
       cfg.display_name,cfg.welcome_message,cfg.accent_color,cfg.locale;
     RETURN;
@@ -210,10 +210,10 @@ BEGIN
   RETURNING id INTO new_message;
   INSERT INTO public.webchat_message_receipts(workspace_id,session_id,client_message_id,message_id)
   VALUES(s.workspace_id,s.id,p_client_message_id,new_message);
-  UPDATE public.conversations SET last_message_at=now(),updated_at=now()
-   WHERE workspace_id=s.workspace_id AND id=s.conversation_id;
-  SELECT status INTO conversation_status FROM public.conversations
-   WHERE workspace_id=s.workspace_id AND id=s.conversation_id;
+  UPDATE public.conversations AS conversation_row SET last_message_at=now(),updated_at=now()
+   WHERE conversation_row.workspace_id=s.workspace_id AND conversation_row.id=s.conversation_id;
+  SELECT conversation_row.status INTO conversation_status FROM public.conversations AS conversation_row
+   WHERE conversation_row.workspace_id=s.workspace_id AND conversation_row.id=s.conversation_id;
   RETURN QUERY SELECT s.workspace_id,cfg.agent_id,s.conversation_id,s.contact_id,new_message,
     (conversation_status='open'),
     (SELECT wm.user_id FROM public.workspace_members wm WHERE wm.workspace_id=s.workspace_id AND wm.role='owner' AND wm.status='active' ORDER BY wm.created_at NULLS LAST LIMIT 1);
