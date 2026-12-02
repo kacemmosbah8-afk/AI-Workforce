@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 type Task = {
   id: string; title: string; description: string | null; priority: string;
   status: string; due_at: string | null; created_at: string; completed_at: string | null;
+  assigned_user_id: string | null; assigned_user_name: string | null; assigned_user_email: string | null;
 };
 
 const statusOptions = [
@@ -15,19 +16,21 @@ const statusOptions = [
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [members, setMembers] = useState<Array<{ user_id: string; full_name: string | null; email: string }>>([]);
   const [filter, setFilter] = useState("active");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [form, setForm] = useState({ title: "", description: "", priority: "normal", due_at: "" });
+  const [form, setForm] = useState({ title: "", description: "", priority: "normal", due_at: "", assigned_user_id: "" });
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/tasks", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load tasks.");
     setTasks(data.tasks || []);
+    setMembers(data.members || []);
   }, []);
 
   useEffect(() => {
@@ -51,15 +54,27 @@ export default function TasksPage() {
     try {
       const response = await fetch("/api/tasks", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, due_at: form.due_at ? new Date(form.due_at).toISOString() : null }),
+        body: JSON.stringify({ ...form, due_at: form.due_at ? new Date(form.due_at).toISOString() : null, assigned_user_id: form.assigned_user_id || null }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create task.");
       setTasks((current) => [data.task, ...current]);
-      setForm({ title: "", description: "", priority: "normal", due_at: "" });
+      setForm({ title: "", description: "", priority: "normal", due_at: "", assigned_user_id: "" });
       setShowForm(false); setNotice("Task created.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create task."); }
     finally { setSaving(false); }
+  }
+
+  async function updateAssignee(task: Task, assigned_user_id: string) {
+    setError(""); setNotice("");
+    const response = await fetch("/api/tasks/" + encodeURIComponent(task.id), {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assigned_user_id: assigned_user_id || null }),
+    });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Could not assign task."); return; }
+    setTasks((current) => current.map((item) => item.id === task.id ? data.task : item));
+    setNotice("Task assignment updated.");
   }
 
   async function updateStatus(task: Task, status: string) {
@@ -105,6 +120,7 @@ export default function TasksPage() {
               <label>Task title<input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} maxLength={160} minLength={2} required placeholder="Follow up with the customer"/></label>
               <label>Priority<select value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
               <label>Due date<input type="datetime-local" value={form.due_at} onChange={(event) => setForm((current) => ({ ...current, due_at: event.target.value }))}/></label>
+              <label>Assign to<select value={form.assigned_user_id} onChange={(event) => setForm((current) => ({ ...current, assigned_user_id: event.target.value }))}><option value="">Unassigned</option>{members.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email}</option>)}</select></label>
               <label className="tasks-description">Description<textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} maxLength={4000} rows={3}/></label>
               <div className="tasks-form-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Create task"}</button><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button></div>
             </form>
@@ -117,8 +133,8 @@ export default function TasksPage() {
               {visible.map((task) => {
                 const overdue = task.due_at && new Date(task.due_at).getTime() < Date.now() && !["completed","cancelled"].includes(task.status);
                 return <article className="task-row" key={task.id}>
-                  <div className="task-main"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<div className="task-meta"><span className={"task-priority priority-" + task.priority}>{task.priority}</span>{task.due_at && <time className={overdue ? "task-overdue" : ""}>{overdue ? "Overdue · " : "Due · "}{new Date(task.due_at).toLocaleString()}</time>}<small>Created {new Date(task.created_at).toLocaleDateString()}</small></div></div>
-                  <select aria-label={"Status for " + task.title} value={task.status} onChange={(event) => void updateStatus(task,event.target.value)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+                  <div className="task-main"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<div className="task-meta"><span className={"task-priority priority-" + task.priority}>{task.priority}</span>{task.due_at && <time className={overdue ? "task-overdue" : ""}>{overdue ? "Overdue · " : "Due · "}{new Date(task.due_at).toLocaleString()}</time>}<small>Created {new Date(task.created_at).toLocaleDateString()}</small><small>Assigned to {task.assigned_user_name || task.assigned_user_email || "No one"}</small></div></div>
+                  <div className="task-row-controls"><select aria-label={"Assignee for " + task.title} value={task.assigned_user_id || ""} onChange={(event) => void updateAssignee(task,event.target.value)}><option value="">Unassigned</option>{members.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email}</option>)}</select><select aria-label={"Status for " + task.title} value={task.status} onChange={(event) => void updateStatus(task,event.target.value)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
                 </article>;
               })}
             </div>}
