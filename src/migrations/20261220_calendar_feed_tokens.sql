@@ -18,17 +18,24 @@ CREATE INDEX IF NOT EXISTS idx_calendar_feed_tokens_active
 
 ALTER TABLE public.calendar_feed_tokens ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS calendar_feed_tokens_member_access ON public.calendar_feed_tokens;
-CREATE POLICY calendar_feed_tokens_member_access ON public.calendar_feed_tokens
-  USING (
+DROP POLICY IF EXISTS calendar_feed_tokens_select ON public.calendar_feed_tokens;
+DROP POLICY IF EXISTS calendar_feed_tokens_insert ON public.calendar_feed_tokens;
+DROP POLICY IF EXISTS calendar_feed_tokens_update ON public.calendar_feed_tokens;
+
+CREATE POLICY calendar_feed_tokens_select ON public.calendar_feed_tokens
+  FOR SELECT USING (
     workspace_id::text=current_setting('app.workspace_id',true)
     AND EXISTS (
       SELECT 1 FROM public.workspace_members m
        WHERE m.workspace_id=calendar_feed_tokens.workspace_id
          AND m.user_id::text=current_setting('app.user_id',true)
          AND m.status='active'
+         AND m.role IN ('owner','admin')
     )
-  )
-  WITH CHECK (
+  );
+
+CREATE POLICY calendar_feed_tokens_insert ON public.calendar_feed_tokens
+  FOR INSERT WITH CHECK (
     workspace_id::text=current_setting('app.workspace_id',true)
     AND created_by::text=current_setting('app.user_id',true)
     AND EXISTS (
@@ -36,6 +43,30 @@ CREATE POLICY calendar_feed_tokens_member_access ON public.calendar_feed_tokens
        WHERE m.workspace_id=calendar_feed_tokens.workspace_id
          AND m.user_id::text=current_setting('app.user_id',true)
          AND m.status='active'
+         AND m.role IN ('owner','admin')
+    )
+  );
+
+CREATE POLICY calendar_feed_tokens_update ON public.calendar_feed_tokens
+  FOR UPDATE
+  USING (
+    workspace_id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (
+      SELECT 1 FROM public.workspace_members m
+       WHERE m.workspace_id=calendar_feed_tokens.workspace_id
+         AND m.user_id::text=current_setting('app.user_id',true)
+         AND m.status='active'
+         AND m.role IN ('owner','admin')
+    )
+  )
+  WITH CHECK (
+    workspace_id::text=current_setting('app.workspace_id',true)
+    AND EXISTS (
+      SELECT 1 FROM public.workspace_members m
+       WHERE m.workspace_id=calendar_feed_tokens.workspace_id
+         AND m.user_id::text=current_setting('app.user_id',true)
+         AND m.status='active'
+         AND m.role IN ('owner','admin')
     )
   );
 
@@ -54,6 +85,7 @@ AS $$
       ON m.workspace_id=t.workspace_id
      AND m.user_id=t.created_by
      AND m.status='active'
+     AND m.role IN ('owner','admin')
    WHERE t.token_hash=p_token_hash
      AND t.revoked_at IS NULL
    LIMIT 1;
