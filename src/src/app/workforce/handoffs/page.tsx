@@ -90,6 +90,8 @@ export default function HandoffsPage() {
           <a href="/workforce/live-chat"><span>▣</span> Live Chat</a>
           <a className="active" href="/workforce/handoffs"><span>↗</span> Human handoffs</a>
           <a href="/workforce#employees"><span>◈</span> AI employees</a>
+          <a href="/workforce/crm"><span>◫</span> CRM & records</a>
+          <a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce/reports"><span>▥</span> Reports</a>
           <a href="/whatsapp"><span>◉</span> Channels</a>
         </nav>
