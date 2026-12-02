@@ -94,7 +94,15 @@ DECLARE
   visitor_conversation uuid;
   existing public.webchat_sessions%ROWTYPE;
 BEGIN
-  IF p_visitor_token_hash IS NULL OR p_visitor_token_hash !~ '^[0-9a-f]{64}
+  IF p_visitor_token_hash IS NULL OR length(p_visitor_token_hash)<>64
+     OR p_visitor_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN; END IF;
+
+  SELECT * INTO cfg FROM public.webchat_configs c
+   WHERE c.public_key_hash=p_public_key_hash AND c.is_enabled=true
+     AND p_origin=ANY(c.allowed_origins)
+   LIMIT 1;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF NOT public.consume_webchat_rate_limit(p_ip_hash,30) THEN
     RAISE EXCEPTION 'rate_limited' USING ERRCODE='P0001';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.agents a WHERE a.workspace_id=cfg.workspace_id AND a.id=cfg.agent_id AND a.status='active' AND a.deleted_at IS NULL) THEN RETURN; END IF;
