@@ -53,6 +53,10 @@ test("calendar feed tokens are workspace-scoped, revocable and resolve only for 
       () => client.query("INSERT INTO public.calendar_feed_tokens(workspace_id,created_by,token_hash) VALUES($1,$2,$3)", [workspace,member,"b".repeat(64)]),
       (error) => error.code === "42501",
     );
+    await assert.rejects(
+      () => client.query("UPDATE public.calendar_feed_tokens SET revoked_at=now() WHERE token_hash=$1", [tokenHash]),
+      (error) => error.code === "42501",
+    );
     await client.query("RESET ROLE");
     await client.query("UPDATE public.calendar_feed_tokens SET revoked_at=now() WHERE token_hash=$1", [tokenHash]);
     const revoked = await client.query("SELECT * FROM public.resolve_calendar_feed_token($1)", [tokenHash]);
