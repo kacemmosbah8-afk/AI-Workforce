@@ -220,8 +220,9 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     await client.query("ROLLBACK");
 
     const noteSecurity=await client.query(`
-      select rowsecurity,forcerowsecurity from pg_tables
-       where schemaname='public' and tablename='conversation_internal_notes'
+      select cls.relrowsecurity as rowsecurity, cls.relforcerowsecurity as forcerowsecurity
+       from pg_class cls join pg_namespace ns on ns.oid=cls.relnamespace
+       where ns.nspname='public' and cls.relname='conversation_internal_notes'
     `);
     assert.deepEqual(noteSecurity.rows[0],{rowsecurity:true,forcerowsecurity:true});
     assert.equal(await client.query("select has_table_privilege('aiw_app','public.conversation_internal_notes','DELETE') as can_delete").then(r=>r.rows[0].can_delete),false);
@@ -238,10 +239,10 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     assert.equal(read.rows[0].content,"Hello from the website");
 
     const policies = await client.query(`
-      SELECT tablename, rowsecurity, forcerowsecurity
-      FROM pg_tables
-      WHERE schemaname='public' AND tablename IN ('webchat_configs','webchat_sessions','webchat_rate_limits','webchat_message_receipts','webchat_reply_queue')
-      ORDER BY tablename
+      SELECT cls.relname AS tablename, cls.relrowsecurity AS rowsecurity, cls.relforcerowsecurity AS forcerowsecurity
+      FROM pg_class cls JOIN pg_namespace ns ON ns.oid=cls.relnamespace
+      WHERE ns.nspname='public' AND cls.relname IN ('webchat_configs','webchat_sessions','webchat_rate_limits','webchat_message_receipts','webchat_reply_queue')
+      ORDER BY cls.relname
     `);
     assert.equal(policies.rows.length,5);
     assert.ok(policies.rows.every(row=>row.rowsecurity&&row.forcerowsecurity));
