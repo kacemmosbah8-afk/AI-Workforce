@@ -23,9 +23,10 @@ test("calendar feed tokens are workspace-scoped, revocable and resolve only for 
     const outsiderWorkspace = "20000000-0000-4000-8000-000000000001";
     const user = "30000000-0000-4000-8000-000000000001";
     const outsider = "40000000-0000-4000-8000-000000000001";
+    const member = "50000000-0000-4000-8000-000000000001";
     await client.query("INSERT INTO public.workspaces(id) VALUES($1),($2)", [workspace,outsiderWorkspace]);
-    await client.query("INSERT INTO public.profiles(id) VALUES($1),($2)", [user,outsider]);
-    await client.query("INSERT INTO public.workspace_members(workspace_id,user_id,role,status) VALUES($1,$2,'owner','active'),($3,$4,'owner','active')", [workspace,user,outsiderWorkspace,outsider]);
+    await client.query("INSERT INTO public.profiles(id) VALUES($1),($2),($3)", [user,outsider,member]);
+    await client.query("INSERT INTO public.workspace_members(workspace_id,user_id,role,status) VALUES($1,$2,'owner','active'),($3,$4,'owner','active'),($1,$5,'member','active')", [workspace,user,outsiderWorkspace,outsider,member]);
     const migration = await readFile(new URL("../../migrations/20261220_calendar_feed_tokens.sql", import.meta.url), "utf8");
     await client.query(migration);
     await client.query("GRANT SELECT ON public.workspace_members TO aiw_app");
@@ -43,6 +44,13 @@ test("calendar feed tokens are workspace-scoped, revocable and resolve only for 
     assert.deepEqual(resolved.rows[0], { workspace_id: workspace, created_by: user });
     await assert.rejects(
       () => client.query("DELETE FROM public.calendar_feed_tokens WHERE token_hash=$1", [tokenHash]),
+      (error) => error.code === "42501",
+    );
+    await client.query("SELECT set_config('app.user_id',$1,false)", [member]);
+    const memberVisible = await client.query("SELECT token_hash FROM public.calendar_feed_tokens");
+    assert.equal(memberVisible.rows.length,0);
+    await assert.rejects(
+      () => client.query("INSERT INTO public.calendar_feed_tokens(workspace_id,created_by,token_hash) VALUES($1,$2,$3)", [workspace,member,"b".repeat(64)]),
       (error) => error.code === "42501",
     );
     await client.query("RESET ROLE");
