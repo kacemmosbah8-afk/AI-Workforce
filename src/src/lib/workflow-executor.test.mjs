@@ -126,7 +126,7 @@ test("workflow condition branches run the matching tenant-scoped actions and ren
   assert.equal(output[0].passed, true);
   assert.equal(output[0].output[0].title, "Restock Abaya — 3 units");
   assert.equal(calls.length,1);
-  assert.match(calls[0].sql,/insert into public\\.business_tasks/);
+  assert.match(calls[0].sql,/insert into public\.business_tasks/);
   assert.equal(calls[0].values[0],"workspace-1");
 });
 
