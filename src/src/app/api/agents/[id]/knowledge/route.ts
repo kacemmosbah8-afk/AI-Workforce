@@ -213,7 +213,8 @@ export async function POST(request: Request, { params }: Context) {
     if (!sourceUrl || sourceUrl.length > 2048) return Response.json({ error: "Enter a public HTTPS website URL." }, { status: 400, headers });
     try {
       const website = await fetchWebsiteKnowledge(sourceUrl);
-      content = (await extractKnowledgeText(new URL(website.finalUrl).hostname + ".html", website.contentType, website.body)).trim();
+      const extension = website.contentType === "text/plain" ? ".txt" : ".html";
+      content = (await extractKnowledgeText(new URL(website.finalUrl).hostname + extension, website.contentType, website.body)).trim();
       sourceUrl = website.finalUrl;
       websitePageCount = website.pageCount;
       websiteSourceUrls = website.sourceUrls;
