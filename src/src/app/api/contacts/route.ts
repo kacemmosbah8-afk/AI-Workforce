@@ -16,6 +16,20 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const headers = { "Cache-Control": "private, no-store" };
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  }
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+    } catch {
+      return Response.json({ error: "Invalid request origin." }, { status: 403, headers });
+    }
+  } else if (request.headers.get("sec-fetch-site") === "cross-site") {
+    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  }
   let body: any;
   try {
     const raw = await request.text();
@@ -25,7 +39,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some((key) => !["name", "phone", "email"].includes(key))) {
+    return Response.json({ error: "Provide only name, phone and email." }, { status: 400, headers });
+  }
+  const name = typeof body.name === "string" ? body.name.trim() : "";
   const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!name || name.length > 160) return Response.json({ error: "Contact name is required (maximum 160 characters)." }, { status: 400 });
@@ -52,6 +70,6 @@ export async function POST(request: Request) {
     return { contact: inserted.rows[0], duplicate: false };
   });
 
-  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  return Response.json(result, { status: result.duplicate ? 200 : 201, headers: { "Cache-Control": "private, no-store" } });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  return Response.json(result, { status: result.duplicate ? 200 : 201, headers });
 }
