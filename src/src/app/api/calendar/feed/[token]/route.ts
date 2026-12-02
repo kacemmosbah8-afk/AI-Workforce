@@ -34,10 +34,14 @@ export async function GET(_: Request, { params }: Context) {
 
     await client.query("begin");
     await client.query("select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)", [scope.workspace_id, scope.created_by]);
-    await client.query(
-      "update public.calendar_feed_tokens set last_accessed_at=now() where workspace_id=$1 and token_hash=$2 and revoked_at is null",
+    const activeToken = await client.query(
+      "update public.calendar_feed_tokens set last_accessed_at=now() where workspace_id=$1 and token_hash=$2 and revoked_at is null returning id",
       [scope.workspace_id, tokenHash],
     );
+    if (!activeToken.rows[0]) {
+      await client.query("rollback");
+      return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+    }
     const events = await client.query(
       "select id,customer_name,service_name,starts_at,ends_at,status,updated_at from public.appointments where workspace_id=$1 and starts_at >= now()-interval '30 days' and starts_at < now()+interval '180 days' order by starts_at asc limit 1000",
       [scope.workspace_id],
@@ -64,7 +68,7 @@ export async function GET(_: Request, { params }: Context) {
         "LAST-MODIFIED:" + icsDate(event.updated_at),
         "SEQUENCE:" + Math.max(0, Math.floor(new Date(event.updated_at).getTime() / 1000)),
         "SUMMARY:" + escapeIcs(event.service_name + " - " + event.customer_name),
-        "STATUS:" + (event.status === "cancelled" ? "CANCELLED" : "CONFIRMED"),
+        "STATUS:" + (["cancelled","no_show"].includes(event.status) ? "CANCELLED" : event.status === "pending" ? "TENTATIVE" : "CONFIRMED"),
         "END:VEVENT",
       );
     }
