@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -40,16 +41,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
   }
 
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 8000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid request body." }, { status: 400, headers });
-  const input = body as Record<string, unknown>;
+  const input = await readJsonObject(request, 8_000);
+  if (!input) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
   const allowedKeys = new Set(["agent_id", "customer_name", "customer_phone", "customer_email", "service_name", "starts_at", "ends_at", "timezone", "status", "notes"]);
   if (Object.keys(input).some((key) => !allowedKeys.has(key))) return Response.json({ error: "Unsupported appointment fields." }, { status: 400, headers });
 
