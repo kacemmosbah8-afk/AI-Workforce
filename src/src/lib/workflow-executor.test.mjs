@@ -76,3 +76,20 @@ test("workflow executor creates tenant-scoped appointments after checking confli
   assert.equal(calls[1].values[0], "workspace-1");
   assert.equal(calls[1].values[6], "Africa/Algiers");
 });
+
+test("workflow executor rejects invalid appointment timezones before database writes", async () => {
+  let calls = 0;
+  const client = { async query() { calls += 1; return { rows: [] }; } };
+  await assert.rejects(
+    () => executeWorkflowSteps(client, "workspace-1", [{
+      type: "create_appointment",
+      customer_name: "Customer",
+      service_name: "Consultation",
+      starts_at: "2027-01-02T10:00:00.000Z",
+      ends_at: "2027-01-02T11:00:00.000Z",
+      timezone: "Not/A_Timezone",
+    }]),
+    /Invalid appointment step/,
+  );
+  assert.equal(calls, 0);
+});
