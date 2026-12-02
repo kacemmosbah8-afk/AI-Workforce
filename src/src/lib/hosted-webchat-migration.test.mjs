@@ -5,7 +5,7 @@ import { Pool } from "pg";
 
 const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
-test("hosted live-chat migration enforces tenant ownership, origin config and opaque sessions", {
+test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and public-function access", {
   skip: !databaseUrl,
 }, async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000 });
@@ -21,48 +21,71 @@ test("hosted live-chat migration enforces tenant ownership, origin config and op
       CREATE TABLE public.workspaces(id uuid PRIMARY KEY, owner_user_id uuid);
       CREATE TABLE public.workspace_members(
         id uuid PRIMARY KEY, workspace_id uuid NOT NULL, user_id uuid NOT NULL,
-        role text NOT NULL, status text NOT NULL
+        role text NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
       );
       CREATE TABLE public.agents(
-        id uuid PRIMARY KEY, workspace_id uuid NOT NULL,
-        UNIQUE(workspace_id,id)
+        id uuid PRIMARY KEY, workspace_id uuid NOT NULL, status text NOT NULL DEFAULT 'active',
+        deleted_at timestamptz, UNIQUE(workspace_id,id)
       );
       CREATE TABLE public.channel_accounts(
-        id uuid PRIMARY KEY, workspace_id uuid NOT NULL,
-        UNIQUE(workspace_id,id)
+        id uuid PRIMARY KEY, workspace_id uuid NOT NULL, channel text NOT NULL,
+        external_account_id text NOT NULL, display_name text, phone_number text,
+        status text NOT NULL DEFAULT 'connected', credential_metadata jsonb NOT NULL DEFAULT '{}',
+        connected_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE(workspace_id,id), UNIQUE(channel,external_account_id)
       );
       CREATE TABLE public.contacts(
-        id uuid PRIMARY KEY, workspace_id uuid NOT NULL,
-        UNIQUE(workspace_id,id)
+        id uuid PRIMARY KEY, workspace_id uuid NOT NULL, channel text NOT NULL,
+        external_contact_id text NOT NULL, name text, phone text, email text,
+        metadata jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE(workspace_id,id), UNIQUE(workspace_id,channel,external_contact_id)
       );
       CREATE TABLE public.conversations(
-        id uuid PRIMARY KEY, workspace_id uuid NOT NULL,
+        id uuid PRIMARY KEY, workspace_id uuid NOT NULL, agent_id uuid,
+        contact_id uuid NOT NULL, channel_account_id uuid, status text NOT NULL DEFAULT 'open',
+        assigned_user_id uuid, last_message_at timestamptz, metadata jsonb NOT NULL DEFAULT '{}',
+        created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
         UNIQUE(workspace_id,id)
       );
+      CREATE TABLE public.messages(
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL,
+        conversation_id uuid NOT NULL, direction text NOT NULL, sender_type text NOT NULL,
+        content text, status text NOT NULL DEFAULT 'received', metadata jsonb NOT NULL DEFAULT '{}',
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
     `);
-    const migration = await readFile(new URL("../../migrations/20261213_hosted_webchat.sql", import.meta.url), "utf8");
-    await client.query(migration);
+
+    const first = await readFile(new URL("../../migrations/20261213_hosted_webchat.sql", import.meta.url), "utf8");
+    await client.query(first);
+    const second = await readFile(new URL("../../migrations/20261214_public_webchat_api.sql", import.meta.url), "utf8");
+    await client.query(second);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
+    const owner = "11000000-0000-4000-8000-000000000001";
     const agent = "20000000-0000-4000-8000-000000000001";
     const account = "30000000-0000-4000-8000-000000000001";
     await client.query("INSERT INTO public.workspaces(id) VALUES($1),($2)", [workspace, otherWorkspace]);
+    await client.query("INSERT INTO public.workspace_members(id,workspace_id,user_id,role,status) VALUES(gen_random_uuid(),$1,$2,'owner','active')", [workspace,owner]);
     await client.query("INSERT INTO public.agents(id,workspace_id) VALUES($1,$2)", [agent, workspace]);
-    await client.query("INSERT INTO public.channel_accounts(id,workspace_id) VALUES($1,$2)", [account, workspace]);
+    await client.query("INSERT INTO public.channel_accounts(id,workspace_id,channel,external_account_id) VALUES($1,$2,'webchat','webchat:test')", [account, workspace]);
+    const publicHash = "a".repeat(64);
     const config = await client.query(`
-      INSERT INTO public.webchat_configs(workspace_id,channel_account_id,agent_id,public_key_hash,public_key_prefix,allowed_origins)
-      VALUES($1,$2,$3,$4,$5,ARRAY['https://shop.example'])
+      INSERT INTO public.webchat_configs(workspace_id,channel_account_id,agent_id,public_key_hash,public_key_prefix,allowed_origins,is_enabled)
+      VALUES($1,$2,$3,$4,$5,ARRAY['https://shop.example'],true)
       RETURNING id
-    `, [workspace, account, agent, "a".repeat(64), "pubchat_123456"]);
+    `, [workspace, account, agent, publicHash, "aw_live_12345678"]);
     const contact = "40000000-0000-4000-8000-000000000001";
     const conversation = "50000000-0000-4000-8000-000000000001";
-    await client.query("INSERT INTO public.contacts(id,workspace_id) VALUES($1,$2)", [contact, workspace]);
-    await client.query("INSERT INTO public.conversations(id,workspace_id) VALUES($1,$2)", [conversation, workspace]);
+    await client.query("INSERT INTO public.contacts(id,workspace_id,channel,external_contact_id) VALUES($1,$2,'webchat','legacy')", [contact, workspace]);
+    await client.query("INSERT INTO public.conversations(id,workspace_id,contact_id,channel_account_id,agent_id) VALUES($1,$2,$3,$4,$5)", [conversation, workspace, contact, account, agent]);
     await client.query(`
       INSERT INTO public.webchat_sessions(workspace_id,config_id,conversation_id,contact_id,visitor_token_hash,origin)
       VALUES($1,$2,$3,$4,$5,'https://shop.example')
-    `, [workspace, config.rows[0].id, conversation, contact, "b".repeat(64)]);
+    `, [workspace, config.rows[0].id, conversation, "b".repeat(64)]);
+
     await assert.rejects(
       () => client.query(`
         INSERT INTO public.webchat_sessions(workspace_id,config_id,conversation_id,contact_id,visitor_token_hash,origin)
@@ -77,22 +100,56 @@ test("hosted live-chat migration enforces tenant ownership, origin config and op
       `, [workspace, account, agent, "d".repeat(64), "pubchat_abcdef"]),
       (error) => error.code === "23505",
     );
+
+    const configResult = await client.query("select * from public.get_public_webchat_config($1,$2)", [publicHash,"https://shop.example"]);
+    assert.equal(configResult.rows[0]?.display_name,"Support");
+    const deniedConfig = await client.query("select * from public.get_public_webchat_config($1,$2)", [publicHash,"https://attacker.example"]);
+    assert.equal(deniedConfig.rows.length,0);
+
+    const ipHash = "e".repeat(64);
+    const visitorHash = "f".repeat(64);
+    const session = await client.query(
+      "select * from public.create_public_webchat_session($1,$2,$3,$4)",
+      [publicHash,"https://shop.example",ipHash,visitorHash],
+    );
+    assert.equal(session.rows.length,1);
+    assert.equal(session.rows[0].workspace_id,workspace);
+    assert.equal(session.rows[0].agent_id,agent);
+
+    const message = await client.query(
+      "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
+      [visitorHash,"https://shop.example","1".repeat(64),"Hello from the website","clientmsg0001"],
+    );
+    assert.equal(message.rows.length,1);
+    assert.equal(message.rows[0].should_respond,true);
+    assert.equal(message.rows[0].actor_user_id,owner);
+
+    const duplicate = await client.query(
+      "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
+      [visitorHash,"https://shop.example","1".repeat(64),"Hello from the website","clientmsg0001"],
+    );
+    assert.equal(duplicate.rows[0].message_id,message.rows[0].message_id);
+    assert.equal(duplicate.rows[0].should_respond,false);
+
+    const read = await client.query("select * from public.read_public_webchat_messages($1,$2,NULL,50)", [visitorHash,"https://shop.example"]);
+    assert.equal(read.rows.length,1);
+    assert.equal(read.rows[0].content,"Hello from the website");
+
     const policies = await client.query(`
       SELECT tablename, rowsecurity, forcerowsecurity
       FROM pg_tables
-      WHERE schemaname='public' AND tablename IN ('webchat_configs','webchat_sessions')
+      WHERE schemaname='public' AND tablename IN ('webchat_configs','webchat_sessions','webchat_rate_limits','webchat_message_receipts')
       ORDER BY tablename
     `);
-    assert.deepEqual(policies.rows, [
-      { tablename: "webchat_configs", rowsecurity: true, forcerowsecurity: true },
-      { tablename: "webchat_sessions", rowsecurity: true, forcerowsecurity: true },
-    ]);
+    assert.equal(policies.rows.length,4);
+    assert.ok(policies.rows.every(row=>row.rowsecurity&&row.forcerowsecurity));
     const privileges = await client.query(`
       SELECT has_table_privilege('aiw_app','public.webchat_configs','SELECT') AS config_read,
              has_table_privilege('aiw_app','public.webchat_sessions','INSERT') AS session_insert,
-             has_table_privilege('aiw_app','public.webchat_sessions','DELETE') AS session_delete
+             has_table_privilege('aiw_app','public.webchat_sessions','DELETE') AS session_delete,
+             has_function_privilege('aiw_app','public.get_public_webchat_config(text,text)','EXECUTE') AS public_config
     `);
-    assert.deepEqual(privileges.rows[0], { config_read: true, session_insert: true, session_delete: false });
+    assert.deepEqual(privileges.rows[0], { config_read: true, session_insert: true, session_delete: false, public_config:true });
   } finally {
     client.release();
     await pool.end();
