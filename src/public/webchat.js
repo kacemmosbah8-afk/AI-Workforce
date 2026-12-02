@@ -102,6 +102,18 @@
     panel.querySelector(".close").addEventListener("click", closePanel);
 
     function authHeaders() { return { "Authorization": "Bearer " + token }; }
+    async function renewSession() {
+      var response = await request("/api/public/webchat/session", {
+        method: "POST",
+        headers: Object.assign({ "Content-Type": "application/json" }, token ? authHeaders() : {}),
+        body: JSON.stringify({ key: key })
+      });
+      if (!response.ok) return false;
+      var data = await response.json();
+      token = data.session_token;
+      try { window.localStorage.setItem(storageKey, token); } catch (_) {}
+      return true;
+    }
     async function start() {
       var cfgResponse = await request("/api/public/webchat/config?key=" + encodeURIComponent(key));
       var cfgData = await cfgResponse.json();
