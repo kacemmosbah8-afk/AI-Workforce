@@ -33,7 +33,7 @@ export async function GET(request:Request) {
       const state=await client.query(
         `select co.status,a.status as agent_status
            from public.conversations co
-           join public.agents a on a.workspace_id=co.workspace_id and a.id=$3
+           join public.agents a on a.workspace_id=co.workspace_id and a.id=$3 and a.deleted_at is null
           where co.workspace_id=$1 and co.id=$2
           for update of co`,
         [item.workspace_id,item.conversation_id,item.agent_id],
