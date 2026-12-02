@@ -135,7 +135,7 @@ export default function CRMPage() {
         <nav className="side-nav">
           <a href="/workforce"><span>▦</span> Overview</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
-          <a className="active" href="/workforce/crm"><span>◫</span> CRM & records</a>
+          <a className="active" href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce#employees"><span>◈</span> AI employees</a>
           <a href="/workforce/reports"><span>▥</span> Reports</a>
           <a href="/whatsapp"><span>◉</span> Channels</a>
