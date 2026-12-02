@@ -132,7 +132,7 @@ test("workflow condition branches run the matching tenant-scoped actions and ren
 
 test("workflow condition branches skip actions when the condition is false", async () => {
   let calls = 0;
-  const client = { async query() { calls += 1; return { rows: [{ id: "task-healthy", title: "Healthy", status: "open" }] }; } };
+  const client = { async query(_sql, values) { calls += 1; return { rows: [{ id: "task-healthy", title: values[1], status: "open" }] }; } };
   const output = await executeWorkflowSteps(client, "workspace-1", [{
     type: "condition", field: "payload.stock_quantity", operator: "greater_than", value: 5,
     then_steps: [{ type: "create_task", title: "Unexpected" }],
