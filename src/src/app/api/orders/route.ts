@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { createOrder, OrderValidationError } from "@/lib/order-create";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -39,16 +40,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
   }
 
-  let body: any;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 30000) {
-      return Response.json({ error: "Order payload is too large." }, { status: 413, headers });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
+  const body = await readJsonObject(request, 30_000);
+  if (!body) return Response.json({ error: "Invalid JSON object or order payload is too large." }, { status: 400, headers });
 
   try {
     const order = await tenant((client: any, workspaceId: string) => createOrder(client, workspaceId, body));
