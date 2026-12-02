@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { sendText } from "@/lib/whatsapp-send";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -45,20 +46,9 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: privateHeaders });
   }
 
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 12000) {
-      return Response.json({ error: "Message request is too large." }, { status: 413, headers: privateHeaders });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers: privateHeaders });
-  }
-  const content = body && typeof body === "object" && !Array.isArray(body) &&
-    typeof (body as Record<string, unknown>).content === "string"
-    ? (body as Record<string, string>).content.trim()
-    : "";
+  const body = await readJsonObject(request, 12_000);
+  if (!body) return Response.json({ error: "Invalid JSON object or message request is too large." }, { status: 400, headers: privateHeaders });
+  const content = typeof body.content === "string" ? body.content.trim() : "";
   if (!content || content.length > 4096) {
     return Response.json({ error: "Message must contain between 1 and 4,096 characters." }, { status: 400, headers: privateHeaders });
   }
