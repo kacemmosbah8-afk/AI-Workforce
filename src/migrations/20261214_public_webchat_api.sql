@@ -105,10 +105,10 @@ BEGIN
 
   SELECT * INTO existing FROM public.webchat_sessions s
    WHERE s.visitor_token_hash=p_visitor_token_hash AND s.workspace_id=cfg.workspace_id
-     AND s.config_id=cfg.id AND s.status='active' AND s.expires_at>now()
+     AND s.config_id=cfg.id AND s.status IN ('active','expired')
    LIMIT 1;
   IF FOUND THEN
-    UPDATE public.webchat_sessions SET last_seen_at=now(),expires_at=now()+interval '7 days'
+    UPDATE public.webchat_sessions SET status='active',last_seen_at=now(),expires_at=now()+interval '7 days'
      WHERE id=existing.id;
     RETURN QUERY SELECT cfg.workspace_id,cfg.id,cfg.agent_id,existing.conversation_id,existing.contact_id,
       cfg.display_name,cfg.welcome_message,cfg.accent_color,cfg.locale;
