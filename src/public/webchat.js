@@ -66,11 +66,16 @@
     var textarea = panel.querySelector("textarea");
     var sendButton = panel.querySelector(".send");
     var errorEl = panel.querySelector(".error");
-    var config = null, token = "", lastSeen = null, known = Object.create(null), knownClientIds = Object.create(null), pollTimer = null;
+    var config = null, token = "", lastSeen = null, known = Object.create(null), pendingClientMessages = Object.create(null), pollTimer = null;
 
     function showError(message) { errorEl.textContent = message; errorEl.style.display = message ? "block" : "none"; }
     function addMessage(message) {
       if (!message || !message.id || known[message.id]) return;
+      if (message.client_message_id && pendingClientMessages[message.client_message_id]) {
+        known[message.id] = true;
+        delete pendingClientMessages[message.client_message_id];
+        return;
+      }
       known[message.id] = true;
       var node = document.createElement("div");
       node.className = "bubble" + (message.sender_type === "contact" ? " mine" : message.sender_type === "system" ? " system" : "");
@@ -159,6 +164,8 @@
       optimistic.textContent = content;
       messagesEl.appendChild(optimistic);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+      var clientMessageId = crypto.randomUUID().replace(/-/g, "");
+      pendingClientMessages[clientMessageId] = optimistic;
       try {
         var response = await request("/api/public/webchat/messages", {
           method: "POST",
@@ -169,6 +176,7 @@
         if (!response.ok) throw new Error(data.error || "Message could not be sent.");
         await poll();
       } catch (error) {
+        delete pendingClientMessages[clientMessageId];
         optimistic.remove();
         textarea.value = content;
         showError(error && error.message ? error.message : "Please try again.");
