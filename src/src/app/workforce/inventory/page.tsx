@@ -69,6 +69,22 @@ export default function InventoryPage() {
     } finally { setSaving(false); }
   }
 
+  async function enableTracking(product: Product) {
+    setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/inventory", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: product.id, enable_tracking: true, initial_stock: 0, low_stock_threshold: product.low_stock_threshold, reason: "Inventory tracking enabled" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not enable inventory tracking.");
+      setNotice("Inventory tracking enabled for " + product.name + ". Add its opening stock with an adjustment.");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not enable inventory tracking.");
+    }
+  }
+
   async function adjustStock(event: FormEvent) {
     event.preventDefault(); setAdjusting(true); setError(""); setNotice("");
     try {
@@ -163,7 +179,7 @@ export default function InventoryPage() {
               <div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>PRICE</th><th>ON HAND</th><th>LOW STOCK AT</th><th>STATUS</th></tr></thead><tbody>
                 {products.map((product) => {
                   const low = product.track_inventory && product.stock_quantity <= product.low_stock_threshold;
-                  return <tr key={product.id}><td><b>{product.name}</b></td><td>{product.sku || "—"}</td><td>{money(product.price_minor, product.currency)}</td><td><strong>{product.track_inventory ? product.stock_quantity.toLocaleString() : "Not tracked"}</strong></td><td>{product.track_inventory ? product.low_stock_threshold.toLocaleString() : "—"}</td><td><span className={"inventory-status " + (!product.track_inventory ? "untracked" : low ? "low" : "healthy")}>{!product.track_inventory ? "Untracked" : low ? "Low stock" : "In stock"}</span></td></tr>;
+                  return <tr key={product.id}><td><b>{product.name}</b></td><td>{product.sku || "—"}</td><td>{money(product.price_minor, product.currency)}</td><td><strong>{product.track_inventory ? product.stock_quantity.toLocaleString() : "Not tracked"}</strong></td><td>{product.track_inventory ? product.low_stock_threshold.toLocaleString() : "—"}</td><td>{!product.track_inventory ? <button type="button" className="inventory-enable-button" onClick={() => void enableTracking(product)}>Enable tracking</button> : <span className={"inventory-status " + (low ? "low" : "healthy")}>{low ? "Low stock" : "In stock"}</span>}</td></tr>;
                 })}
               </tbody></table></div>
             }
