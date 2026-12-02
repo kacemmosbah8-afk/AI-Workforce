@@ -184,6 +184,8 @@ export async function POST(request: Request, { params }: Context) {
   const sourceType = typeof body.source_type === "string" ? body.source_type : "text";
   let sourceUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
   let content = typeof body.content === "string" ? body.content.trim() : "";
+  let websitePageCount = 0;
+  let websiteSourceUrls: string[] = [];
   if (!["text", "faq", "website", "product_catalog"].includes(sourceType)) {
     return Response.json({ error: "Unsupported knowledge source type." }, { status: 400, headers });
   }
@@ -193,6 +195,8 @@ export async function POST(request: Request, { params }: Context) {
       const website = await fetchWebsiteKnowledge(sourceUrl);
       content = (await extractKnowledgeText(new URL(website.finalUrl).hostname + ".html", website.contentType, website.body)).trim();
       sourceUrl = website.finalUrl;
+      websitePageCount = website.pageCount;
+      websiteSourceUrls = website.sourceUrls;
     } catch (error) {
       return Response.json({ error: error instanceof Error ? error.message : "Could not import this website." }, { status: 422, headers });
     }
@@ -224,6 +228,7 @@ export async function POST(request: Request, { params }: Context) {
           character_count: content.length,
           size_bytes: sizeBytes,
           chunk_count: chunks.length,
+          ...(sourceType === "website" ? { website_page_count: websitePageCount, website_source_urls: websiteSourceUrls } : {}),
         })],
       );
       const knowledgeId = saved.rows[0].id;
