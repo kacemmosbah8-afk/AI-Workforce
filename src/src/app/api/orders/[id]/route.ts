@@ -53,10 +53,40 @@ export async function PATCH(request: Request, { params }: Context) {
         [workspaceId, id],
       )).rows[0];
     }
-    return (await client.query(
+    const updated = (await client.query(
       "update public.orders set status=$3,updated_at=now() where workspace_id=$1 and id=$2 returning *",
       [workspaceId, id, body.status],
     )).rows[0];
+
+    if (["cancelled", "returned"].includes(body.status)) {
+      const items = await client.query(
+        "select product_id,quantity from public.order_items where workspace_id=$1 and order_id=$2 and product_id is not null",
+        [workspaceId, id],
+      );
+      for (const item of items.rows) {
+        const reserveKey = "order:" + id + ":" + item.product_id + ":reserve";
+        const reservation = await client.query(
+          "select id from public.inventory_movements where workspace_id=$1 and idempotency_key=$2 limit 1",
+          [workspaceId, reserveKey],
+        );
+        if (!reservation.rows[0]) continue;
+        const restock = await client.query(
+          `insert into public.inventory_movements
+            (workspace_id,product_id,movement_type,quantity_delta,reason,reference_type,reference_id,idempotency_key,actor_user_id)
+           values($1,$2,'order_restock',$3,'Stock returned from order','order',$4,$5,NULLIF(current_setting('app.user_id',true),'')::uuid)
+           on conflict (workspace_id,idempotency_key) do nothing
+           returning id`,
+          [workspaceId, item.product_id, item.quantity, id, "order:" + id + ":" + item.product_id + ":restock"],
+        );
+        if (restock.rows[0]) {
+          await client.query(
+            "update public.products set stock_quantity=stock_quantity+$3,updated_at=now() where workspace_id=$1 and id=$2",
+            [workspaceId, item.product_id, item.quantity],
+          );
+        }
+      }
+    }
+    return updated;
   });
 
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
