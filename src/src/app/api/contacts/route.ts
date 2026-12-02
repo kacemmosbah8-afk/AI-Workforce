@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { tenant } from "@/lib/tenant";
 
 export const runtime = "nodejs";
+const headers = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
   const result = await tenant(async (client, workspaceId) => (
@@ -11,12 +12,11 @@ export async function GET() {
     )
   ).rows);
   return result === null
-    ? Response.json({ error: "Unauthorized" }, { status: 401 })
-    : Response.json({ contacts: result }, { headers: { "Cache-Control": "private, no-store" } });
+    ? Response.json({ error: "Unauthorized" }, { status: 401, headers })
+    : Response.json({ contacts: result }, { headers });
 }
 
 export async function POST(request: Request) {
-  const headers = { "Cache-Control": "private, no-store" };
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
   }
@@ -33,10 +33,10 @@ export async function POST(request: Request) {
   let body: any;
   try {
     const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 8000) return Response.json({ error: "Request is too large." }, { status: 413 });
+    if (new TextEncoder().encode(raw).byteLength > 8000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
     body = JSON.parse(raw);
   } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body) ||
@@ -46,10 +46,10 @@ export async function POST(request: Request) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!name || name.length > 160) return Response.json({ error: "Contact name is required (maximum 160 characters)." }, { status: 400 });
-  if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) return Response.json({ error: "Phone number must use international E.164 format." }, { status: 400 });
-  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return Response.json({ error: "Enter a valid email address." }, { status: 400 });
-  if (!phone && !email) return Response.json({ error: "Add a phone number or email address." }, { status: 400 });
+  if (!name || name.length > 160) return Response.json({ error: "Contact name is required (maximum 160 characters)." }, { status: 400, headers });
+  if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) return Response.json({ error: "Phone number must use international E.164 format." }, { status: 400, headers });
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return Response.json({ error: "Enter a valid email address." }, { status: 400, headers });
+  if (!phone && !email) return Response.json({ error: "Add a phone number or email address." }, { status: 400, headers });
 
   const result = await tenant(async (client, workspaceId) => {
     const duplicate = await client.query(
