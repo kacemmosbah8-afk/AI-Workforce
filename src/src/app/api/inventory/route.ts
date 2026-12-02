@@ -110,7 +110,7 @@ export async function PATCH(request: Request) {
     );
     await client.query(
       "insert into public.inventory_movements(workspace_id,product_id,movement_type,quantity_delta,reason,idempotency_key,actor_user_id) values($1,$2,'manual_adjustment',$3,$4,$5,NULLIF(current_setting('app.user_id',true),'')::uuid)",
-      [workspaceId, input.product_id, input.quantity_delta, input.reason.trim(), "manual:" + randomUUID()],
+      [workspaceId, input.product_id, input.quantity_delta, String(input.reason).trim(), "manual:" + randomUUID()],
     );
     return { product: updated.rows[0] };
   });
