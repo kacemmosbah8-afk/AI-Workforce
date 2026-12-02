@@ -125,6 +125,7 @@ export default function BillingPage() {
           <a href="/workforce"><span>▦</span> Overview</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
           <a href="/workforce/calendar"><span>▦</span> Calendar</a>
+          <a href="/workforce/tasks"><span>☑</span> Tasks</a>
           <a href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce/automations"><span>⌘</span> Automations</a>
           <a href="/workforce/reports"><span>▥</span> Reports</a>
