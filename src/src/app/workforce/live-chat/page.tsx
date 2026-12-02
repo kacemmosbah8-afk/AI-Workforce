@@ -62,7 +62,7 @@ export default function LiveChatPage() {
       })});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"Could not save Live Chat.");
-      setConfig(data.config);setPublicKey(data.public_key||"");
+      setConfig(data.config);if(data.public_key)setPublicKey(data.public_key);
       setNotice(data.public_key?"Settings saved. Copy your installation code below; the key is shown only once.":"Settings saved. Existing embed key remains valid.");
     }catch(e){setError(e instanceof Error?e.message:"Could not save Live Chat.");}
     finally{setSaving(false);}
@@ -140,7 +140,7 @@ export default function LiveChatPage() {
                 <label className="wide">Welcome message<textarea rows={2} value={welcome} onChange={e=>setWelcome(e.target.value)} maxLength={500} required/></label>
                 <label>Brand color<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label>
                 <label>Launcher position<select value={position} onChange={e=>setPosition(e.target.value)}><option value="right">Bottom right</option><option value="left">Bottom left</option></select></label>
-                <label className="wide">Allowed website domains<textarea rows={2} value={domains} onChange={e=>setDomains(e.target.value)} placeholder={"https://yourcompany.com\nhttps://shop.yourcompany.com"} required/><small>Enter the exact website origins that may load this widget, separated by commas or new lines. HTTPS is required for public sites.</small></label>
+                <label className="wide">Allowed website domains<textarea rows={2} value={domains} onChange={e=>setDomains(e.target.value)} placeholder={"https://yourcompany.com\nhttps://shop.yourcompany.com"}/><small>Enter website origins if you want to embed the widget. Leave blank if you only need the shareable hosted chat link. HTTPS is required for public sites.</small></label>
               </div>
               <div className="live-chat-actions"><button className="primary-button" disabled={saving||!activeAgents.length}>{saving?"Saving…":config?"Save changes":"Create Live Chat"}</button><span>Configuration is saved privately to your workspace.</span></div>
             </form>
