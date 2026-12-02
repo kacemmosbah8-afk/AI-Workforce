@@ -134,6 +134,7 @@ export default function AutomationsPage() {
           <a href="/workforce"><span>▦</span> Overview</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
           <a href="/workforce/calendar"><span>▦</span> Calendar</a>
+          <a href="/workforce/tasks"><span>☑</span> Tasks</a>
           <a href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce#employees"><span>◈</span> AI employees</a>
           <a className="active" href="/workforce/automations"><span>⌘</span> Automations</a>
