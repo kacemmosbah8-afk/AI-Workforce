@@ -372,3 +372,8 @@ td b{color:#26372f}
 .crm-timeline li>div b{color:#34483b;font-size:11px}.crm-timeline li>div span{padding:3px 7px;border-radius:20px;background:#f1f5f2;color:#687a6e;font-size:9px}
 .crm-timeline time{display:block;margin-top:4px;color:#8a978e;font-size:9px}
 .crm-timeline p{margin:6px 0 0;color:#68786e;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+
+.crm-contact-controls{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0 22px;padding:16px;border:1px solid var(--line,#e5e7eb);border-radius:12px;background:var(--surface-subtle,#fafafa)}
+.crm-contact-controls label{display:grid;gap:7px;min-width:210px;color:var(--muted,#667085);font-size:12px;font-weight:650}
+.crm-contact-controls select{min-height:40px;padding:8px 12px;border:1px solid var(--line,#d0d5dd);border-radius:8px;background:var(--surface,#fff);color:var(--foreground,#101828);font:inherit}
+.crm-records-card table td select{max-width:180px;min-width:120px}
