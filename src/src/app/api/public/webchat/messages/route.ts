@@ -3,6 +3,7 @@ import { pool } from "@/lib/db";
 import { makeReply } from "@/lib/agent-runtime";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "no-store" };
 
