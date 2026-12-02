@@ -12,7 +12,8 @@
     var storageKey = "aw_live_chat_" + key.slice(0, 16);
     var host = document.createElement("div");
     host.setAttribute("data-ai-workforce-chat", "");
-    (document.body || document.documentElement).appendChild(host);
+    var mountTarget = script.dataset.target ? document.querySelector(script.dataset.target) : null;
+    (mountTarget || document.body || document.documentElement).appendChild(host);
     var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
     var style = document.createElement("style");
     style.textContent = `
@@ -131,6 +132,8 @@
       welcome.textContent = sessionData.session.welcome_message || (rtl ? "مرحباً! كيف يمكننا مساعدتك؟" : "Hi! How can we help?");
       messagesEl.appendChild(welcome);
       await poll();
+      var loadingNote = document.querySelector(".hosted-chat-loading");
+      if (loadingNote) loadingNote.remove();
       if (fullPage) panel.classList.add("open");
       pollTimer = window.setInterval(poll, 3000);
     }
@@ -173,6 +176,8 @@
     });
 
     start().catch(function (error) {
+      var loadingNote = document.querySelector(".hosted-chat-loading");
+      if (loadingNote) loadingNote.remove();
       launcher.style.display = "none";
       panel.classList.add("open");
       panel.querySelector(".head-copy strong").textContent = "Chat unavailable";
