@@ -8,6 +8,12 @@ CREATE TABLE IF NOT EXISTS public.webchat_rate_limits (
   PRIMARY KEY(key_hash,window_started_at)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_workspace_id_id
+  ON public.messages(workspace_id,id);
+
+CREATE INDEX IF NOT EXISTS idx_webchat_rate_limits_window
+  ON public.webchat_rate_limits(window_started_at);
+
 CREATE TABLE IF NOT EXISTS public.webchat_message_receipts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id uuid NOT NULL,
@@ -19,8 +25,8 @@ CREATE TABLE IF NOT EXISTS public.webchat_message_receipts (
     FOREIGN KEY(workspace_id,session_id)
     REFERENCES public.webchat_sessions(workspace_id,id) ON DELETE CASCADE,
   CONSTRAINT webchat_receipt_message_fk
-    FOREIGN KEY(message_id)
-    REFERENCES public.messages(id) ON DELETE CASCADE,
+    FOREIGN KEY(workspace_id,message_id)
+    REFERENCES public.messages(workspace_id,id) ON DELETE CASCADE,
   CONSTRAINT webchat_receipt_idempotency UNIQUE(session_id,client_message_id)
 );
 
@@ -41,6 +47,10 @@ AS $fn$
 DECLARE current_hits integer;
 BEGIN
   IF p_key_hash IS NULL OR length(p_key_hash)<>64 OR p_limit<1 THEN RETURN false; END IF;
+  IF mod(abs(hashtext(p_key_hash)::bigint),100)=0 THEN
+    DELETE FROM public.webchat_rate_limits
+     WHERE window_started_at<clock_timestamp()-interval '2 days';
+  END IF;
   INSERT INTO public.webchat_rate_limits(key_hash,window_started_at,hit_count)
   VALUES(p_key_hash,date_trunc('minute',clock_timestamp()),1)
   ON CONFLICT(key_hash,window_started_at) DO UPDATE
@@ -152,9 +162,9 @@ BEGIN
    WHERE visitor_token_hash=p_visitor_token_hash AND status='active' AND expires_at>now()
    LIMIT 1;
   IF NOT FOUND THEN RETURN; END IF;
-  SELECT * INTO cfg FROM public.webchat_configs
-   WHERE id=s.config_id AND workspace_id=s.workspace_id AND is_enabled=true
-     AND p_origin=s.origin AND p_origin=ANY(allowed_origins)
+  SELECT * INTO cfg FROM public.webchat_configs c
+   WHERE c.id=s.config_id AND c.workspace_id=s.workspace_id AND c.is_enabled=true
+     AND p_origin=s.origin AND p_origin=ANY(c.allowed_origins)
      AND EXISTS (SELECT 1 FROM public.agents a WHERE a.workspace_id=s.workspace_id AND a.id=c.agent_id AND a.status='active' AND a.deleted_at IS NULL)
    LIMIT 1;
   IF NOT FOUND THEN RETURN; END IF;
