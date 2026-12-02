@@ -161,6 +161,7 @@ export default function CalendarPage() {
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
           <a href="/workforce/live-chat"><span>▣</span> Live Chat</a>
           <a className="active" href="/workforce/calendar"><span>▦</span> Calendar</a>
+          <a href="/workforce/tasks"><span>☑</span> Tasks</a>
           <a href="/workforce/handoffs"><span>↗</span> Human handoffs</a>
           <a href="/workforce/crm"><span>◫</span> CRM & records</a>
           <a href="/workforce/inventory"><span>▣</span> Inventory</a>
