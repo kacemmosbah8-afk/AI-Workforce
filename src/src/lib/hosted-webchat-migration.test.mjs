@@ -136,6 +136,20 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     assert.equal(session.rows.length,1);
     assert.equal(session.rows[0].workspace_id,workspace);
     assert.equal(session.rows[0].agent_id,agent);
+    await client.query("update public.webchat_sessions set expires_at=now()-interval '1 day' where visitor_token_hash=$1",[visitorHash]);
+    const renewed=await client.query(
+      "select * from public.create_public_webchat_session($1,$2,$3,$4)",
+      [publicHash,"https://shop.example",ipHash,visitorHash],
+    );
+    assert.equal(renewed.rows.length,1);
+    const renewedStatus=await client.query("select status from public.webchat_sessions where visitor_token_hash=$1",[visitorHash]);
+    assert.equal(renewedStatus.rows[0].status,"active");
+    const openStatus=await client.query("select * from public.get_public_webchat_status($1,$2)",[visitorHash,"https://shop.example"]);
+    assert.equal(openStatus.rows[0].handoff_active,false);
+    await client.query("update public.conversations set status='handed_off' where id=$1",[renewed.rows[0].conversation_id]);
+    const handoffStatus=await client.query("select * from public.get_public_webchat_status($1,$2)",[visitorHash,"https://shop.example"]);
+    assert.equal(handoffStatus.rows[0].handoff_active,true);
+    await client.query("update public.conversations set status='open' where id=$1",[renewed.rows[0].conversation_id]);
 
     const message = await client.query(
       "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
@@ -190,9 +204,10 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
              has_table_privilege('aiw_app','public.webchat_reply_queue','SELECT') AS queue_read,
              has_table_privilege('aiw_app','public.webchat_reply_queue','INSERT') AS queue_insert,
              has_function_privilege('aiw_app','public.get_public_webchat_config(text,text)','EXECUTE') AS public_config,
-             has_function_privilege('aiw_app','public.claim_due_webchat_replies(integer)','EXECUTE') AS claim_queue
+             has_function_privilege('aiw_app','public.claim_due_webchat_replies(integer)','EXECUTE') AS claim_queue,
+             has_function_privilege('aiw_app','public.get_public_webchat_status(text,text)','EXECUTE') AS public_status
     `);
-    assert.deepEqual(privileges.rows[0], { config_read: true, session_insert: true, session_delete: false, queue_read:true, queue_insert:false, public_config:true, claim_queue:true });
+    assert.deepEqual(privileges.rows[0], { config_read: true, session_insert: true, session_delete: false, queue_read:true, queue_insert:false, public_config:true, claim_queue:true, public_status:true });
   } finally {
     client.release();
     await pool.end();
