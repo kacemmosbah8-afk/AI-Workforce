@@ -66,7 +66,7 @@ export async function PATCH(request: Request, { params }: Context) {
         returning *`,
       [status, hasAssignee, assigneeId, id, workspaceId],
     );
-    if (!updated.rows[0]) return { task: null as const };
+    if (!updated.rows[0]) return { task: null };
     const details = await client.query(
       "select t.*,p.full_name as assigned_user_name,p.email as assigned_user_email from public.business_tasks t left join public.profiles p on p.id=t.assigned_user_id where t.workspace_id=$1 and t.id=$2",
       [workspaceId, id],
