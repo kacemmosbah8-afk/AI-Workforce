@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { canTransitionOrderStatus, restockOrderInventory } from "@/lib/order-status";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -24,16 +25,8 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
   }
 
-  let body: any;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 1000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some((key) => key !== "status") || typeof body.status !== "string") {
+  const body = await readJsonObject(request, 1_000);
+  if (!body || Object.keys(body).some((key) => key !== "status") || typeof body.status !== "string") {
     return Response.json({ error: "A valid order status is required." }, { status: 400, headers });
   }
 
