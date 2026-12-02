@@ -74,7 +74,7 @@ BEGIN
   IF NEW.direction<>'inbound' OR NEW.sender_type<>'contact'
      OR NEW.metadata->>'channel'<>'webchat' THEN RETURN NEW; END IF;
 
-  SELECT s.*,c.agent_id INTO matched_session,matched_agent
+  SELECT s,c.agent_id INTO matched_session,matched_agent
     FROM public.webchat_sessions s
     JOIN public.webchat_configs c
       ON c.workspace_id=s.workspace_id AND c.id=s.config_id
