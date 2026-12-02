@@ -50,3 +50,29 @@ test("workflow executor rejects appointment conflicts before insert", async () =
   assert.equal(calls.length, 1);
   assert.match(calls[0], /select id from public\.appointments/);
 });
+
+test("workflow executor creates tenant-scoped appointments after checking conflicts", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values) {
+      calls.push({ sql: String(sql), values });
+      if (String(sql).includes("select id from public.appointments")) return { rows: [] };
+      return { rows: [{ id: "appointment-1", customer_name: "Customer", service_name: "Consultation", status: "pending" }] };
+    },
+  };
+  const output = await executeWorkflowSteps(client, "workspace-1", [{
+    type: "create_appointment",
+    customer_name: "Customer",
+    customer_phone: "+213555000000",
+    service_name: "Consultation",
+    starts_at: "2027-01-02T10:00:00.000Z",
+    ends_at: "2027-01-02T11:00:00.000Z",
+    timezone: "Africa/Algiers",
+  }]);
+  assert.equal(output[0].type, "create_appointment");
+  assert.equal(output[0].id, "appointment-1");
+  assert.match(calls[0].sql, /select id from public\.appointments/);
+  assert.match(calls[1].sql, /insert into public\.appointments/);
+  assert.equal(calls[1].values[0], "workspace-1");
+  assert.equal(calls[1].values[6], "Africa/Algiers");
+});
