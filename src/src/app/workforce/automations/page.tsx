@@ -15,8 +15,8 @@ export default function AutomationsPage() {
   const [scheduleFrequency, setScheduleFrequency] = useState("daily");
   const [scheduleStartAt, setScheduleStartAt] = useState("");
   const [scheduleTimezone, setScheduleTimezone] = useState("UTC");
-  const [taskTitle, setTaskTitle] = useState("Follow up with the customer");
-  const [priority, setPriority] = useState("normal");
+  const [actionSteps, setActionSteps] = useState([{ id: 1, title: "Follow up with the customer", priority: "normal" }]);
+  const nextActionId = actionSteps.length ? Math.max(...actionSteps.map((step) => step.id)) + 1 : 1;
   const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export default function AutomationsPage() {
           name, description, trigger_type: triggerType, enabled,
           ...(triggerType === "scheduled" ? { schedule_frequency: scheduleFrequency, schedule_start_at: new Date(scheduleStartAt).toISOString(), schedule_timezone: scheduleTimezone } : {}),
           ...(triggerType === "event" ? { event_type: eventType } : {}),
-          definition: { steps: [{ type: "create_task", title: taskTitle, priority }] },
+          definition: { steps: actionSteps.map(({ title, priority }) => ({ type: "create_task", title, priority })) },
         }),
       });
       const result = await response.json();
@@ -124,8 +124,16 @@ export default function AutomationsPage() {
             </div>}
             <div className="automation-flow">
               <div className="automation-node trigger"><span>TRIGGER</span><b>{triggerType === "scheduled" ? "Recurring schedule" : triggerType === "event" ? "Business event" : "Manual run"}</b><small>{triggerType === "scheduled" ? scheduleFrequency + " · " + scheduleTimezone : triggerType === "event" ? eventType : "Started by a workspace member"}</small></div>
-              <span className="automation-connector">↓</span>
-              <div className="automation-node action"><span>ACTION 01</span><b>Create a task</b><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} maxLength={160} required/><select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select></div>
+              {actionSteps.map((step, index) => <div className="automation-action-group" key={step.id}>
+                <span className="automation-connector">↓</span>
+                <div className="automation-node action">
+                  <span>ACTION {String(index + 1).padStart(2, "0")}</span><b>Create a task</b>
+                  <input aria-label={`Task ${index + 1} title`} value={step.title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} maxLength={160} required/>
+                  <select aria-label={`Task ${index + 1} priority`} value={step.priority} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, priority: event.target.value } : item))}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select>
+                  {actionSteps.length > 1 && <button type="button" className="cancel-button" onClick={() => setActionSteps((current) => current.filter((item) => item.id !== step.id))}>Remove action</button>}
+                </div>
+              </div>)}
+              <button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, { id: nextActionId, title: "", priority: "normal" }])}>＋ Add task action ({actionSteps.length}/10)</button>
             </div>
             <label className="automation-enable"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)}/> Enable workflow after saving</label>
             <div className="automation-builder-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save workflow"}</button><button type="button" className="cancel-button" onClick={() => setShowBuilder(false)}>Cancel</button></div>
