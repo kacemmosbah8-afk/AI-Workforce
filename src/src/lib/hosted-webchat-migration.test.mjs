@@ -44,7 +44,7 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
         UNIQUE(workspace_id,id), UNIQUE(workspace_id,channel,external_contact_id)
       );
       CREATE TABLE public.conversations(
-        id uuid PRIMARY KEY, workspace_id uuid NOT NULL, agent_id uuid,
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, agent_id uuid,
         contact_id uuid NOT NULL, channel_account_id uuid, status text NOT NULL DEFAULT 'open',
         assigned_user_id uuid, last_message_at timestamptz, metadata jsonb NOT NULL DEFAULT '{}',
         created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
