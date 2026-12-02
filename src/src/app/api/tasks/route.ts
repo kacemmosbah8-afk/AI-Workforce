@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -29,32 +30,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
-    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
-  }
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== new URL(request.url).origin) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
-    } catch {
-      return Response.json({ error: "Invalid request origin." }, { status: 403, headers });
-    }
-  } else if (request.headers.get("sec-fetch-site") === "cross-site") {
-    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
-  }
-
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 8000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return Response.json({ error: "Invalid request body." }, { status: 400, headers });
-  }
-  const input = body as Record<string, unknown>;
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
+  const input = await readJsonObject(request, 8_000);
+  if (!input) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
   const allowedKeys = new Set(["title", "description", "priority", "due_at", "assigned_user_id"]);
   if (Object.keys(input).some((key) => !allowedKeys.has(key))) {
     return Response.json({ error: "Unsupported task fields." }, { status: 400, headers });
@@ -89,7 +68,11 @@ export async function POST(request: Request) {
        returning *`,
       [workspaceId, title, description || null, priority, dueAt, assigneeId],
     );
-    return { task: inserted.rows[0] };
+    const details = await client.query(
+      "select t.*,p.full_name as assigned_user_name,p.email as assigned_user_email from public.business_tasks t left join public.profiles p on p.id=t.assigned_user_id where t.workspace_id=$1 and t.id=$2",
+      [workspaceId, inserted.rows[0].id],
+    );
+    return { task: details.rows[0] };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("invalid_assignee" in result) return Response.json({ error: "Choose an active member of this workspace." }, { status: 422, headers });
