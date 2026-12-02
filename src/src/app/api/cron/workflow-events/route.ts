@@ -78,7 +78,12 @@ export async function GET(request: Request) {
           await assertPlanFeature(client, item.workspace_id, "basic_automation");
           await assertPlanLimit(client, item.workspace_id, "workflow_runs_per_month", "workflow_runs", 1);
           const steps = Array.isArray(workflow.definition?.steps) ? workflow.definition.steps : [];
-          const output = await executeWorkflowSteps(client, item.workspace_id, steps);
+          const output = await executeWorkflowSteps(client, item.workspace_id, steps, {
+            trigger: "event",
+            event_type: event.event_type,
+            event_id: item.event_id,
+            payload: event.payload || {},
+          });
           await recordUsage(client, item.workspace_id, null, "workflow_runs", 1, "event_run");
           await client.query(
             "update public.workflow_runs set status='completed',output=$3::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
