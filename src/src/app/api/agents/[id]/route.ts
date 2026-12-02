@@ -1,11 +1,13 @@
 import { tenant } from "@/lib/tenant";
 import { updateAgent } from "@/lib/agent-update";
 import { getAgentReadiness } from "@/lib/agent-readiness";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
 type Context = { params: Promise<{ id: string }> };
 const statuses = new Set(["draft", "active", "paused"]);
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -13,6 +15,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function GET(_: Request, { params }: Context) {
   const { id } = await params;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
     const query = await client.query(
       "select a.*,v.instructions,v.personality,v.model_name,v.temperature,v.max_output_tokens from agents a left join agent_versions v on v.workspace_id=a.workspace_id and v.id=a.current_version_id where a.workspace_id=$1 and a.id=$2 and a.deleted_at is null",
@@ -28,15 +31,11 @@ export async function GET(_: Request, { params }: Context) {
 
 export async function PATCH(request: Request, { params }: Context) {
   const { id } = await params;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  if (!isRecord(body)) {
-    return Response.json({ error: "Invalid request body" }, { status: 400 });
-  }
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers: { "Cache-Control": "private, no-store" } });
+  const body = await readJsonObject(request, 24_000);
+  if (!body) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
 
   const patch: Record<string, unknown> = {};
   if ("name" in body) {
@@ -105,8 +104,10 @@ export async function PATCH(request: Request, { params }: Context) {
   return Response.json({ agent: result.agent });
 }
 
-export async function DELETE(_: Request, { params }: Context) {
+export async function DELETE(request: Request, { params }: Context) {
   const { id } = await params;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   const result = await tenant(async (client, workspaceId) => {
     const query = await client.query(
       "update agents set deleted_at=now(),status='archived',updated_at=now() where workspace_id=$1 and id=$2 and deleted_at is null returning id",
