@@ -88,8 +88,6 @@ export async function POST(request: Request) {
       [workspaceId, agentId],
     );
     if (!agent.rows[0]) return { missing: true as const };
-    if (agent.rows[0].status !== "active") return { inactive: true as const };
-
     const existing = await client.query(
       "select id from public.webchat_configs where workspace_id=$1 limit 1",
       [workspaceId],
@@ -132,7 +130,6 @@ export async function POST(request: Request) {
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("forbidden" in result) return Response.json({ error: "Workspace manager access is required." }, { status: 403, headers });
   if ("missing" in result) return Response.json({ error: "Choose an employee in this workspace." }, { status: 404, headers });
-  if ("inactive" in result) return Response.json({ error: "Activate and complete the employee readiness checks before publishing Live Chat." }, { status: 409, headers });
   return Response.json(result, { status: result.public_key ? 201 : 200, headers });
 }
 
@@ -152,21 +149,27 @@ export async function PATCH(request: Request) {
   const result = await tenant(async (client, workspaceId) => {
     const role = await memberRole(client, workspaceId);
     if (!["owner","admin","manager"].includes(role || "")) return { forbidden: true as const };
+    const existing = await client.query(
+      "select id,agent_id from public.webchat_configs where workspace_id=$1 limit 1",
+      [workspaceId],
+    );
+    if (!existing.rows[0]) return { missing:true as const };
+    if (body.is_enabled) {
+      const agent = await client.query(
+        "select status from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
+        [workspaceId,existing.rows[0].agent_id],
+      );
+      if (agent.rows[0]?.status !== "active") return { not_ready:true as const };
+    }
     const updated = await client.query(
-      `update public.webchat_configs c
-          set is_enabled=$2,updated_at=now()
-        where c.workspace_id=$1
-          and ($2=false or exists (
-            select 1 from public.agents a
-             where a.workspace_id=c.workspace_id and a.id=c.agent_id
-               and a.status='active' and a.deleted_at is null
-          ))
-        returning c.id,c.is_enabled`,
+      "update public.webchat_configs set is_enabled=$2,updated_at=now() where workspace_id=$1 returning id,is_enabled",
       [workspaceId,body.is_enabled],
     );
-    return updated.rows[0] || null;
+    return updated.rows[0] ? {config:updated.rows[0]} : {missing:true as const};
   });
-  if (result === null) return Response.json({ error: "Unauthorized or no Live Chat configuration exists." }, { status: 404, headers });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("forbidden" in result) return Response.json({ error: "Workspace manager access is required." }, { status: 403, headers });
-  return Response.json({ config: result }, { headers });
+  if ("missing" in result) return Response.json({ error: "Create the Live Chat configuration first." }, { status: 404, headers });
+  if ("not_ready" in result) return Response.json({ error: "Activate the selected employee and complete its readiness checks before publishing Live Chat." }, { status: 409, headers });
+  return Response.json({ config: result.config }, { headers });
 }
