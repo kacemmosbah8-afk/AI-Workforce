@@ -52,14 +52,20 @@ export async function getAgentReadiness(
               select distinct on (r.scenario_id) r.scenario_id,r.status
                 from agent_test_results r
                where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id
-                 and (r.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.id=r.case_id and tc.enabled=true and r.created_at>=tc.updated_at))
+                 and (r.scenario_id not like 'custom:%' or exists (
+                   select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id
+                     and tc.id=r.case_id and tc.enabled=true and r.created_at>=tc.updated_at
+                 ))
                order by r.scenario_id,r.created_at desc
             ) latest) as quality_total,
             (select count(*)::int from (
               select distinct on (r.scenario_id) r.scenario_id,r.status
                 from agent_test_results r
                where r.workspace_id=a.workspace_id and r.agent_id=a.id and r.version_id=a.current_version_id
-                 and (r.scenario_id not like 'custom:%' or exists (select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id and tc.id=r.case_id and tc.enabled=true and r.created_at>=tc.updated_at))
+                 and (r.scenario_id not like 'custom:%' or exists (
+                   select 1 from agent_test_cases tc where tc.workspace_id=a.workspace_id and tc.agent_id=a.id
+                     and tc.id=r.case_id and tc.enabled=true and r.created_at>=tc.updated_at
+                 ))
                order by r.scenario_id,r.created_at desc
             ) latest where latest.status='passed') as quality_passed,
             (select count(*)::int from agent_test_cases tc
@@ -82,7 +88,8 @@ export async function getAgentReadiness(
               join webchat_configs wc on wc.workspace_id=ca.workspace_id and wc.channel_account_id=ca.id and wc.agent_id=ac.agent_id
               where ac.workspace_id=a.workspace_id and ac.agent_id=a.id
                 and ac.is_enabled=true and ca.channel='webchat' and ca.status='connected'
-                and wc.public_key_hash ~ '^[a-f0-9]{64}
+                and wc.public_key_hash ~ '^[a-f0-9]{64}$'
+                and cardinality(wc.allowed_origins)>0) as hosted_live_chat_ready
        from agents a
        left join agent_versions v
          on v.workspace_id=a.workspace_id and v.id=a.current_version_id
@@ -95,41 +102,15 @@ export async function getAgentReadiness(
 
   const liveInferenceAvailable = await isGatewayModelAvailable(row.model_name);
   const hostedLiveChatReady = Number(row.hosted_live_chat_ready) > 0;
-  const qualityReady = Number(row.quality_total) >= 5 && Number(row.quality_passed) === Number(row.quality_total) && Number(row.critical_cases_passed) === Number(row.critical_cases);
+  const qualityReady = Number(row.quality_total) >= 5 &&
+    Number(row.quality_passed) === Number(row.quality_total) &&
+    Number(row.critical_cases_passed) === Number(row.critical_cases);
   const checks = [
     { key: "identity", label: "Employee profile", passed: typeof row.name === "string" && row.name.trim().length >= 2 && !!row.description?.trim(), required: true, detail: row.description?.trim() ? "Name and responsibility are defined." : "Add a short description of this employee's responsibility." },
     { key: "instructions", label: "Work instructions", passed: typeof row.instructions === "string" && row.instructions.trim().length >= 40, required: true, detail: row.instructions?.trim().length >= 40 ? "Operating instructions are ready." : "Add clear responsibilities, rules and escalation guidance." },
     { key: "version", label: "Saved configuration", passed: !!row.current_version_id, required: true, detail: row.current_version_id ? "A current configuration version is saved." : "Save the employee configuration first." },
     { key: "channel", label: "Customer channel", passed: Number(row.connected_channels) > 0, required: true, detail: Number(row.connected_channels) > 0 ? `${row.connected_channels} channel connection record(s) found; live provider health is checked separately.` : "Connect a customer channel. The platform will guide the connection without technical setup." },
     { key: "channel_health", label: "Live channel health", passed: hostedLiveChatReady, required: true, detail: hostedLiveChatReady ? "Hosted Live Chat is configured, origin-bound and verified by the platform; no customer provider credentials are required." : "External provider health is not verified yet. For a provider-free channel, configure hosted Live Chat first; WhatsApp and voice activation will unlock after their real provider checks are implemented." },
-    { key: "quality_gate", label: "Employee quality gate", passed: qualityReady, required: true, detail: qualityReady ? `${row.quality_passed} latest scenario tests passed on this version, including all enabled critical custom tests.` : `Current version: ${row.quality_passed}/${row.quality_total} latest scenario tests passed; ${row.critical_cases_passed}/${row.critical_cases} critical custom tests passed. Complete at least five passing scenarios with no failed latest results and pass every critical custom test.` },
-    { key: "inference", label: "AI runtime", passed: liveInferenceAvailable, required: true, detail: liveInferenceAvailable ? "The selected model is enabled on the live AI Gateway." : "Live AI inference is unavailable for the selected model. The platform administrator must connect the runtime or enable credits. No simulated test has been used." },
-    { key: "knowledge", label: "Company knowledge", passed: Number(row.ready_knowledge) > 0, required: false, detail: Number(row.ready_knowledge) > 0 ? `${row.ready_knowledge} knowledge source(s) are ready.` : "No approved knowledge source is ready yet. Add company information to improve accuracy." },
-    { key: "tools", label: "Work capabilities", passed: Number(row.enabled_tools) > 0, required: false, detail: Number(row.enabled_tools) > 0 ? `${row.enabled_tools} enabled capability/capabilities configured.` : "No extra tools are enabled. This is optional for basic conversations." },
-  ];
-  const blockers = checks.filter((item) => item.required && !item.passed).map((item) => item.detail);
-  const recommendations = checks.filter((item) => !item.required && !item.passed).map((item) => item.detail);
-  return { ready: blockers.length === 0, checks, blockers, recommendations, checked_at: new Date().toISOString() };
-}
- and cardinality(wc.allowed_origins)>0) as hosted_live_chat_ready
-       from agents a
-       left join agent_versions v
-         on v.workspace_id=a.workspace_id and v.id=a.current_version_id
-      where a.workspace_id=$1 and a.id=$2 and a.deleted_at is null
-      limit 1`,
-    [workspaceId, agentId]
-  );
-  const row = result.rows[0];
-  if (!row) return null;
-
-  const liveInferenceAvailable = await isGatewayModelAvailable(row.model_name);
-  const qualityReady = Number(row.quality_total) >= 5 && Number(row.quality_passed) === Number(row.quality_total) && Number(row.critical_cases_passed) === Number(row.critical_cases);
-  const checks = [
-    { key: "identity", label: "Employee profile", passed: typeof row.name === "string" && row.name.trim().length >= 2 && !!row.description?.trim(), required: true, detail: row.description?.trim() ? "Name and responsibility are defined." : "Add a short description of this employee's responsibility." },
-    { key: "instructions", label: "Work instructions", passed: typeof row.instructions === "string" && row.instructions.trim().length >= 40, required: true, detail: row.instructions?.trim().length >= 40 ? "Operating instructions are ready." : "Add clear responsibilities, rules and escalation guidance." },
-    { key: "version", label: "Saved configuration", passed: !!row.current_version_id, required: true, detail: row.current_version_id ? "A current configuration version is saved." : "Save the employee configuration first." },
-    { key: "channel", label: "Customer channel", passed: Number(row.connected_channels) > 0, required: true, detail: Number(row.connected_channels) > 0 ? `${row.connected_channels} channel connection record(s) found; live provider health is checked separately.` : "Connect a customer channel. The platform will guide the connection without technical setup." },
-    { key: "channel_health", label: "Live channel health", passed: false, required: true, detail: "A saved connection status does not prove that the provider can send and receive messages. Live provider verification is not implemented yet, so activation remains blocked until the platform completes a real health check." },
     { key: "quality_gate", label: "Employee quality gate", passed: qualityReady, required: true, detail: qualityReady ? `${row.quality_passed} latest scenario tests passed on this version, including all enabled critical custom tests.` : `Current version: ${row.quality_passed}/${row.quality_total} latest scenario tests passed; ${row.critical_cases_passed}/${row.critical_cases} critical custom tests passed. Complete at least five passing scenarios with no failed latest results and pass every critical custom test.` },
     { key: "inference", label: "AI runtime", passed: liveInferenceAvailable, required: true, detail: liveInferenceAvailable ? "The selected model is enabled on the live AI Gateway." : "Live AI inference is unavailable for the selected model. The platform administrator must connect the runtime or enable credits. No simulated test has been used." },
     { key: "knowledge", label: "Company knowledge", passed: Number(row.ready_knowledge) > 0, required: false, detail: Number(row.ready_knowledge) > 0 ? `${row.ready_knowledge} knowledge source(s) are ready.` : "No approved knowledge source is ready yet. Add company information to improve accuracy." },
