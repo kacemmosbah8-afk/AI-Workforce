@@ -8,7 +8,7 @@ const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and public-function access", {
   skip: !databaseUrl,
 }, async () => {
-  const pool = new Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5000 });
+  const pool = new Pool({ connectionString: databaseUrl, max: 4, connectionTimeoutMillis: 5000 });
   const client = await pool.connect();
   try {
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
@@ -136,6 +136,23 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     assert.equal(session.rows.length,1);
     assert.equal(session.rows[0].workspace_id,workspace);
     assert.equal(session.rows[0].agent_id,agent);
+
+    const concurrentVisitorHash = "8".repeat(64);
+    const concurrentSessions = await Promise.all([
+      pool.query("select * from public.create_public_webchat_session($1,$2,$3,$4)", [publicHash,"https://shop.example","2".repeat(64),concurrentVisitorHash]),
+      pool.query("select * from public.create_public_webchat_session($1,$2,$3,$4)", [publicHash,"https://shop.example","3".repeat(64),concurrentVisitorHash]),
+    ]);
+    assert.ok(concurrentSessions.every((result) => result.rows.length === 1));
+    assert.equal(concurrentSessions[0].rows[0].conversation_id,concurrentSessions[1].rows[0].conversation_id);
+    assert.equal(concurrentSessions[0].rows[0].contact_id,concurrentSessions[1].rows[0].contact_id);
+    const concurrentCounts = await client.query(`
+      select
+        (select count(*)::int from public.webchat_sessions where visitor_token_hash=$1) as sessions,
+        (select count(*)::int from public.contacts where workspace_id=$2 and channel='webchat' and external_contact_id='visitor:'||left($1,40)) as contacts,
+        (select count(*)::int from public.conversations where workspace_id=$2 and contact_id=(select contact_id from public.webchat_sessions where visitor_token_hash=$1)) as conversations
+    `, [concurrentVisitorHash,workspace]);
+    assert.deepEqual(concurrentCounts.rows[0], { sessions: 1, contacts: 1, conversations: 1 });
+
     await client.query("update public.webchat_sessions set expires_at=now()-interval '1 day' where visitor_token_hash=$1",[visitorHash]);
     const renewed=await client.query(
       "select * from public.create_public_webchat_session($1,$2,$3,$4)",
