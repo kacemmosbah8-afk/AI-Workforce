@@ -37,7 +37,7 @@ BEGIN
       ON DELETE SET NULL (assigned_user_id) NOT VALID;
   END IF;
 END;
-$;
+$$;
 
 ALTER TABLE public.contacts
   VALIDATE CONSTRAINT contacts_workspace_assigned_user_fk;
