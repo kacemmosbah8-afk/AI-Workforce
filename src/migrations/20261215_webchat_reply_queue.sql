@@ -82,6 +82,7 @@ BEGIN
      AND s.conversation_id=NEW.conversation_id
      AND s.status='active' AND s.expires_at>now()
      AND c.is_enabled=true
+     AND EXISTS (SELECT 1 FROM public.agents a WHERE a.workspace_id=c.workspace_id AND a.id=c.agent_id AND a.status='active' AND a.deleted_at IS NULL)
    ORDER BY s.last_seen_at DESC
    LIMIT 1;
   IF matched_session.id IS NULL OR matched_agent IS NULL THEN RETURN NEW; END IF;
