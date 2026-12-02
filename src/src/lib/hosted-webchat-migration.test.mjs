@@ -117,13 +117,9 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     await client.query("select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",[workspace,owner]);
     const ownRows=await client.query("select count(*)::int as count from public.webchat_configs");
     assert.equal(ownRows.rows[0].count,1);
-    const ownQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
-    assert.equal(ownQueue.rows[0].count,1);
     await client.query("select set_config('app.user_id',$1,true)",["11000000-0000-4000-8000-000000000099"]);
     const otherRows=await client.query("select count(*)::int as count from public.webchat_configs");
     assert.equal(otherRows.rows[0].count,0);
-    const otherQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
-    assert.equal(otherQueue.rows[0].count,0);
     await client.query("COMMIT");
 
     const configResult = await client.query("select * from public.get_public_webchat_config($1,$2)", [publicHash,"https://shop.example"]);
@@ -157,6 +153,16 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     assert.equal(claimed.rows[0].actor_user_id,owner);
     const retry=await client.query("select public.fail_webchat_reply($1,'test_failure') as status",[claimed.rows[0].queue_id]);
     assert.equal(retry.rows[0].status,"queued");
+
+    await client.query("BEGIN");
+    await client.query("SET LOCAL ROLE aiw_app");
+    await client.query("select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",[workspace,owner]);
+    const ownQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
+    assert.equal(ownQueue.rows[0].count,1);
+    await client.query("select set_config('app.user_id',$1,true)",["11000000-0000-4000-8000-000000000099"]);
+    const otherQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
+    assert.equal(otherQueue.rows[0].count,0);
+    await client.query("COMMIT");
 
     const duplicate = await client.query(
       "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
