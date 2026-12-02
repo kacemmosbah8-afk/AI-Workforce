@@ -84,6 +84,11 @@ export async function POST(request: Request) {
   let result: any;
   try {
     result = await tenant(async (client, workspaceId) => {
+    const member = await client.query(
+      "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
+      [workspaceId],
+    );
+    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
     await assertActiveAgentLimit(client, workspaceId);
     const created = await client.query(
       "insert into agents(workspace_id,name,description,agent_type,status,settings) values($1,$2,$3,$4,'draft',$5::jsonb) returning *",
@@ -107,7 +112,7 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  return result === null
-    ? Response.json({ error: "Unauthorized" }, { status: 401 })
-    : Response.json({ agent: result }, { status: 201 });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can create AI employees." }, { status: 403 });
+  return Response.json({ agent: result }, { status: 201 });
 }
