@@ -40,14 +40,18 @@ export async function POST(request: Request) {
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid product payload." }, { status: 400, headers });
   const input = body as Record<string, unknown>;
-  const allowed = new Set(["name", "description", "sku", "price_minor", "currency", "attributes", "stock_quantity", "low_stock_threshold", "track_inventory"]);
+  const allowed = new Set(["name", "description", "sku", "price", "price_minor", "currency", "attributes", "stock_quantity", "low_stock_threshold", "track_inventory"]);
   if (Object.keys(input).some((key) => !allowed.has(key))) return Response.json({ error: "Unsupported product fields." }, { status: 400, headers });
 
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const description = typeof input.description === "string" ? input.description.trim() : "";
   const sku = typeof input.sku === "string" ? input.sku.trim() : "";
   const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "SAR";
-  const price = input.price_minor === undefined ? Number.NaN : Number(input.price_minor);
+  const price = input.price_minor !== undefined
+    ? Number(input.price_minor)
+    : input.price !== undefined && Number.isFinite(Number(input.price))
+      ? Math.round(Number(input.price) * 100)
+      : Number.NaN;
   const stock = input.stock_quantity === undefined ? 0 : input.stock_quantity;
   const threshold = input.low_stock_threshold === undefined ? 5 : input.low_stock_threshold;
   const track = input.track_inventory === undefined ? true : input.track_inventory;
