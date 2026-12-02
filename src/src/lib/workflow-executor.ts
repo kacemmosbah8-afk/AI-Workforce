@@ -34,6 +34,9 @@ export async function executeWorkflowSteps(
           !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
         throw new Error("Invalid appointment step.");
       }
+      // Use the same transaction-scoped lock as the API and AI tool adapters.
+      // This closes the check-then-insert race across every booking entry point.
+      await client.query("select pg_advisory_xact_lock(hashtext($1),hashtext('appointments'))", [workspaceId]);
       const overlap = await client.query(
         "select id from public.appointments where workspace_id=$1 and status not in ('cancelled','no_show') and starts_at<$3 and ends_at>$2 limit 1",
         [workspaceId, start, end],
