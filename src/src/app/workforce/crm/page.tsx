@@ -136,6 +136,7 @@ export default function CRMPage() {
           <a href="/workforce"><span>▦</span> Overview</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
           <a href="/workforce/calendar"><span>▦</span> Calendar</a>
+          <a href="/workforce/tasks"><span>☑</span> Tasks</a>
           <a className="active" href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce#employees"><span>◈</span> AI employees</a>
           <a href="/workforce/reports"><span>▥</span> Reports</a>
