@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS public.webchat_message_receipts (
     FOREIGN KEY(workspace_id,session_id)
     REFERENCES public.webchat_sessions(workspace_id,id) ON DELETE CASCADE,
   CONSTRAINT webchat_receipt_message_fk
-    FOREIGN KEY(workspace_id,message_id)
-    REFERENCES public.messages(workspace_id,id) ON DELETE CASCADE,
+    FOREIGN KEY(message_id)
+    REFERENCES public.messages(id) ON DELETE CASCADE,
   CONSTRAINT webchat_receipt_idempotency UNIQUE(session_id,client_message_id)
 );
 
