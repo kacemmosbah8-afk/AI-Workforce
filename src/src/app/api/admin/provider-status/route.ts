@@ -1,0 +1,82 @@
+import { tenant } from "@/lib/tenant";
+
+export const runtime = "nodejs";
+const headers = { "Cache-Control": "private, no-store" };
+
+const providers = [
+  {
+    key: "ai_runtime",
+    name: "AI runtime",
+    env: ["NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL"],
+    note: "Enables live model inference for AI employees.",
+  },
+  {
+    key: "encryption",
+    name: "Secret encryption",
+    env: ["APP_ENCRYPTION_KEY"],
+    note: "Required to encrypt provider credentials at rest.",
+  },
+  {
+    key: "meta",
+    name: "Meta / WhatsApp",
+    env: ["META_APP_ID", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID"],
+    note: "Meta app review, WhatsApp permissions and business verification are separate provider approvals.",
+  },
+  {
+    key: "storage",
+    name: "Private knowledge storage",
+    env: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_ENDPOINT_URL_S3", "AWS_REGION"],
+    note: "AIW_KNOWLEDGE_BUCKET is optional and defaults to aiw-knowledge. The bucket must exist and be private.",
+  },
+  {
+    key: "voice",
+    name: "Retell voice",
+    env: ["RETELL_API_KEY"],
+    note: "Retell account approval, phone number provisioning and webhook configuration are external prerequisites.",
+  },
+  {
+    key: "billing",
+    name: "Paddle billing",
+    env: ["PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET", "PADDLE_ENVIRONMENT", "PADDLE_PRICE_STARTER", "PADDLE_PRICE_PRO", "PADDLE_PRICE_BUSINESS"],
+    note: "Use Paddle sandbox until checkout, subscription lifecycle and webhook reconciliation have passed staging tests.",
+  },
+  {
+    key: "scheduled_jobs",
+    name: "Scheduled workers",
+    env: ["CRON_SECRET"],
+    note: "Protects workflow, report and retry workers invoked by the platform scheduler.",
+  },
+  {
+    key: "public_url",
+    name: "Public application URL",
+    env: ["NEXT_PUBLIC_APP_URL"],
+    note: "Used for absolute callback, hosted channel and subscription URLs. APP_BASE_URL is accepted by calendar feed generation as a fallback.",
+  },
+] as const;
+
+export async function GET() {
+  const result = await tenant(async (client, workspaceId) => {
+    const member = await client.query(
+      "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
+      [workspaceId],
+    );
+    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
+    return {
+      providers: providers.map((provider) => {
+        const missing = provider.env.filter((name) => !process.env[name]?.trim());
+        return {
+          key: provider.key,
+          name: provider.name,
+          configured: missing.length === 0,
+          missing,
+          note: provider.note,
+        };
+      }),
+      checked_at: new Date().toISOString(),
+      secrets_exposed: false,
+    };
+  });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can view platform provider readiness." }, { status: 403, headers });
+  return Response.json(result, { headers });
+}
