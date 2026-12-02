@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 type TeamMember = { user_id: string; role: string; full_name?: string | null; email: string; avatar_url?: string | null };
 
+type InternalNote = { id: string; content: string; author_name?: string; created_at: string };
+
 type Conversation = {
   id: string;
   contact_name?: string;
@@ -22,6 +24,8 @@ export default function InboxPage() {
   const [items, setItems] = useState<Conversation[]>([]);
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  const [notes, setNotes] = useState<InternalNote[]>([]);
+  const [noteDraft, setNoteDraft] = useState("");
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -54,6 +58,13 @@ export default function InboxPage() {
     setMessages(data.messages || []);
   }, []);
 
+  const loadNotes = useCallback(async (conversationId: string) => {
+    const response = await fetch("/api/conversations/" + encodeURIComponent(conversationId) + "/notes", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load internal notes.");
+    setNotes(data.notes || []);
+  }, []);
+
   useEffect(() => {
     let active = true;
     void fetch("/api/workspace/members", { cache: "no-store" }).then(async (response) => {
@@ -72,14 +83,16 @@ export default function InboxPage() {
   }, [loadConversations]);
 
   useEffect(() => {
-    if (!selected?.id) { setMessages([]); return; }
+    if (!selected?.id) { setMessages([]); setNotes([]); return; }
     let active = true;
     void loadMessages(selected.id).catch((cause) => { if (active) setError(cause.message || "Could not load messages."); });
+    void loadNotes(selected.id).catch((cause) => { if (active) setError(cause.message || "Could not load internal notes."); });
     const refresh = window.setInterval(() => {
       void loadMessages(selected.id).catch(() => undefined);
+      void loadNotes(selected.id).catch(() => undefined);
     }, 8000);
     return () => { active = false; window.clearInterval(refresh); };
-  }, [selected?.id, loadMessages]);
+  }, [selected?.id, loadMessages, loadNotes]);
 
   function applyFilters(event: FormEvent) {
     event.preventDefault();
@@ -106,6 +119,25 @@ export default function InboxPage() {
       await loadConversations();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not send message.");
+    } finally { setSending(false); }
+  }
+
+  async function addInternalNote(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !noteDraft.trim() || sending) return;
+    setSending(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/conversations/" + encodeURIComponent(selected.id) + "/notes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: noteDraft.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save internal note.");
+      setNoteDraft("");
+      setNotes((current) => [...current, data.note]);
+      setNotice("Private team note added. It is not visible to the customer.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save internal note.");
     } finally { setSending(false); }
   }
 
@@ -200,6 +232,19 @@ export default function InboxPage() {
                     </div>
                   ))}
                 </div>
+                <section className="inbox-internal-notes" aria-label="Private team notes">
+                  <div className="inbox-list-heading"><b>Private team notes</b><span>{notes.length}</span></div>
+                  {notes.length === 0 ? <p className="inbox-empty">No internal notes yet. Notes are visible only to workspace teammates.</p> : notes.map((note) => (
+                    <article key={note.id} className="inbox-internal-note">
+                      <p>{note.content}</p>
+                      <small>{note.author_name || "Team member"} · {new Date(note.created_at).toLocaleString()}</small>
+                    </article>
+                  ))}
+                  <form className="inbox-note-composer" onSubmit={addInternalNote}>
+                    <textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} placeholder="Add a private note for your team…" rows={2} maxLength={4000} disabled={sending}/>
+                    <button className="secondary-button" disabled={sending || !noteDraft.trim()}>{sending ? "Saving…" : "Add internal note"}</button>
+                  </form>
+                </section>
                 <form className="inbox-composer" onSubmit={sendMessage}>
                   <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={selected.channel === "whatsapp" || selected.channel === "webchat" ? "Write a reply…" : "Replies for this channel are not available yet"} rows={2} maxLength={4096} disabled={sending || (selected.channel !== "whatsapp" && selected.channel !== "webchat")}/>
                   <div><small>{selected.channel === "whatsapp" ? "Replies are sent from the connected WhatsApp business number." : selected.channel === "webchat" ? "Replies appear in the visitor’s website chat and hand the conversation to your team." : "This channel is visible in the shared inbox; outbound human replies are not enabled yet."}</small><button className="primary-button" disabled={sending || !draft.trim() || (selected.channel !== "whatsapp" && selected.channel !== "webchat")}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
