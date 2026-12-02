@@ -7,8 +7,13 @@ function getContextValue(context: Record<string, any>, path: string) {
 }
 
 export function evaluateWorkflowCondition(context: Record<string, any>, condition: any): boolean {
-  const actual = getContextValue(context, condition?.field);
-  const expected = condition?.value;
+  if (!condition || typeof condition.field !== "string" || condition.field.length > 160 ||
+      !/^[a-zA-Z0-9_.]+$/.test(condition.field)) throw new Error("Workflow condition field is invalid.");
+  if (condition.value !== undefined && condition.value !== null &&
+      !["string", "number", "boolean"].includes(typeof condition.value)) throw new Error("Workflow condition value must be scalar.");
+  if (typeof condition.value === "string" && condition.value.length > 2000) throw new Error("Workflow condition value is too long.");
+  const actual = getContextValue(context, condition.field);
+  const expected = condition.value;
   switch (condition?.operator) {
     case "exists": return actual !== undefined && actual !== null && actual !== "";
     case "not_exists": return actual === undefined || actual === null || actual === "";
@@ -38,6 +43,7 @@ export async function executeWorkflowSteps(
   steps: any[],
   context: Record<string, any> = {},
   depth = 0,
+  budget: { remaining: number } = { remaining: 50 },
 ) {
   if (depth > 3) throw new Error("Workflow condition nesting exceeds the maximum depth.");
   if (!Array.isArray(steps) || steps.length < 1 || steps.length > 10) {
@@ -45,6 +51,8 @@ export async function executeWorkflowSteps(
   }
   const output: any[] = [];
   for (const step of steps) {
+    budget.remaining -= 1;
+    if (budget.remaining < 0) throw new Error("Workflow exceeded the maximum total of 50 actions.");
     if (step?.type === "create_task") {
       const title = String(renderWorkflowTemplate(step.title || "", context) || "").trim();
       if (!title || title.length > 160) throw new Error("Task step has an invalid title.");
@@ -90,7 +98,7 @@ export async function executeWorkflowSteps(
       const passed = evaluateWorkflowCondition(context, step);
       const branch = passed ? step.then_steps : step.else_steps;
       const nested = Array.isArray(branch) && branch.length
-        ? await executeWorkflowSteps(client, workspaceId, branch, context, depth + 1)
+        ? await executeWorkflowSteps(client, workspaceId, branch, context, depth + 1, budget)
         : [];
       output.push({ type: "condition", passed, output: nested });
       continue;
