@@ -153,7 +153,7 @@ test("database adapters scope every operation to the workspace and calculate ord
       if (String(sql).includes("update public.contacts")) return { rows: [{ id: contactId, name: "Ada", email: "ada@example.com", phone: null }] };
       if (String(sql).includes("select id,name,phone from public.contacts")) return { rows: [{ id: contactId, name: "Ada", phone: "+966500000000" }] };
       if (String(sql).includes("select id,phone,email from public.contacts")) return { rows: [{ id: contactId, phone: "+966500000000", email: "ada@example.com" }] };
-      if (String(sql).includes("select id,name,sku,price_minor,currency from public.products")) return { rows: [{ id: productId, name: "Widget", sku: "W-1", price_minor: "500", currency: "SAR" }] };
+      if (String(sql).includes("from public.products where workspace_id=$1 and id=any($2::uuid[])")) return { rows: [{ id: productId, name: "Widget", sku: "W-1", price_minor: "500", currency: "SAR", stock_quantity: 0, track_inventory: false }] };
       if (String(sql).includes("insert into public.orders")) return { rows: [{ id: "order-1", order_number: "AIW-TEST", status: "new", currency: "SAR", subtotal_minor: "1000", shipping_minor: "100", total_minor: "1100" }] };
       if (String(sql).includes("insert into public.appointments")) return { rows: [{ id: "appointment-1", status: "pending" }] };
       if (String(sql).includes("select 1 from public.workspace_members")) return { rows: [{ ok: 1 }] };
