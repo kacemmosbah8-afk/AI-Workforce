@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -24,14 +25,18 @@ export async function GET(_: Request, { params }: Context) {
 
 export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
-  let body: unknown;
-  try { body = await request.json(); }
-  catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415 });
+  const body = await readJsonObject(request, 2_000);
+  if (!body) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400 });
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       typeof (body as Record<string, unknown>).version_id !== "string") {
     return Response.json({ error: "version_id is required" }, { status: 400 });
   }
-  const versionId = (body as Record<string, string>).version_id;
+  const versionId = body.version_id;
+  if (typeof versionId !== "string" || !uuid.test(versionId)) return Response.json({ error: "Invalid version ID." }, { status: 400 });
   const result = await tenant(async (client, workspaceId) => {
     // Lock the employee row so concurrent restores cannot allocate the same version number.
     const agent = await client.query(
