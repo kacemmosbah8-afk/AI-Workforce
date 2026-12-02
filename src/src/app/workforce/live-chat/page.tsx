@@ -1,7 +1,7 @@
 "use client";
 
 import WorkspaceIdentity from "@/components/workspace-identity";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Agent = { id:string; name:string; status:string; agent_type:string };
 type Config = {
@@ -51,7 +51,7 @@ export default function LiveChatPage() {
 
   useEffect(()=>{void refresh().catch(e=>setError(e.message||"Could not load settings.")).finally(()=>setLoading(false));},[refresh]);
 
-  async function save(event:React.FormEvent){
+  async function save(event:FormEvent){
     event.preventDefault();setSaving(true);setError("");setNotice("");setCopied(false);
     const allowed_origins=domains.split(/[\n,]/).map(v=>v.trim()).filter(Boolean);
     try{
