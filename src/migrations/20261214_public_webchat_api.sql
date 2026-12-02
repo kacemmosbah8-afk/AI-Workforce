@@ -137,7 +137,7 @@ $fn$;
 CREATE OR REPLACE FUNCTION public.append_public_webchat_message(
   p_visitor_token_hash text,p_origin text,p_ip_hash text,p_content text,p_client_message_id text
 )
-RETURNS TABLE(workspace_id uuid,agent_id uuid,conversation_id uuid,contact_id uuid,message_id uuid,should_respond boolean)
+RETURNS TABLE(workspace_id uuid,agent_id uuid,conversation_id uuid,contact_id uuid,message_id uuid,should_respond boolean,actor_user_id uuid)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
@@ -167,8 +167,8 @@ BEGIN
   SELECT message_id INTO prior FROM public.webchat_message_receipts
    WHERE session_id=s.id AND client_message_id=p_client_message_id;
   IF prior IS NOT NULL THEN
-    RETURN QUERY SELECT s.workspace_id,cfg.agent_id,s.conversation_id,s.contact_id,prior,
-      (SELECT status FROM public.conversations WHERE id=s.conversation_id AND workspace_id=s.workspace_id)='open';
+    RETURN QUERY SELECT s.workspace_id,cfg.agent_id,s.conversation_id,s.contact_id,prior,false,
+      (SELECT wm.user_id FROM public.workspace_members wm WHERE wm.workspace_id=s.workspace_id AND wm.role='owner' AND wm.status='active' ORDER BY wm.created_at NULLS LAST LIMIT 1);
     RETURN;
   END IF;
 
@@ -188,7 +188,8 @@ BEGIN
   SELECT status INTO conversation_status FROM public.conversations
    WHERE workspace_id=s.workspace_id AND id=s.conversation_id;
   RETURN QUERY SELECT s.workspace_id,cfg.agent_id,s.conversation_id,s.contact_id,new_message,
-    (conversation_status='open');
+    (conversation_status='open'),
+    (SELECT wm.user_id FROM public.workspace_members wm WHERE wm.workspace_id=s.workspace_id AND wm.role='owner' AND wm.status='active' ORDER BY wm.created_at NULLS LAST LIMIT 1);
 END;
 $fn$;
 
