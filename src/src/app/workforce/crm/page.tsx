@@ -31,6 +31,9 @@ export default function CRMPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [selectedContact, setSelectedContact] = useState<any>(null);
+  const [timeline, setTimeline] = useState<any[]>([]);
+  const [timelineLoading, setTimelineLoading] = useState(false);
 
   const refresh = useCallback(async () => {
     const [contacts, orders, tasks, appointments] = await Promise.all([
@@ -86,6 +89,21 @@ export default function CRMPage() {
     setNotice("Record updated."); await refresh();
   }
 
+  useEffect(() => {
+    if (!selectedContact?.id) { setTimeline([]); return; }
+    let active = true;
+    setTimelineLoading(true);
+    fetch("/api/contacts/" + encodeURIComponent(selectedContact.id) + "/timeline", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load customer activity.");
+        if (active) setTimeline(result.events || []);
+      })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load customer activity."); })
+      .finally(() => { if (active) setTimelineLoading(false); });
+    return () => { active = false; };
+  }, [selectedContact?.id]);
+
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: "contacts", label: "Contacts", count: data.contacts.length },
     { key: "orders", label: "Orders", count: data.orders.length },
@@ -135,13 +153,19 @@ export default function CRMPage() {
             </div>
             {loading ? <p className="loading-line">Loading CRM records…</p> : records.length === 0 ? <div className="muted-empty"><span>◫</span><p>No {tab} found. Add a contact or let your AI employees create records as they work.</p></div> :
               <div className="table-scroll">
-                {tab === "contacts" && <table><thead><tr><th>CONTACT</th><th>PHONE</th><th>EMAIL</th><th>SOURCE</th><th>ADDED</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.name || "Unnamed contact"}</b></td><td>{row.phone || "—"}</td><td>{row.email || "—"}</td><td>{row.channel || "—"}</td><td>{new Date(row.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>}
+                {tab === "contacts" && <table><thead><tr><th>CONTACT</th><th>PHONE</th><th>EMAIL</th><th>SOURCE</th><th>ADDED</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><button type="button" className="text-button" onClick={() => setSelectedContact(row)}><b>{row.name || "Unnamed contact"}</b><small>View customer history</small></button></td><td>{row.phone || "—"}</td><td>{row.email || "—"}</td><td>{row.channel || "—"}</td><td>{new Date(row.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>}
                 {tab === "orders" && <table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>TOTAL</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>#{String(row.id).slice(0,8).toUpperCase()}</b></td><td>{row.contact_name || "Customer"}</td><td>{row.currency || ""} {row.total_minor != null ? (Number(row.total_minor)/100).toFixed(2) : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("orders",row.id,event.target.value)}>{[row.status,...(orderStatusTransitions[row.status]||[])].map((status:string)=><option key={status} value={status}>{orderStatusLabels[status]||status}</option>)}</select></td></tr>)}</tbody></table>}
                 {tab === "tasks" && <table><thead><tr><th>TASK</th><th>PRIORITY</th><th>DUE</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.title}</b></td><td>{row.priority}</td><td>{row.due_at ? new Date(row.due_at).toLocaleDateString() : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("tasks",row.id,event.target.value)}><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></td></tr>)}</tbody></table>}
                 {tab === "appointments" && <table><thead><tr><th>CUSTOMER</th><th>SERVICE</th><th>START</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.customer_name}</b><small className="crm-subcell">{row.customer_phone || ""}</small></td><td>{row.service_name}</td><td>{new Date(row.starts_at).toLocaleString()}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("appointments",row.id,event.target.value)}><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="completed">Completed</option><option value="no_show">No show</option></select></td></tr>)}</tbody></table>}
               </div>
             }
           </section>
+          {selectedContact && <section className="panel-card crm-records-card" aria-live="polite">
+            <div className="crm-toolbar"><div><div className="eyebrow">CUSTOMER PROFILE</div><h2>{selectedContact.name || "Unnamed contact"}</h2><p>{selectedContact.phone || selectedContact.email || "No contact details"}</p></div><button type="button" className="cancel-button" onClick={() => setSelectedContact(null)}>Close</button></div>
+            <h3>Activity timeline</h3>
+            {timelineLoading ? <p className="loading-line">Loading customer history…</p> : timeline.length === 0 ? <div className="muted-empty"><p>No conversations or orders are linked to this customer yet.</p></div> :
+              <ol className="crm-timeline">{timeline.map((event:any) => <li key={event.id}><div><b>{event.title}</b><span>{event.status}</span></div><time>{new Date(event.occurred_at).toLocaleString()}</time>{event.summary && <p>{event.summary}</p>}</li>)}</ol>}
+          </section>}
         </div>
       </section>
     </main>
