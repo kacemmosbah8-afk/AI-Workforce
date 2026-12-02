@@ -55,7 +55,6 @@ export default function CalendarPage() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load appointments.");
     setAppointments(data.appointments || []);
-    if (feedResponse.status === 401) { window.location.href = "/auth/sign-in"; return; }
     if (feedResponse.status === 403) { setCanManageFeed(false); setFeedConfigured(false); }
     else if (feedResponse.ok) {
       const feed = await feedResponse.json();
