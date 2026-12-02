@@ -4,6 +4,7 @@ import { assertKnowledgeStorageLimit, PlanLimitError } from "@/lib/usage";
 import {
   deleteKnowledgeObject,
   extractKnowledgeText,
+  fetchWebsiteKnowledge,
   makeKnowledgeObjectKey,
   splitKnowledgeText,
   uploadKnowledgeObject,
@@ -176,18 +177,30 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
   }
 
-  const title = typeof body?.title === "string" ? body.title.trim() : "";
-  const content = typeof body?.content === "string" ? body.content.trim() : "";
-  const sourceType = typeof body?.source_type === "string" ? body.source_type : "text";
-  const sourceUrl = typeof body?.source_url === "string" ? body.source_url.trim() : "";
-  if (!title || title.length > 180 || content.length < 10 || content.length > 500000) {
-    return Response.json({ error: "Provide a title and knowledge text between 10 and 500,000 characters." }, { status: 400, headers });
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some((key) => !["title", "content", "source_type", "source_url"].includes(key))) {
+    return Response.json({ error: "Invalid knowledge source fields." }, { status: 400, headers });
   }
+  const sourceType = typeof body.source_type === "string" ? body.source_type : "text";
+  let sourceUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
+  let content = typeof body.content === "string" ? body.content.trim() : "";
   if (!["text", "faq", "website", "product_catalog"].includes(sourceType)) {
     return Response.json({ error: "Unsupported knowledge source type." }, { status: 400, headers });
   }
-  if (sourceType === "website" && sourceUrl && !/^https?:\/\//i.test(sourceUrl)) {
-    return Response.json({ error: "Website URL must use HTTP or HTTPS." }, { status: 400, headers });
+  if (sourceType === "website") {
+    if (!sourceUrl || sourceUrl.length > 2048) return Response.json({ error: "Enter a public HTTPS website URL." }, { status: 400, headers });
+    try {
+      const website = await fetchWebsiteKnowledge(sourceUrl);
+      content = (await extractKnowledgeText(new URL(website.finalUrl).hostname + ".html", website.contentType, website.body)).trim();
+      sourceUrl = website.finalUrl;
+    } catch (error) {
+      return Response.json({ error: error instanceof Error ? error.message : "Could not import this website." }, { status: 422, headers });
+    }
+  }
+  const titleInput = typeof body.title === "string" ? body.title.trim() : "";
+  const title = titleInput || (sourceType === "website" ? new URL(sourceUrl).hostname : "");
+  if (!title || title.length > 180 || content.length < 10 || content.length > 500000) {
+    return Response.json({ error: "Provide a title and readable knowledge text between 10 and 500,000 characters." }, { status: 400, headers });
   }
 
   const chunks = splitKnowledgeText(content);
