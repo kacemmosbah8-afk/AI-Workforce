@@ -87,7 +87,7 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     await client.query(`
       INSERT INTO public.webchat_sessions(workspace_id,config_id,conversation_id,contact_id,visitor_token_hash,origin)
       VALUES($1,$2,$3,$4,$5,'https://shop.example')
-    `, [workspace, config.rows[0].id, conversation, "b".repeat(64)]);
+    `, [workspace, config.rows[0].id, conversation, contact, "b".repeat(64)]);
 
     await assert.rejects(
       () => client.query(`
