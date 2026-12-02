@@ -15,7 +15,7 @@ export default function AutomationsPage() {
   const [scheduleFrequency, setScheduleFrequency] = useState("daily");
   const [scheduleStartAt, setScheduleStartAt] = useState("");
   const [scheduleTimezone, setScheduleTimezone] = useState("UTC");
-  const [actionSteps, setActionSteps] = useState([{ id: 1, title: "Follow up with the customer", priority: "normal" }]);
+  const [actionSteps, setActionSteps] = useState<Array<{ id: number; type: "create_task" | "create_appointment"; title: string; priority: string; customer_name: string; customer_phone: string; service_name: string; starts_at: string; ends_at: string; timezone: string }>>([{ id: 1, type: "create_task", title: "Follow up with the customer", priority: "normal", customer_name: "", customer_phone: "", service_name: "", starts_at: "", ends_at: "", timezone: "UTC" }]);
   const nextActionId = actionSteps.length ? Math.max(...actionSteps.map((step) => step.id)) + 1 : 1;
   const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -46,7 +46,7 @@ export default function AutomationsPage() {
           name, description, trigger_type: triggerType, enabled,
           ...(triggerType === "scheduled" ? { schedule_frequency: scheduleFrequency, schedule_start_at: new Date(scheduleStartAt).toISOString(), schedule_timezone: scheduleTimezone } : {}),
           ...(triggerType === "event" ? { event_type: eventType } : {}),
-          definition: { steps: actionSteps.map(({ title, priority }) => ({ type: "create_task", title, priority })) },
+          definition: { steps: actionSteps.map((step) => step.type === "create_task" ? ({ type: "create_task", title: step.title, priority: step.priority }) : ({ type: "create_appointment", customer_name: step.customer_name, customer_phone: step.customer_phone, service_name: step.service_name, starts_at: new Date(step.starts_at).toISOString(), ends_at: new Date(step.ends_at).toISOString(), timezone: step.timezone })) },
         }),
       });
       const result = await response.json();
@@ -127,13 +127,22 @@ export default function AutomationsPage() {
               {actionSteps.map((step, index) => <div className="automation-action-group" key={step.id}>
                 <span className="automation-connector">↓</span>
                 <div className="automation-node action">
-                  <span>ACTION {String(index + 1).padStart(2, "0")}</span><b>Create a task</b>
-                  <input aria-label={`Task ${index + 1} title`} value={step.title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} maxLength={160} required/>
-                  <select aria-label={`Task ${index + 1} priority`} value={step.priority} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, priority: event.target.value } : item))}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select>
+                  <span>ACTION {String(index + 1).padStart(2, "0")}</span><b>{step.type === "create_task" ? "Create a task" : "Book an appointment"}</b>
+                  {step.type === "create_task" ? <>
+                    <input aria-label={`Task ${index + 1} title`} value={step.title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} maxLength={160} required/>
+                    <select aria-label={`Task ${index + 1} priority`} value={step.priority} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, priority: event.target.value } : item))}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select>
+                  </> : <div className="automation-schedule-fields">
+                    <input aria-label="Customer name" placeholder="Customer name" value={step.customer_name} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, customer_name: event.target.value } : item))} maxLength={120} required/>
+                    <input aria-label="Customer phone" placeholder="Customer phone (optional)" value={step.customer_phone} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, customer_phone: event.target.value } : item))} maxLength={24}/>
+                    <input aria-label="Service name" placeholder="Service name" value={step.service_name} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, service_name: event.target.value } : item))} maxLength={160} required/>
+                    <label>Starts at<input aria-label="Appointment starts at" type="datetime-local" value={step.starts_at} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, starts_at: event.target.value } : item))} required/></label>
+                    <label>Ends at<input aria-label="Appointment ends at" type="datetime-local" value={step.ends_at} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, ends_at: event.target.value } : item))} required/></label>
+                    <input aria-label="Appointment timezone" placeholder="Timezone (e.g. Africa/Algiers)" value={step.timezone} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, timezone: event.target.value } : item))} maxLength={80}/>
+                  </div>}
                   {actionSteps.length > 1 && <button type="button" className="cancel-button" onClick={() => setActionSteps((current) => current.filter((item) => item.id !== step.id))}>Remove action</button>}
                 </div>
               </div>)}
-              <button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, { id: nextActionId, title: "", priority: "normal" }])}>＋ Add task action ({actionSteps.length}/10)</button>
+              <div className="automation-builder-actions"><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, { id: nextActionId, type: "create_task", title: "", priority: "normal", customer_name: "", customer_phone: "", service_name: "", starts_at: "", ends_at: "", timezone: scheduleTimezone }])}>＋ Add task</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, { id: nextActionId, type: "create_appointment", title: "", priority: "normal", customer_name: "", customer_phone: "", service_name: "", starts_at: "", ends_at: "", timezone: scheduleTimezone }])}>＋ Add appointment</button><small>{actionSteps.length}/10 actions</small></div>
             </div>
             <label className="automation-enable"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)}/> Enable workflow after saving</label>
             <div className="automation-builder-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save workflow"}</button><button type="button" className="cancel-button" onClick={() => setShowBuilder(false)}>Cancel</button></div>
