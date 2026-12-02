@@ -48,6 +48,7 @@ export default function IntegrationsPage() {
         <nav className="side-nav">
           <a href="/workforce"><span>▦</span> Overview</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
+          <a href="/workforce/calendar"><span>▦</span> Calendar</a>
           <a href="/workforce/live-chat"><span>▣</span> Live Chat</a>
           <a href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce/automations"><span>⌘</span> Automations</a>
