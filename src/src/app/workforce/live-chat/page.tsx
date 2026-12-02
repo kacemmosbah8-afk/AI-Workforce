@@ -31,6 +31,7 @@ export default function LiveChatPage() {
   const embedCode=publicKey && typeof window!=="undefined"
     ? '<script src="'+window.location.origin+'/webchat.js" data-key="'+publicKey+'" defer></script>'
     : "";
+  const hostedUrl=publicKey && typeof window!=="undefined" ? window.location.origin+"/chat/"+publicKey : "";
 
   const refresh=useCallback(async()=>{
     const [agentRes,configRes]=await Promise.all([
@@ -44,7 +45,7 @@ export default function LiveChatPage() {
     if(configData.config){
       const c=configData.config as Config;
       setConfig(c);setAgentId(c.agent_id);setDisplayName(c.display_name);
-      setWelcome(c.welcome_message);setDomains((c.allowed_origins||[]).join(", "));
+      setWelcome(c.welcome_message);setDomains((c.allowed_origins||[]).filter((origin:string)=>origin!==window.location.origin).join(", "));
       setColor(c.accent_color);setPosition(c.launcher_position);setLocale(c.locale);
     }
   },[]);
@@ -96,6 +97,11 @@ export default function LiveChatPage() {
     try{await navigator.clipboard.writeText(embedCode);setCopied(true);setNotice("Installation code copied.");}
     catch{setError("Clipboard access was blocked. Select and copy the code manually.");}
   }
+  async function copyHostedUrl(){
+    if(!hostedUrl)return;
+    try{await navigator.clipboard.writeText(hostedUrl);setNotice("Hosted chat link copied.");}
+    catch{setError("Clipboard access was blocked. Select and copy the link manually.");}
+  }
 
   return (
     <main className="app-shell">
@@ -141,7 +147,8 @@ export default function LiveChatPage() {
             {config&&<div className="live-chat-card">
               <div className="live-chat-card-head"><div><span className="eyebrow">02 · INSTALLATION</span><h2>Put Live Chat on your website</h2><p>Copy this code and paste it just before the closing <code>&lt;/body&gt;</code> tag on your website.</p></div></div>
               {publicKey?<div className="live-chat-code"><code>{embedCode}</code><button className="secondary-button" onClick={copyCode}>{copied?"Copied":"Copy code"}</button></div>:<div className="live-chat-key-missing"><div><strong>Embed key is protected</strong><p>For security, the full key is shown only when created. If you no longer have your code, generate a new key and replace it on your website.</p></div><button className="secondary-button" disabled={saving} onClick={rotateKey}>Generate / rotate embed key</button></div>}
-              <div className="live-chat-domain-summary"><span>Allowed domains</span><strong>{config.allowed_origins.length?config.allowed_origins.join(" · "):"No domains configured"}</strong><span>Key fingerprint</span><code>{config.public_key_prefix}••••••••</code></div>
+              {publicKey&&<div className="live-chat-share"><div><strong>Ready-to-share chat link</strong><p>Use this hosted page in your Instagram bio, email signature, ads or customer messages. No website installation is required.</p><code>{hostedUrl}</code></div><div className="live-chat-share-actions"><button className="secondary-button" onClick={copyHostedUrl}>Copy link</button><a className="secondary-button" href={hostedUrl} target="_blank" rel="noreferrer">Preview ↗</a></div></div>}
+              <div className="live-chat-domain-summary"><span>Allowed domains</span><strong>{config.allowed_origins.filter((origin:string)=>origin!==window.location.origin).length?config.allowed_origins.filter((origin:string)=>origin!==window.location.origin).join(" · "):"Hosted page only"}</strong><span>Key fingerprint</span><code>{config.public_key_prefix}••••••••</code></div>
             </div>}
             {config&&<div className="live-chat-publish-card">
               <div><span className="eyebrow">03 · GO LIVE</span><h2>{config.is_enabled?"Your website chat is live":"Publish when you’re ready"}</h2><p>{config.is_enabled?"Visitors on your approved domains can now start conversations. All chats appear in the shared Inbox.":"Save your settings and install the code first. You can publish or pause the widget at any time."}</p></div>
