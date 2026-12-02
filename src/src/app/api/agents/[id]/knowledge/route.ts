@@ -65,6 +65,16 @@ async function saveDocument(request: Request, agentId: string) {
   const title = String(form.get("title") || file.name).trim().slice(0, 180);
   if (!title) return Response.json({ error: "A document title is required." }, { status: 400, headers });
 
+  const access = await tenant(async (client, workspaceId) => {
+    const agent = await client.query(
+      "select id from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
+      [workspaceId, agentId],
+    );
+    return agent.rows.length > 0;
+  });
+  if (access === null) return Response.json({ error: "Unauthorized." }, { status: 401, headers });
+  if (!access) return Response.json({ error: "Agent not found." }, { status: 404, headers });
+
   const bytes = Buffer.from(await file.arrayBuffer());
   let extracted: string;
   try {
@@ -181,6 +191,16 @@ export async function POST(request: Request, { params }: Context) {
       Object.keys(body).some((key) => !["title", "content", "source_type", "source_url"].includes(key))) {
     return Response.json({ error: "Invalid knowledge source fields." }, { status: 400, headers });
   }
+  const access = await tenant(async (client, workspaceId) => {
+    const agent = await client.query(
+      "select id from public.agents where workspace_id=$1 and id=$2 and deleted_at is null",
+      [workspaceId, id],
+    );
+    return agent.rows.length > 0;
+  });
+  if (access === null) return Response.json({ error: "Unauthorized." }, { status: 401, headers });
+  if (!access) return Response.json({ error: "Agent not found." }, { status: 404, headers });
+
   const sourceType = typeof body.source_type === "string" ? body.source_type : "text";
   let sourceUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
   let content = typeof body.content === "string" ? body.content.trim() : "";
