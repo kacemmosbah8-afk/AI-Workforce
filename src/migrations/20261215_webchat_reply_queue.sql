@@ -75,7 +75,7 @@ BEGIN
   IF NEW.direction<>'inbound' OR NEW.sender_type<>'contact'
      OR NEW.metadata->>'channel' IS DISTINCT FROM 'webchat' THEN RETURN NEW; END IF;
 
-  SELECT s,c.agent_id INTO matched_session,matched_agent
+  SELECT s.* INTO matched_session
     FROM public.webchat_sessions s
     JOIN public.webchat_configs c
       ON c.workspace_id=s.workspace_id AND c.id=s.config_id
@@ -87,7 +87,14 @@ BEGIN
      AND EXISTS (SELECT 1 FROM public.conversations co WHERE co.workspace_id=NEW.workspace_id AND co.id=NEW.conversation_id AND co.status='open')
    ORDER BY s.last_seen_at DESC
    LIMIT 1;
-  IF matched_session.id IS NULL OR matched_agent IS NULL THEN RETURN NEW; END IF;
+  IF matched_session.id IS NULL THEN RETURN NEW; END IF;
+
+  SELECT c.agent_id INTO matched_agent
+    FROM public.webchat_configs c
+   WHERE c.workspace_id=matched_session.workspace_id
+     AND c.id=matched_session.config_id
+     AND c.is_enabled=true;
+  IF matched_agent IS NULL THEN RETURN NEW; END IF;
 
   INSERT INTO public.webchat_reply_queue
     (workspace_id,session_id,message_id,agent_id,conversation_id,contact_id)
