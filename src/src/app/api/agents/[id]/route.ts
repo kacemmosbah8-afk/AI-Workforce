@@ -90,6 +90,11 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   const result = await tenant(async (client, workspaceId) => {
+    const member = await client.query(
+      "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
+      [workspaceId],
+    );
+    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { kind: "forbidden" as const };
     if (patch.status === "active") {
       const readiness = await getAgentReadiness(client, workspaceId, id);
       if (!readiness) return { kind: "missing" as const };
@@ -99,6 +104,7 @@ export async function PATCH(request: Request, { params }: Context) {
     return agent ? { kind: "updated" as const, agent } : { kind: "missing" as const };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if (result.kind === "forbidden") return Response.json({ error: "Only workspace owners and admins can manage AI employees." }, { status: 403 });
   if (result.kind === "missing") return Response.json({ error: "Employee not found" }, { status: 404 });
   if (result.kind === "blocked") return Response.json({ error: "Employee is not ready to activate", readiness: result.readiness }, { status: 409 });
   return Response.json({ agent: result.agent });
@@ -109,6 +115,11 @@ export async function DELETE(request: Request, { params }: Context) {
   if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
   if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   const result = await tenant(async (client, workspaceId) => {
+    const member = await client.query(
+      "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
+      [workspaceId],
+    );
+    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
     const query = await client.query(
       "update agents set deleted_at=now(),status='archived',updated_at=now() where workspace_id=$1 and id=$2 and deleted_at is null returning id",
       [workspaceId, id]
@@ -116,6 +127,7 @@ export async function DELETE(request: Request, { params }: Context) {
     return query.rows[0] ?? null;
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can archive AI employees." }, { status: 403 });
   if (!result) return Response.json({ error: "Employee not found" }, { status: 404 });
   return Response.json({ deleted: true });
 }
