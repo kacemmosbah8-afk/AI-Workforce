@@ -201,8 +201,8 @@ export default function InboxPage() {
                   ))}
                 </div>
                 <form className="inbox-composer" onSubmit={sendMessage}>
-                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={selected.channel === "whatsapp" ? "Write a reply…" : "Replies for this channel are not available yet"} rows={2} maxLength={4096} disabled={sending || selected.channel !== "whatsapp"}/>
-                  <div><small>{selected.channel === "whatsapp" ? "Replies are sent from the connected WhatsApp business number." : "This channel is visible in the shared inbox; outbound human replies are not enabled yet."}</small><button className="primary-button" disabled={sending || !draft.trim() || selected.channel !== "whatsapp"}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
+                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={selected.channel === "whatsapp" || selected.channel === "webchat" ? "Write a reply…" : "Replies for this channel are not available yet"} rows={2} maxLength={4096} disabled={sending || (selected.channel !== "whatsapp" && selected.channel !== "webchat")}/>
+                  <div><small>{selected.channel === "whatsapp" ? "Replies are sent from the connected WhatsApp business number." : selected.channel === "webchat" ? "Replies appear in the visitor’s website chat and hand the conversation to your team." : "This channel is visible in the shared inbox; outbound human replies are not enabled yet."}</small><button className="primary-button" disabled={sending || !draft.trim() || (selected.channel !== "whatsapp" && selected.channel !== "webchat")}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
                 </form>
               </>}
             </div>
