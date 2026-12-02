@@ -1,6 +1,9 @@
 function getContextValue(context: Record<string, any>, path: string) {
   if (typeof path !== "string" || path.length > 160 || !/^[a-zA-Z0-9_.]+$/.test(path)) return undefined;
-  return path.split(".").reduce((value: any, key) => value && typeof value === "object" ? value[key] : undefined, context);
+  return path.split(".").reduce((value: any, key) =>
+    value && typeof value === "object" && Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined,
+    context,
+  );
 }
 
 export function evaluateWorkflowCondition(context: Record<string, any>, condition: any): boolean {
