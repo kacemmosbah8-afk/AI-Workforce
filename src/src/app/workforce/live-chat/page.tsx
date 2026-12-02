@@ -112,6 +112,7 @@ export default function LiveChatPage() {
         <nav className="side-nav">
           <a href="/workforce"><span>▦</span> Overview</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
+          <a href="/workforce/calendar"><span>▦</span> Calendar</a>
           <a href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
           <a href="/workforce/automations"><span>⌘</span> Automations</a>
           <a href="/workforce/voice"><span>◖</span> Voice calls</a>
