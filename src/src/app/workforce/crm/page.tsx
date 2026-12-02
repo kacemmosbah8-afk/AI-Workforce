@@ -34,22 +34,25 @@ export default function CRMPage() {
   const [selectedContact, setSelectedContact] = useState<any>(null);
   const [timeline, setTimeline] = useState<any[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
+  const [members, setMembers] = useState<any[]>([]);
 
   const refresh = useCallback(async () => {
-    const [contacts, orders, tasks, appointments] = await Promise.all([
+    const [contacts, orders, tasks, appointments, team] = await Promise.all([
       fetch("/api/contacts", { cache: "no-store" }),
       fetch("/api/orders", { cache: "no-store" }),
       fetch("/api/tasks", { cache: "no-store" }),
       fetch("/api/appointments", { cache: "no-store" }),
+      fetch("/api/workspace/members", { cache: "no-store" }),
     ]);
-    if ([contacts, orders, tasks, appointments].some((response) => response.status === 401)) {
+    if ([contacts, orders, tasks, appointments, team].some((response) => response.status === 401)) {
       window.location.href = "/auth/sign-in"; return;
     }
-    const [c, o, t, a] = await Promise.all([contacts.json(), orders.json(), tasks.json(), appointments.json()]);
-    if ([contacts, orders, tasks, appointments].some((response) => !response.ok)) {
+    const [c, o, t, a, m] = await Promise.all([contacts.json(), orders.json(), tasks.json(), appointments.json(), team.json()]);
+    if ([contacts, orders, tasks, appointments, team].some((response) => !response.ok)) {
       throw new Error(c.error || o.error || t.error || a.error || "Could not load CRM records.");
     }
     setData({ contacts: c.contacts || [], orders: o.orders || [], tasks: t.tasks || [], appointments: a.appointments || [] });
+    setMembers(m.members || []);
   }, []);
 
   useEffect(() => {
@@ -77,6 +80,18 @@ export default function CRMPage() {
       setName(""); setPhone(""); setEmail(""); setShowCreate(false); await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create contact."); }
     finally { setSaving(false); }
+  }
+
+  async function updateContact(id: string, patch: { lifecycle_stage?: string; assigned_user_id?: string | null }) {
+    setError(""); setNotice("");
+    const response = await fetch("/api/contacts/" + encodeURIComponent(id), {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
+    });
+    const result = await response.json();
+    if (!response.ok) { setError(result.error || "Could not update customer."); return; }
+    setData((current: any) => ({ ...current, contacts: current.contacts.map((contact: any) => contact.id === id ? result.contact : contact) }));
+    if (selectedContact?.id === id) setSelectedContact(result.contact);
+    setNotice("Customer record updated.");
   }
 
   async function updateStatus(kind: "orders" | "tasks" | "appointments", id: string, status: string) {
@@ -153,7 +168,7 @@ export default function CRMPage() {
             </div>
             {loading ? <p className="loading-line">Loading CRM records…</p> : records.length === 0 ? <div className="muted-empty"><span>◫</span><p>No {tab} found. Add a contact or let your AI employees create records as they work.</p></div> :
               <div className="table-scroll">
-                {tab === "contacts" && <table><thead><tr><th>CONTACT</th><th>PHONE</th><th>EMAIL</th><th>SOURCE</th><th>ADDED</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><button type="button" className="text-button" onClick={() => setSelectedContact(row)}><b>{row.name || "Unnamed contact"}</b><small>View customer history</small></button></td><td>{row.phone || "—"}</td><td>{row.email || "—"}</td><td>{row.channel || "—"}</td><td>{new Date(row.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>}
+                {tab === "contacts" && <table><thead><tr><th>CONTACT</th><th>PIPELINE</th><th>OWNER</th><th>PHONE</th><th>EMAIL</th><th>SOURCE</th><th>ADDED</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><button type="button" className="text-button" onClick={() => setSelectedContact(row)}><b>{row.name || "Unnamed contact"}</b><small>View customer history</small></button></td><td><select aria-label={"Pipeline stage for " + (row.name || "contact")} value={row.lifecycle_stage || "lead"} onChange={(event) => void updateContact(row.id, { lifecycle_stage: event.target.value })}><option value="lead">Lead</option><option value="qualified">Qualified</option><option value="proposal">Proposal</option><option value="customer">Customer</option><option value="lost">Lost</option></select></td><td><select aria-label={"Owner for " + (row.name || "contact")} value={row.assigned_user_id || ""} onChange={(event) => void updateContact(row.id, { assigned_user_id: event.target.value || null })}><option value="">Unassigned</option>{members.map((member: any) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || member.user_id.slice(0, 8)}</option>)}</select></td><td>{row.phone || "—"}</td><td>{row.email || "—"}</td><td>{row.channel || "—"}</td><td>{new Date(row.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>}
                 {tab === "orders" && <table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>TOTAL</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>#{String(row.id).slice(0,8).toUpperCase()}</b></td><td>{row.contact_name || "Customer"}</td><td>{row.currency || ""} {row.total_minor != null ? (Number(row.total_minor)/100).toFixed(2) : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("orders",row.id,event.target.value)}>{[row.status,...(orderStatusTransitions[row.status]||[])].map((status:string)=><option key={status} value={status}>{orderStatusLabels[status]||status}</option>)}</select></td></tr>)}</tbody></table>}
                 {tab === "tasks" && <table><thead><tr><th>TASK</th><th>PRIORITY</th><th>DUE</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.title}</b></td><td>{row.priority}</td><td>{row.due_at ? new Date(row.due_at).toLocaleDateString() : "—"}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("tasks",row.id,event.target.value)}><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></td></tr>)}</tbody></table>}
                 {tab === "appointments" && <table><thead><tr><th>CUSTOMER</th><th>SERVICE</th><th>START</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><b>{row.customer_name}</b><small className="crm-subcell">{row.customer_phone || ""}</small></td><td>{row.service_name}</td><td>{new Date(row.starts_at).toLocaleString()}</td><td>{row.status}</td><td><select value={row.status} onChange={(event) => void updateStatus("appointments",row.id,event.target.value)}><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="completed">Completed</option><option value="no_show">No show</option></select></td></tr>)}</tbody></table>}
@@ -162,6 +177,7 @@ export default function CRMPage() {
           </section>
           {selectedContact && <section className="panel-card crm-records-card" aria-live="polite">
             <div className="crm-toolbar"><div><div className="eyebrow">CUSTOMER PROFILE</div><h2>{selectedContact.name || "Unnamed contact"}</h2><p>{selectedContact.phone || selectedContact.email || "No contact details"}</p></div><button type="button" className="cancel-button" onClick={() => setSelectedContact(null)}>Close</button></div>
+            <div className="crm-contact-controls"><label>Pipeline stage<select value={selectedContact.lifecycle_stage || "lead"} onChange={(event) => void updateContact(selectedContact.id, { lifecycle_stage: event.target.value })}><option value="lead">Lead</option><option value="qualified">Qualified</option><option value="proposal">Proposal</option><option value="customer">Customer</option><option value="lost">Lost</option></select></label><label>Account owner<select value={selectedContact.assigned_user_id || ""} onChange={(event) => void updateContact(selectedContact.id, { assigned_user_id: event.target.value || null })}><option value="">Unassigned</option>{members.map((member: any) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || member.user_id.slice(0, 8)}</option>)}</select></label></div>
             <h3>Activity timeline</h3>
             {timelineLoading ? <p className="loading-line">Loading customer history…</p> : timeline.length === 0 ? <div className="muted-empty"><p>No conversations or orders are linked to this customer yet.</p></div> :
               <ol className="crm-timeline">{timeline.map((event:any) => <li key={event.id}><div><b>{event.title}</b><span>{event.status}</span></div><time>{new Date(event.occurred_at).toLocaleString()}</time>{event.summary && <p>{event.summary}</p>}</li>)}</ol>}
