@@ -20,6 +20,7 @@ export default function TasksPage() {
   const [filter, setFilter] = useState("active");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -66,26 +67,34 @@ export default function TasksPage() {
   }
 
   async function updateAssignee(task: Task, assigned_user_id: string) {
-    setError(""); setNotice("");
-    const response = await fetch("/api/tasks/" + encodeURIComponent(task.id), {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ assigned_user_id: assigned_user_id || null }),
-    });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error || "Could not assign task."); return; }
-    setTasks((current) => current.map((item) => item.id === task.id ? data.task : item));
-    setNotice("Task assignment updated.");
+    setUpdatingTaskId(task.id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/tasks/" + encodeURIComponent(task.id), {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assigned_user_id: assigned_user_id || null }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not assign task.");
+      setTasks((current) => current.map((item) => item.id === task.id ? data.task : item));
+      setNotice("Task assignment updated.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not assign task.");
+    } finally { setUpdatingTaskId(null); }
   }
 
   async function updateStatus(task: Task, status: string) {
-    setError(""); setNotice("");
-    const response = await fetch("/api/tasks/" + encodeURIComponent(task.id), {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
-    });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error || "Could not update task."); return; }
-    setTasks((current) => current.map((item) => item.id === task.id ? data.task : item));
-    setNotice("Task updated.");
+    setUpdatingTaskId(task.id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/tasks/" + encodeURIComponent(task.id), {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update task.");
+      setTasks((current) => current.map((item) => item.id === task.id ? data.task : item));
+      setNotice("Task updated.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update task.");
+    } finally { setUpdatingTaskId(null); }
   }
 
   return (
@@ -134,7 +143,7 @@ export default function TasksPage() {
                 const overdue = task.due_at && new Date(task.due_at).getTime() < Date.now() && !["completed","cancelled"].includes(task.status);
                 return <article className="task-row" key={task.id}>
                   <div className="task-main"><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}<div className="task-meta"><span className={"task-priority priority-" + task.priority}>{task.priority}</span>{task.due_at && <time className={overdue ? "task-overdue" : ""}>{overdue ? "Overdue · " : "Due · "}{new Date(task.due_at).toLocaleString()}</time>}<small>Created {new Date(task.created_at).toLocaleDateString()}</small><small>Assigned to {task.assigned_user_name || task.assigned_user_email || "No one"}</small></div></div>
-                  <div className="task-row-controls"><select aria-label={"Assignee for " + task.title} value={task.assigned_user_id || ""} onChange={(event) => void updateAssignee(task,event.target.value)}><option value="">Unassigned</option>{members.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email}</option>)}</select><select aria-label={"Status for " + task.title} value={task.status} onChange={(event) => void updateStatus(task,event.target.value)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+                  <div className="task-row-controls"><select aria-label={"Assignee for " + task.title} value={task.assigned_user_id || ""} disabled={updatingTaskId === task.id} onChange={(event) => void updateAssignee(task,event.target.value)}><option value="">Unassigned</option>{members.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email}</option>)}</select><select aria-label={"Status for " + task.title} value={task.status} disabled={updatingTaskId === task.id} onChange={(event) => void updateStatus(task,event.target.value)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
                 </article>;
               })}
             </div>}
