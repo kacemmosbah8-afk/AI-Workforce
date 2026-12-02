@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,10 +26,11 @@ export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuid.test(id)) return Response.json({ error: "Invalid employee ID." }, { status: 400 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON body" }, { status: 400 }); }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid test suite" }, { status: 400 });
-  const value = body as Record<string, unknown>;
+  if (!isSameOriginRequest(request)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+  if (!isJsonRequest(request)) return Response.json({ error: "Content-Type must be application/json." }, { status: 415 });
+  const value = await readJsonObject(request, 12_000);
+  if (!value) return Response.json({ error: "Invalid test suite or request is too large." }, { status: 400 });
+  if (Object.keys(value).some((key) => !["name","description","case_ids"].includes(key))) return Response.json({ error: "Unsupported test suite field." }, { status: 400 });
   const name = typeof value.name === "string" ? value.name.trim() : "";
   const description = typeof value.description === "string" ? value.description.trim().slice(0,1000) : null;
   const caseIds = Array.isArray(value.case_ids) ? [...new Set(value.case_ids)] : [];
