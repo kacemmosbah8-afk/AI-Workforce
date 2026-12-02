@@ -400,3 +400,6 @@ td b{color:#26372f}
 .inventory-decrease{color:#b54708;font-weight:700}
 @media(max-width:900px){.inventory-work-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.inventory-form-card,.inventory-table-card{padding:16px}.inventory-two-fields{grid-template-columns:1fr}}
+
+.inventory-enable-button{border:1px solid var(--line,#d0d5dd);border-radius:8px;padding:6px 9px;background:var(--surface,#fff);color:var(--foreground,#344054);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.inventory-enable-button:hover{background:var(--surface-subtle,#f9fafb)}
