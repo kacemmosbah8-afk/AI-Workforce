@@ -57,6 +57,7 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
       );
     `);
 
+    await client.query("GRANT SELECT ON public.workspace_members TO aiw_app");
     const first = await readFile(new URL("../../migrations/20261213_hosted_webchat.sql", import.meta.url), "utf8");
     await client.query(first);
     const second = await readFile(new URL("../../migrations/20261214_public_webchat_api.sql", import.meta.url), "utf8");
@@ -116,9 +117,13 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     await client.query("select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",[workspace,owner]);
     const ownRows=await client.query("select count(*)::int as count from public.webchat_configs");
     assert.equal(ownRows.rows[0].count,1);
+    const ownQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
+    assert.equal(ownQueue.rows[0].count,1);
     await client.query("select set_config('app.user_id',$1,true)",["11000000-0000-4000-8000-000000000099"]);
     const otherRows=await client.query("select count(*)::int as count from public.webchat_configs");
     assert.equal(otherRows.rows[0].count,0);
+    const otherQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
+    assert.equal(otherQueue.rows[0].count,0);
     await client.query("COMMIT");
 
     const configResult = await client.query("select * from public.get_public_webchat_config($1,$2)", [publicHash,"https://shop.example"]);
