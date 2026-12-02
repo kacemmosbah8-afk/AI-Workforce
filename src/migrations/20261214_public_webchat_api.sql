@@ -226,14 +226,35 @@ AS $fn$
    LIMIT greatest(1,least(coalesce(p_limit,50),100))
 $fn$;
 
+CREATE OR REPLACE FUNCTION public.get_public_webchat_status(
+  p_visitor_token_hash text,p_origin text
+)
+RETURNS TABLE(conversation_status text,handoff_active boolean)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $fn$
+  SELECT co.status,(co.status='handed_off')
+    FROM public.webchat_sessions s
+    JOIN public.webchat_configs c ON c.workspace_id=s.workspace_id AND c.id=s.config_id
+    JOIN public.conversations co ON co.workspace_id=s.workspace_id AND co.id=s.conversation_id
+   WHERE s.visitor_token_hash=p_visitor_token_hash AND s.status='active'
+     AND s.expires_at>now() AND c.is_enabled=true
+     AND s.origin=p_origin AND p_origin=ANY(c.allowed_origins)
+   LIMIT 1
+$fn$;
+
 REVOKE ALL ON FUNCTION public.consume_webchat_rate_limit(text,integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.get_public_webchat_config(text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.create_public_webchat_session(text,text,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.append_public_webchat_message(text,text,text,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.read_public_webchat_messages(text,text,timestamptz,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_public_webchat_status(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_webchat_config(text,text) TO aiw_app;
 GRANT EXECUTE ON FUNCTION public.create_public_webchat_session(text,text,text,text) TO aiw_app;
 GRANT EXECUTE ON FUNCTION public.append_public_webchat_message(text,text,text,text,text) TO aiw_app;
 GRANT EXECUTE ON FUNCTION public.read_public_webchat_messages(text,text,timestamptz,integer) TO aiw_app;
+GRANT EXECUTE ON FUNCTION public.get_public_webchat_status(text,text) TO aiw_app;
 
 COMMIT;
