@@ -234,7 +234,7 @@ export async function fetchWebsiteKnowledge(input: string) {
     totalBytes += response.body.byteLength;
 
     const html = response.body.toString("utf8");
-    const links = html.matchAll(/<a\\b[^>]*?href\\s*=\\s*["']([^"'<>]+)["'][^>]*>/gi);
+    const links = html.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'<>]+)["'][^>]*>/gi);
     for (const match of links) {
       if (queue.length + pages.length >= 20) break;
       try {
@@ -242,7 +242,7 @@ export async function fetchWebsiteKnowledge(input: string) {
         if (link.origin !== allowedOrigin || !["https:"].includes(link.protocol)) continue;
         link.hash = "";
         link.search = "";
-        if (/\\.(?:pdf|png|jpe?g|gif|svg|webp|zip|mp4|mp3|css|js|xml|ico)(?:$|\\?)/i.test(link.pathname)) continue;
+        if (/\.(?:pdf|png|jpe?g|gif|svg|webp|zip|mp4|mp3|css|js|xml|ico)(?:$|\\?)/i.test(link.pathname)) continue;
         if (!visited.has(link.toString())) queue.push(link);
       } catch {
         // Ignore malformed or non-HTTP links from untrusted page markup.
@@ -252,8 +252,8 @@ export async function fetchWebsiteKnowledge(input: string) {
 
   if (!pages.length) throw new Error("No readable pages were found on this website.");
   const combined = pages.map((page) =>
-    "<h1>Source page: " + page.url.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</h1>\\n" + page.body.toString("utf8")
-  ).join("\\n<hr>\\n");
+    "<h1>Source page: " + page.url.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</h1>\n" + page.body.toString("utf8")
+  ).join("\n<hr>\n");
   return {
     finalUrl: startUrl.toString(),
     contentType: "text/html",
