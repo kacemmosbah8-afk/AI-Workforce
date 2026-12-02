@@ -71,7 +71,9 @@ export async function POST(request: Request) {
   if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can manage calendar subscriptions." }, { status: 403, headers });
 
   const configuredBase = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL;
-  const baseUrl = configuredBase ? new URL(configuredBase).origin : new URL(request.url).origin;
+  let baseUrl: string;
+  try { baseUrl = configuredBase ? new URL(configuredBase).origin : new URL(request.url).origin; }
+  catch { return Response.json({ error: "The platform base URL is not configured correctly." }, { status: 503, headers }); }
   const feedUrl = new URL("/api/calendar/feed/" + token, baseUrl).toString();
   return Response.json({ feed_url: feedUrl, created_at: new Date().toISOString(), warning: "This URL grants read-only access to appointment details. Keep it private. Generating a new URL revokes the previous one." }, { status: 201, headers });
 }
