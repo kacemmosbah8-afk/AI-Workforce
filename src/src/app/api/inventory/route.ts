@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { tenant } from "@/lib/tenant";
+import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -38,16 +39,8 @@ export async function PATCH(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers });
   }
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 2000) return Response.json({ error: "Request is too large." }, { status: 413, headers });
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid inventory adjustment." }, { status: 400, headers });
-  const input = body as Record<string, unknown>;
+  const input = await readJsonObject(request, 2_000);
+  if (!input) return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers });
   const enabling = input.enable_tracking === true;
   const allowed = enabling
     ? ["product_id", "enable_tracking", "initial_stock", "low_stock_threshold", "reason"]
