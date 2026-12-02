@@ -88,10 +88,11 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
-DECLARE cfg public.webchat_configs%ROWTYPE;
-DECLARE visitor_contact uuid;
-DECLARE visitor_conversation uuid;
-DECLARE existing public.webchat_sessions%ROWTYPE;
+DECLARE
+  cfg public.webchat_configs%ROWTYPE;
+  visitor_contact uuid;
+  visitor_conversation uuid;
+  existing public.webchat_sessions%ROWTYPE;
 BEGIN
   SELECT * INTO cfg FROM public.webchat_configs c
    WHERE c.public_key_hash=p_public_key_hash AND c.is_enabled=true
@@ -152,11 +153,12 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $fn$
-DECLARE s public.webchat_sessions%ROWTYPE;
-DECLARE cfg public.webchat_configs%ROWTYPE;
-DECLARE prior uuid;
-DECLARE new_message uuid;
-DECLARE conversation_status text;
+DECLARE
+  s public.webchat_sessions%ROWTYPE;
+  cfg public.webchat_configs%ROWTYPE;
+  prior uuid;
+  new_message uuid;
+  conversation_status text;
 BEGIN
   SELECT * INTO s FROM public.webchat_sessions
    WHERE visitor_token_hash=p_visitor_token_hash AND status='active' AND expires_at>now()
