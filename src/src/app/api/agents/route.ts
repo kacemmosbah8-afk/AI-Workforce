@@ -1,6 +1,7 @@
 import { tenant } from "@/lib/tenant";
 import { getAgentTemplate } from "@/lib/agent-templates";
 import { assertActiveAgentLimit, PlanLimitError } from "@/lib/usage";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -34,14 +35,15 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  if (!isSameOriginRequest(request)) {
+    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
-  if (!isRecord(body)) {
-    return Response.json({ error: "Invalid request body" }, { status: 400 });
+  if (!isJsonRequest(request)) {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers: { "Cache-Control": "private, no-store" } });
+  }
+  const body = await readJsonObject(request, 24_000);
+  if (!body) {
+    return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
   }
 
   const templateId = typeof body.template_id === "string" ? body.template_id : null;
