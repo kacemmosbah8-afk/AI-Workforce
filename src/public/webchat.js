@@ -71,6 +71,7 @@
     function showError(message) { errorEl.textContent = message; errorEl.style.display = message ? "block" : "none"; }
     function addMessage(message) {
       if (!message || !message.id || known[message.id]) return;
+      if (message.created_at && (!lastSeen || new Date(message.created_at) > new Date(lastSeen))) lastSeen = message.created_at;
       if (message.client_message_id && pendingClientMessages[message.client_message_id]) {
         known[message.id] = true;
         delete pendingClientMessages[message.client_message_id];
@@ -81,7 +82,6 @@
       node.className = "bubble" + (message.sender_type === "contact" ? " mine" : message.sender_type === "system" ? " system" : "");
       node.textContent = message.content || "";
       messagesEl.appendChild(node);
-      if (message.created_at && (!lastSeen || new Date(message.created_at) > new Date(lastSeen))) lastSeen = message.created_at;
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
     function request(path, options) {
@@ -186,6 +186,7 @@
     start().catch(function (error) {
       var loadingNote = document.querySelector(".hosted-chat-loading");
       if (loadingNote) loadingNote.remove();
+      if (!fullPage) { host.remove(); return; }
       launcher.style.display = "none";
       panel.classList.add("open");
       panel.querySelector(".head-copy strong").textContent = "Chat unavailable";
