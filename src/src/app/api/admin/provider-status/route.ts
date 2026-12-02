@@ -3,6 +3,18 @@ import { tenant } from "@/lib/tenant";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 
+function configured(name: string) {
+  const value = process.env[name]?.trim() || "";
+  if (!value) return false;
+  if (name === "APP_ENCRYPTION_KEY") return /^[a-f0-9]{64}$/i.test(value);
+  if (name.startsWith("PADDLE_PRICE_")) return /^pri_[a-z0-9]{20,40}$/i.test(value);
+  if (name === "PADDLE_ENVIRONMENT") return ["sandbox", "production"].includes(value);
+  if (name === "NEON_AI_GATEWAY_BASE_URL" || name === "AWS_ENDPOINT_URL_S3") {
+    try { return new URL(value).protocol === "https:"; } catch { return false; }
+  }
+  return true;
+}
+
 const providers = [
   {
     key: "ai_runtime",
@@ -63,7 +75,7 @@ export async function GET() {
     if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
     return {
       providers: providers.map((provider) => {
-        const missing = provider.env.filter((name) => !process.env[name]?.trim());
+        const missing = provider.env.filter((name) => !configured(name));
         return {
           key: provider.key,
           name: provider.name,
