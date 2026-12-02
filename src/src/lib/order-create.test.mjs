@@ -24,9 +24,13 @@ function makeClient(options = {}) {
       if (query.includes("from public.contacts")) {
         return { rows: options.contact === false ? [] : [{ id: contactId }] };
       }
-      if (query.includes("select id,name,sku,price_minor,currency from public.products")) {
+      if (query.includes("from public.products")) {
         return { rows: products };
       }
+      if (query.includes("update public.products set stock_quantity")) {
+        return { rows: [{ stock_quantity: 3 }] };
+      }
+      if (query.includes("insert into public.inventory_movements")) return { rows: [] };
       if (query.includes("insert into public.orders")) {
         return { rows: [{ id: orderId, order_number: params[2], total_minor: params[6] }] };
       }
@@ -150,4 +154,29 @@ test("AI employee order creation rejects an agent outside the workspace", async 
     }, agentId),
     /AI employee not found in this workspace/,
   );
+});
+
+test("tracked products reserve stock and append an idempotent order movement", async () => {
+  const { client, calls } = makeClient({
+    products: [{ id: productA, name: "Tracked item", sku: "TRK-1", price_minor: "1000", currency: "USD", stock_quantity: 5, track_inventory: true }],
+  });
+  await createOrder(client, workspace, { contact_id: contactId, items: [{ product_id: productA, quantity: 2 }] });
+  const stockUpdate = calls.find((call) => call.query.includes("update public.products set stock_quantity"));
+  const movement = calls.find((call) => call.query.includes("insert into public.inventory_movements"));
+  assert.ok(stockUpdate);
+  assert.equal(stockUpdate.params[2], 2);
+  assert.ok(movement);
+  assert.equal(movement.params[2], -2);
+  assert.match(movement.params[4], /:reserve$/);
+});
+
+test("tracked products reject orders that exceed available stock before creating an order", async () => {
+  const { client, calls } = makeClient({
+    products: [{ id: productA, name: "Limited item", sku: "LIMIT-1", price_minor: "1000", currency: "USD", stock_quantity: 1, track_inventory: true }],
+  });
+  await assert.rejects(
+    () => createOrder(client, workspace, { contact_id: contactId, items: [{ product_id: productA, quantity: 2 }] }),
+    /Not enough stock is available/,
+  );
+  assert.equal(calls.some((call) => call.query.includes("insert into public.orders")), false);
 });
