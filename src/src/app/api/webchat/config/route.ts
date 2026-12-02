@@ -64,7 +64,10 @@ export async function POST(request: Request) {
   } catch { return Response.json({ error: "Invalid JSON body." }, { status: 400, headers }); }
 
   const agentId = typeof body?.agent_id === "string" ? body.agent_id : "";
-  const origins = normalizeOrigins(body?.allowed_origins);
+  let platformOrigin = "";
+  try { platformOrigin = new URL(request.url).origin; } catch { return Response.json({ error: "Invalid platform origin." }, { status: 400, headers }); }
+  const submittedOrigins = Array.isArray(body?.allowed_origins) ? [...body.allowed_origins, platformOrigin] : body?.allowed_origins;
+  const origins = normalizeOrigins(submittedOrigins);
   const displayName = typeof body?.display_name === "string" ? body.display_name.trim() : "Support";
   const welcome = typeof body?.welcome_message === "string" ? body.welcome_message.trim() : "Hi! How can we help?";
   const color = typeof body?.accent_color === "string" ? body.accent_color : "#315b4c";
