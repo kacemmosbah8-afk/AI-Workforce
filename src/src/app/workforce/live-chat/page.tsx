@@ -27,7 +27,7 @@ export default function LiveChatPage() {
   const [notice,setNotice]=useState("");
   const [copied,setCopied]=useState(false);
 
-  const activeAgents=useMemo(()=>agents.filter(a=>a.status==="active"),[agents]);
+  const activeAgents=useMemo(()=>agents.filter(a=>a.status!=="archived"),[agents]);
   const embedCode=publicKey && typeof window!=="undefined"
     ? '<script src="'+window.location.origin+'/webchat.js" data-key="'+publicKey+'" defer></script>'
     : "";
@@ -134,7 +134,7 @@ export default function LiveChatPage() {
             <form className="live-chat-card" onSubmit={save}>
               <div className="live-chat-card-head"><div><span className="eyebrow">01 · EMPLOYEE & EXPERIENCE</span><h2>Set up your chat assistant</h2><p>Choose which employee handles website conversations and how the chat appears.</p></div></div>
               <div className="live-chat-form-grid">
-                <label className="wide">AI employee<select required value={agentId} onChange={e=>setAgentId(e.target.value)}><option value="">Choose an active employee</option>{activeAgents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.agent_type.replaceAll("_"," ")}</option>)}</select><small>Only active employees can be connected. Your employee’s knowledge and enabled tools are used automatically.</small></label>
+                <label className="wide">AI employee<select required value={agentId} onChange={e=>setAgentId(e.target.value)}><option value="">Choose an active employee</option>{activeAgents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.agent_type.replaceAll("_"," ")} · {a.status}</option>)}</select><small>You can configure this channel while an employee is still being prepared. Publishing becomes available after it passes readiness and is active.</small></label>
                 <label>Chat name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={60} required/></label>
                 <label>Language<select value={locale} onChange={e=>setLocale(e.target.value)}><option value="auto">Automatic</option><option value="en">English</option><option value="ar">Arabic</option><option value="fr">French</option></select></label>
                 <label className="wide">Welcome message<textarea rows={2} value={welcome} onChange={e=>setWelcome(e.target.value)} maxLength={500} required/></label>
