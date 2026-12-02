@@ -19,6 +19,7 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     END $$;`);
     await client.query(`
       CREATE TABLE public.workspaces(id uuid PRIMARY KEY, owner_user_id uuid);
+      CREATE TABLE public.profiles(id uuid PRIMARY KEY, full_name text, email text);
       CREATE TABLE public.workspace_members(
         id uuid PRIMARY KEY, workspace_id uuid NOT NULL, user_id uuid NOT NULL,
         role text NOT NULL, status text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
@@ -64,6 +65,8 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     await client.query(second);
     const third = await readFile(new URL("../../migrations/20261215_webchat_reply_queue.sql", import.meta.url), "utf8");
     await client.query(third);
+    const fourth = await readFile(new URL("../../migrations/20261216_conversation_internal_notes.sql", import.meta.url), "utf8");
+    await client.query(fourth);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const otherWorkspace = "10000000-0000-4000-8000-000000000002";
@@ -71,6 +74,7 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     const agent = "20000000-0000-4000-8000-000000000001";
     const account = "30000000-0000-4000-8000-000000000001";
     await client.query("INSERT INTO public.workspaces(id) VALUES($1),($2)", [workspace, otherWorkspace]);
+    await client.query("INSERT INTO public.profiles(id,full_name,email) VALUES($1,'Workspace Owner','owner@example.test')", [owner]);
     await client.query("INSERT INTO public.workspace_members(id,workspace_id,user_id,role,status) VALUES(gen_random_uuid(),$1,$2,'owner','active')", [workspace,owner]);
     await client.query("INSERT INTO public.agents(id,workspace_id) VALUES($1,$2)", [agent, workspace]);
     await client.query("INSERT INTO public.channel_accounts(id,workspace_id,channel,external_account_id) VALUES($1,$2,'webchat','webchat:test')", [account, workspace]);
@@ -194,6 +198,33 @@ test("hosted Live Chat enforces tenant boundaries, rate limits, idempotency and 
     const otherQueue=await client.query("select count(*)::int as count from public.webchat_reply_queue");
     assert.equal(otherQueue.rows[0].count,0);
     await client.query("COMMIT");
+
+    await client.query("BEGIN");
+    await client.query("SET LOCAL ROLE aiw_app");
+    await client.query("select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",[workspace,owner]);
+    const privateNote=await client.query(
+      "insert into public.conversation_internal_notes(workspace_id,conversation_id,author_user_id,content) values($1,$2,$3,$4) returning id,content",
+      [workspace,conversation,owner,"Customer requested a callback tomorrow."],
+    );
+    assert.equal(privateNote.rows.length,1);
+    assert.equal((await client.query("select count(*)::int as count from public.conversation_internal_notes")).rows[0].count,1);
+    await client.query("select set_config('app.user_id',$1,true)",["11000000-0000-4000-8000-000000000099"]);
+    assert.equal((await client.query("select count(*)::int as count from public.conversation_internal_notes")).rows[0].count,0);
+    await assert.rejects(
+      () => client.query(
+        "insert into public.conversation_internal_notes(workspace_id,conversation_id,author_user_id,content) values($1,$2,$3,$4)",
+        [workspace,conversation,owner,"Attempted cross-user note"],
+      ),
+      (error) => error.code === "42501",
+    );
+    await client.query("ROLLBACK");
+
+    const noteSecurity=await client.query(`
+      select rowsecurity,forcerowsecurity from pg_tables
+       where schemaname='public' and tablename='conversation_internal_notes'
+    `);
+    assert.deepEqual(noteSecurity.rows[0],{rowsecurity:true,forcerowsecurity:true});
+    assert.equal(await client.query("select has_table_privilege('aiw_app','public.conversation_internal_notes','DELETE') as can_delete").then(r=>r.rows[0].can_delete),false);
 
     const duplicate = await client.query(
       "select * from public.append_public_webchat_message($1,$2,$3,$4,$5)",
