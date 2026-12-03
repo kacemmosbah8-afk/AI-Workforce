@@ -120,6 +120,52 @@ test("compound requests use read-only specialists, share bounded context and syn
 });
 
 
+test("a single specialist remains read-only and the supervisor writes the customer-facing reply", async () => {
+  const client = makeClient();
+  const originalFetch = globalThis.fetch;
+  const previousToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
+  const requests = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    const system = body.messages[0].content;
+    if (system.includes("read-only specialist consultant")) {
+      assert.match(system, /support aspect/);
+      assert.equal(body.tools, undefined);
+      return jsonResponse({ choices: [{ message: { content: "Read-only support findings." } }] });
+    }
+    assert.match(system, /Read-only support findings/);
+    return jsonResponse({ choices: [{ message: { content: "Supervisor-owned reply." } }] });
+  };
+  const persistedPlan = {
+    version: 1,
+    status: "ready",
+    maxSteps: 3,
+    steps: [{ intent: "support", agentId: "support", sequence: 1 }],
+    fallbackAgentId: "supervisor",
+  };
+  try {
+    const reply = await makeOrchestratedReply(
+      client, workspaceId, "supervisor",
+      "I need help with a refund",
+      "message-single-specialist", "conversation-single-specialist", "contact-single-specialist",
+      persistedPlan,
+    );
+    assert.equal(reply, "Supervisor-owned reply.");
+    assert.equal(requests.length, 2);
+    assert.ok(client.statements.some((item) => item.sql.includes("insert into public.agent_orchestration_runs")));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN;
+    else process.env.NEON_AI_GATEWAY_TOKEN = previousToken;
+    if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL;
+    else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
+  }
+});
+
 test("durable retries honor the validated delegation plan persisted at enqueue time", async () => {
   const client = makeClient();
   const originalFetch = globalThis.fetch;
