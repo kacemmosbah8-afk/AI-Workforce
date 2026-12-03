@@ -74,7 +74,7 @@ export default function SettingsPage() {
               <div className="settings-meta-grid"><div><span>Workspace ID</span><code>{workspace?.id}</code></div><div><span>Workspace slug</span><code>{workspace?.slug}</code></div><div><span>Your role</span><strong>{workspace?.role}</strong></div><div><span>Current plan</span><strong>{workspace?.plan_key}</strong></div></div>
               <div className="settings-save-row">{workspace?.role === "owner" || workspace?.role === "admin" ? <button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save workspace settings"}</button> : <span className="settings-readonly">Only workspace owners and admins can edit these settings.</span>}</div>
             </form>
-            <div className="settings-links-grid">
+            <div className="settings-links-grid">\n              <a href="/workforce/team"><span>♙</span><div><b>Team members</b><small>View active workspace members and roles.</small></div><em>↗</em></a>
               <a href="/workforce/integrations"><span>◉</span><div><b>Integrations</b><small>Connect WhatsApp and voice services.</small></div><em>↗</em></a>
               <a href="/workforce/billing"><span>◇</span><div><b>Plan & billing</b><small>View plan limits, usage and subscription status.</small></div><em>↗</em></a>
               <a href="/workforce/automations"><span>⌘</span><div><b>Automation controls</b><small>Manage workflow access and execution.</small></div><em>↗</em></a>
