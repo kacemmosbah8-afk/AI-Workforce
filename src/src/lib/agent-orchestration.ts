@@ -32,8 +32,11 @@ function normalize(value: string) {
 function containsTerm(message: string, term: string) {
   const normalizedTerm = normalize(term);
   if (normalizedTerm.includes(" ")) return message.includes(normalizedTerm);
-  const words = new Set(message.match(/[\p{L}\p{N}]+/gu) || []);
-  return words.has(normalizedTerm);
+  const words = message.match(/[\\p{L}\\p{N}]+/gu) || [];
+  // Match Arabic definite-article forms (السعر/الفاتورة) to dictionary terms
+  // without allowing broad substring matches.
+  return words.some((word) => word === normalizedTerm ||
+    (word.startsWith("ال") && word.length > 3 && word.slice(2) === normalizedTerm));
 }
 
 /**
