@@ -6,6 +6,7 @@ const headers = { "Cache-Control": "private, no-store" };
 function configured(name: string) {
   const value = process.env[name]?.trim() || "";
   if (!value) return false;
+  if (name === "NEON_AI_GATEWAY_CREDITS_READY" || name === "AI_GATEWAY_BILLING_READY") return value.toLowerCase() === "true";
   if (name === "APP_ENCRYPTION_KEY") return /^[a-f0-9]{64}$/i.test(value);
   if (name.startsWith("PADDLE_PRICE_")) return /^pri_[a-z0-9]{20,40}$/i.test(value);
   if (name === "PADDLE_ENVIRONMENT") return ["sandbox", "production"].includes(value);
