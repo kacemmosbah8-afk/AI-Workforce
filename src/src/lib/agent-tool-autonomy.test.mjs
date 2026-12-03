@@ -174,3 +174,85 @@ test("failed adapters throw so the caller can roll back its surrounding transact
     /failed execution/,
   );
 });
+
+
+test("automatic tool failures roll back to the savepoint and hide internal errors from the model", async () => {
+  const { makeReply } = await import("./agent-runtime.ts");
+  const originalFetch = globalThis.fetch;
+  const previousToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
+  const requests = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    if (requests.length === 1) {
+      return new Response(JSON.stringify({
+        choices: [{ message: {
+          content: "I will create that task.",
+          tool_calls: [{ id: "call-task-fail", type: "function", function: {
+            name: "tasks_create", arguments: JSON.stringify({ title: "Call customer" }),
+          } }],
+        } }],
+        usage: { total_tokens: 30 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    const toolMessage = body.messages.find((message) => message.role === "tool");
+    const result = JSON.parse(toolMessage.content);
+    assert.equal(result.status, "failed");
+    assert.match(result.message, /rolled back/);
+    assert.doesNotMatch(result.message, /sensitive internal SQL details/);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: "لم يكتمل إنشاء المهمة. سأحوّلك إلى أحد أعضاء الفريق." } }],
+      usage: { total_tokens: 18 },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const statements = [];
+  let inTransaction = false;
+  const client = {
+    async query(sql, values = []) {
+      const statement = String(sql);
+      if (statement === "BEGIN") inTransaction = true;
+      if (statement === "COMMIT" || statement === "ROLLBACK") inTransaction = false;
+      if (statement.startsWith("SAVEPOINT") && !inTransaction) throw new Error("SAVEPOINT requires an active transaction");
+      statements.push({ sql: statement, values });
+      if (statement.includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 100, ai_tokens_per_month: 100000 } }] };
+      if (statement.includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
+      if (statement.includes("insert into public.usage_records")) return { rows: [] };
+      if (statement.includes("from public.agents a")) return { rows: [{
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Ada", role: "operations",
+        instructions: "You are a helpful employee with clear action rules.", language: "Arabic",
+        tone: "professional", goal: "Support customers", settings: {}, version_number: 1,
+        version_instructions: "You are a helpful employee.", model_name: "gpt-5-mini",
+        temperature: 0.4, max_output_tokens: 500, knowledge_sources: 0,
+      }] };
+      if (statement.includes("from public.agent_knowledge_chunks c")) return { rows: [] };
+      if (statement.includes("select tool_key,config from public.agent_tools")) return { rows: [{ tool_key: "tasks.create", config: { execution_mode: "automatic" } }] };
+      if (statement.includes("select name,phone,email from public.contacts")) return { rows: [{ name: "Ada", phone: null, email: null }] };
+      if (statement.includes("current_setting('app.user_id'")) return { rows: [{ user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] };
+      if (statement.includes("insert into public.business_tasks")) throw new Error("sensitive internal SQL details must not reach the model");
+      return { rows: [] };
+    },
+  };
+  try {
+    await client.query("BEGIN");
+    const reply = await makeReply(
+      client,
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "أنشئ مهمة للاتصال بالعميل",
+      "wamid.auto-task-fail",
+      "conversation-fail",
+      "contact-fail",
+    );
+    await client.query("COMMIT");
+    assert.match(reply, /لم يكتمل إنشاء المهمة/);
+    assert.ok(statements.some((item) => item.sql === "rollback to savepoint aiw_auto_tool_action"));
+    assert.ok(statements.some((item) => item.sql === "release savepoint aiw_auto_tool_action"));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN; else process.env.NEON_AI_GATEWAY_TOKEN = previousToken;
+    if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL; else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
+  }
+});
