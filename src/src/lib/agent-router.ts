@@ -26,6 +26,8 @@ function countMatches(text: string, terms: string[]): number {
 }
 
 export function classifyAgentIntent(message: string): string | null {
+  const normalized = normalize(message);
+  if (["refund", "return", "complaint", "cancel", "استرجاع", "إرجاع", "شكوى", "إلغاء"].some((term) => normalized.includes(normalize(term)))) return "support";
   const ranked = Object.entries(INTENTS).map(([intent, terms]) => ({ intent, score: countMatches(message, terms) }))
     .sort((a, b) => b.score - a.score);
   return ranked[0]?.score > 0 && ranked[0].score > (ranked[1]?.score || 0) ? ranked[0].intent : null;
@@ -52,7 +54,7 @@ export async function resolveWorkspaceAgent(client: any, workspaceId: string, fa
   const result = await client.query(
     `select id,name,role,goal from public.agents
       where workspace_id=$1 and status='active' and deleted_at is null
-      order by created_at asc limit 50`,
+      order by id asc limit 50`,
     [workspaceId],
   );
   return routeToSpecialist(message, result.rows, fallbackAgentId);
