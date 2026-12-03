@@ -9,8 +9,8 @@ type RuntimeClient = {
   query(sql: string, values?: unknown[]): Promise<{ rows: Array<Record<string, any>> }>;
 };
 
-const ORCHESTRATION_BUDGET_MS = 45_000;
-const SUPERVISOR_RESERVE_MS = 20_000;
+const ORCHESTRATION_BUDGET_MS = 35_000;
+const SUPERVISOR_RESERVE_MS = 15_000;
 
 type GatewayResponse = {
   choices?: Array<{ message?: { content?: string | null } }>;
