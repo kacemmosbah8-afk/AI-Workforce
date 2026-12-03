@@ -105,7 +105,7 @@ test("compound requests use read-only specialists, share bounded context and syn
       item.values[0] === workspaceId,
     ));
     assert.equal(client.statements.some((item) =>
-      /insert into public\\.(orders|business_tasks|appointments|agent_tool_approvals)/i.test(item.sql),
+      /insert into public\.(orders|business_tasks|appointments|agent_tool_approvals)/i.test(item.sql),
     ), false, "read-only specialists and this supervisor response must not create business actions");
   } finally {
     globalThis.fetch = originalFetch;
