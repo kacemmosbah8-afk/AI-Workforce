@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluateWorkflowCondition, executeWorkflowSteps } from "./workflow-executor.ts";
+import { evaluateWorkflowCondition, executeWorkflowSteps, safeWorkflowError } from "./workflow-executor.ts";
 
 test("workflow executor creates tenant-scoped business tasks", async () => {
   const calls = [];
@@ -189,4 +189,12 @@ test("workflow executor refuses cross-workspace CRM contacts and invalid deal st
   await assert.rejects(() => executeWorkflowSteps(client, "workspace-1", [step]), /not found in this workspace/);
   await assert.rejects(() => executeWorkflowSteps(client, "workspace-1", [{ ...step, stage: "closed" }]), /Invalid CRM deal workflow step/);
   assert.equal(inserts, 0);
+});
+
+
+test("workflow diagnostics preserve approved user-safe errors and redact database internals", () => {
+  assert.equal(safeWorkflowError(new Error("Appointment conflicts with an existing booking.")), "Appointment conflicts with an existing booking.");
+  assert.equal(safeWorkflowError(new Error('duplicate key value violates unique constraint "crm_deals_pkey"')), "An action failed. Check the workflow configuration and try again.");
+  assert.equal(safeWorkflowError(new Error("permission denied for table crm_deals")), "An action failed. Check the workflow configuration and try again.");
+  assert.equal(safeWorkflowError(new Error("provider token=secret-value")), "An action failed. Check the workflow configuration and try again.");
 });
