@@ -1,6 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { assertPlanFeature, assertPlanLimit, PlanLimitError, recordUsage } from "@/lib/usage";
-import { executeWorkflowSteps } from "@/lib/workflow-executor";
+import { executeWorkflowSteps, safeWorkflowError } from "@/lib/workflow-executor";
 import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
@@ -70,7 +70,7 @@ export async function POST(
     } catch (error: any) {
       await client.query("ROLLBACK TO SAVEPOINT workflow_actions");
       await client.query("RELEASE SAVEPOINT workflow_actions");
-      const message = String(error?.message || "Workflow failed").slice(0, 1000);
+      const message = safeWorkflowError(error);
       await client.query(
         "update workflow_runs set status='failed',error=$3,output='[]'::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
         [workspaceId, run.id, message]
