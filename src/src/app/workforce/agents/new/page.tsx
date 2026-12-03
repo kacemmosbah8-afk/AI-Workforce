@@ -3,6 +3,23 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+async function readJsonResponse(response: Response): Promise<Record<string, any>> {
+  const raw = await response.text();
+  if (!raw.trim()) {
+    throw new Error("The server returned an empty response (HTTP " + response.status + "). Please try again; if it persists, contact the workspace administrator.");
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("The server returned an invalid response.");
+    }
+    return parsed as Record<string, any>;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("The server returned")) throw error;
+    throw new Error("The server returned an unreadable response (HTTP " + response.status + "). Please try again.");
+  }
+}
+
 type Template = {
   id: string;
   name: string;
@@ -39,7 +56,7 @@ export default function NewAgentPage() {
     let active = true;
     fetch("/api/agent-templates")
       .then(async (response) => {
-        const data = await response.json();
+        const data = await readJsonResponse(response);
         if (!response.ok) throw new Error(data.error || "Could not load templates");
         if (active) {
           setTemplates(data.templates || []);
