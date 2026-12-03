@@ -118,7 +118,7 @@ export async function POST(request: Request) {
           // Claiming and retry state transitions are handled by tenant-safe database functions.
           // If another worker already owns the lease or the retry is not due, acknowledge safely.
           const processing = await processDueWhatsAppWebhookEvents(1, String(message.id));
-          queuedOrchestrationJobs += processing.processed;
+          queuedOrchestrationJobs += processing.claimed;
         }
       }
     }
