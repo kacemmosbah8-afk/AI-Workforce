@@ -1,5 +1,5 @@
-import { unseal } from "@/lib/crypto";
-import { assertPlanLimit, PlanLimitError, recordUsage } from "@/lib/usage";
+import { unseal } from "./crypto.ts";
+import { assertPlanLimit, PlanLimitError, recordUsage } from "./usage.ts";
 
 export async function sendText(client: any, workspaceId: string, conversationId: string, text: string) {
   const result = await client.query(
