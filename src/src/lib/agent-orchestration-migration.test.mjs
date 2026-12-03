@@ -118,6 +118,7 @@ test("orchestration trace migration enforces tenant scope, bounded results and i
     });
   } finally {
     await client.query("RESET ROLE").catch(() => undefined);
+    await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;").catch(() => undefined);
     client.release();
     await pool.end();
   }
