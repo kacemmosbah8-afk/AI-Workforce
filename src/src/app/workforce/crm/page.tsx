@@ -44,6 +44,8 @@ export default function CRMPage() {
   const [dealProbability, setDealProbability] = useState("10");
   const [dealCloseDate, setDealCloseDate] = useState("");
   const [dealOwnerId, setDealOwnerId] = useState("");
+  const [dealSource, setDealSource] = useState("");
+  const [dealNotes, setDealNotes] = useState("");
 
   const refresh = useCallback(async () => {
     const [contacts, deals, orders, tasks, appointments, team] = await Promise.all([
@@ -113,6 +115,7 @@ export default function CRMPage() {
           contact_id: dealContactId, title: dealTitle, amount: Number(dealAmount),
           currency: dealCurrency, stage: dealStage, probability: Number(dealProbability),
           expected_close_date: dealCloseDate || null, owner_user_id: dealOwnerId || null,
+          source: dealSource, notes: dealNotes,
         }),
       });
       const result = await response.json();
@@ -120,6 +123,7 @@ export default function CRMPage() {
       setNotice("Opportunity added to your sales pipeline.");
       setDealTitle(""); setDealContactId(""); setDealAmount("0"); setDealCurrency("USD");
       setDealStage("lead"); setDealProbability("10"); setDealCloseDate(""); setDealOwnerId("");
+      setDealSource(""); setDealNotes("");
       setShowCreateDeal(false);
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create deal."); }
@@ -216,6 +220,8 @@ export default function CRMPage() {
             <input value={dealProbability} onChange={(event) => setDealProbability(event.target.value)} type="number" min="0" max="100" step="1" placeholder="Probability %"/>
             <input value={dealCloseDate} onChange={(event) => setDealCloseDate(event.target.value)} type="date" aria-label="Expected close date"/>
             <select value={dealOwnerId} onChange={(event) => setDealOwnerId(event.target.value)}><option value="">Unassigned owner</option>{members.map((member: any) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email}</option>)}</select>
+            <input value={dealSource} onChange={(event) => setDealSource(event.target.value)} placeholder="Lead source (optional)" maxLength={120}/>
+            <textarea value={dealNotes} onChange={(event) => setDealNotes(event.target.value)} placeholder="Deal notes (optional)" rows={2} maxLength={5000}/>
             <button className="primary-button" disabled={saving || !data.contacts.length}>{saving ? "Saving…" : "Create opportunity"}</button>
             <button type="button" className="cancel-button" onClick={() => setShowCreateDeal(false)}>Cancel</button>
           </form>}
