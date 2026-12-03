@@ -39,7 +39,7 @@ const emptyStep = (id: number, type: WorkflowStepDraft["type"], timezone = "UTC"
 });
 
 export default function AutomationsPage() {
-  const [data, setData] = useState<any>({ workflows: [], runs: [] });
+  const [data, setData] = useState<any>({ workflows: [], runs: [], contacts: [] });
   const [loading, setLoading] = useState(true);
   const [showBuilder, setShowBuilder] = useState(false);
   const [name, setName] = useState("New business workflow");
@@ -219,7 +219,7 @@ export default function AutomationsPage() {
                     <input aria-label={`Task ${index + 1} title`} value={step.title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} maxLength={160} required/>
                     <select aria-label={`Task ${index + 1} priority`} value={step.priority} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, priority: event.target.value } : item))}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select>
                   </> : step.type === "create_deal" ? <div className="automation-schedule-fields">
-                    <input aria-label="Customer contact ID" placeholder="Existing CRM contact ID (UUID)" value={step.contact_id} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, contact_id: event.target.value } : item))} required/>
+                    <select aria-label="CRM contact" value={step.contact_id} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, contact_id: event.target.value } : item))} required><option value="">Choose a customer from CRM</option>{(data.contacts || []).map((contact: any) => <option key={contact.id} value={contact.id}>{contact.name}{contact.phone ? ` · ${contact.phone}` : ""}{contact.email ? ` · ${contact.email}` : ""}</option>)}</select>{!data.contacts?.length && <small>No CRM contacts yet. <a href="/workforce/crm">Add a contact</a> first.</small>}
                     <input aria-label="Opportunity title" placeholder="Opportunity name" value={step.deal_title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_title: event.target.value } : item))} maxLength={200} required/>
                     <input aria-label="Expected deal amount" type="number" min="0" step="0.01" value={step.deal_amount} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_amount: event.target.value } : item))}/>
                     <select aria-label="Deal currency" value={step.deal_currency} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_currency: event.target.value } : item))}><option value="USD">USD</option><option value="EUR">EUR</option><option value="DZD">DZD</option><option value="SAR">SAR</option><option value="GBP">GBP</option></select>
