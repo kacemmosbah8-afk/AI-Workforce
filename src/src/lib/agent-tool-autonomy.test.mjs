@@ -24,6 +24,36 @@ test("automatic dispatch only runs allowlisted tools with an injected server ada
   assert.equal(executions, 1);
 });
 
+test("CRM deal creation runs automatically only when explicitly enabled with a trusted adapter", async () => {
+  const { dispatchAgentTool } = await import("./agent-tool-adapters.ts");
+  let executions = 0;
+  const result = await dispatchAgentTool("crm.deal.create", {
+    contact_id: "123e4567-e89b-42d3-a456-426614174000",
+    title: "Annual subscription",
+    amount: 1250,
+    currency: "USD",
+    stage: "qualified",
+  }, {
+    workspaceId: "workspace-a",
+    agentId: "agent-a",
+    enabledTools: ["crm.deal.create"],
+    mode: "automatic",
+  }, {
+    "crm.deal.create": {
+      key: "crm.deal.create",
+      async execute(input, context) {
+        executions += 1;
+        assert.equal(context.workspaceId, "workspace-a");
+        assert.equal(input.title, "Annual subscription");
+        return { status: "succeeded", data: { id: "deal-1" } };
+      },
+    },
+  });
+  assert.equal(result.mode, "automatic");
+  assert.equal(result.status, "executed");
+  assert.equal(executions, 1);
+});
+
 test("automatic dispatch keeps high-impact order creation approval-only", async () => {
   const { dispatchAgentTool } = await import("./agent-tool-adapters.ts");
   let executions = 0;
