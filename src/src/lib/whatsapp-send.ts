@@ -1,7 +1,12 @@
 import { unseal } from "./crypto.ts";
 import { assertPlanLimit, PlanLimitError, recordUsage } from "./usage.ts";
 
-export async function sendText(client: any, workspaceId: string, conversationId: string, text: string) {
+type WhatsAppSendResult =
+  | { ok: true; retryable: false; id: string; error_code: null; plan_limit_reached: false }
+  | { ok: false; retryable: boolean; ambiguous?: boolean; id: null; error_code: number | null; plan_limit_reached?: boolean }
+  | null;
+
+export async function sendText(client: any, workspaceId: string, conversationId: string, text: string): Promise<WhatsAppSendResult> {
   const result = await client.query(
     `select co.agent_id,ca.external_account_id,ct.phone,
             cc.encrypted_access_token,cc.iv,cc.auth_tag
