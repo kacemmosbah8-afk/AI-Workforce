@@ -1,5 +1,5 @@
 import { tenant } from "@/lib/tenant";
-import { createPaddleTransaction, getPaddleConfig, getPaddlePriceId, type PaddlePlanKey } from "@/lib/paddle";
+import { createPaddleTransaction, getPaddleConfig, getPaddlePrice, getPaddlePriceId, isCardRequiredFreeTrialPrice, type PaddleBillingInterval, type PaddlePlanKey } from "@/lib/paddle";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,16 +30,27 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON body." }, { status: 400, headers });
   }
   if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some((key) => key !== "plan_key") ||
-      typeof body.plan_key !== "string" || !allowedPlans.has(body.plan_key as PaddlePlanKey)) {
-    return Response.json({ error: "Choose a supported paid plan." }, { status: 400, headers });
+      Object.keys(body).some((key) => !["plan_key", "billing_interval"].includes(key)) ||
+      typeof body.plan_key !== "string" || !allowedPlans.has(body.plan_key as PaddlePlanKey) ||
+      (body.billing_interval !== undefined && !["month", "year"].includes(body.billing_interval))) {
+    return Response.json({ error: "Choose a supported plan and billing interval." }, { status: 400, headers });
   }
 
   const planKey = body.plan_key as PaddlePlanKey;
+  const billingInterval = (body.billing_interval || "month") as PaddleBillingInterval;
   const config = getPaddleConfig();
-  const priceId = getPaddlePriceId(planKey);
+  const priceId = getPaddlePriceId(planKey, billingInterval);
   if (!config.apiKey || !config.clientToken || !config.webhookSecret || !priceId) {
-    return Response.json({ error: "Paid checkout is not configured for this plan yet." }, { status: 503, headers });
+    return Response.json({ error: "Paid checkout is not configured for this plan and billing interval yet." }, { status: 503, headers });
+  }
+  let verifiedPrice;
+  try {
+    verifiedPrice = await getPaddlePrice(priceId);
+  } catch {
+    return Response.json({ error: "The selected Paddle price could not be verified." }, { status: 503, headers });
+  }
+  if (!isCardRequiredFreeTrialPrice(verifiedPrice, billingInterval)) {
+    return Response.json({ error: "This plan is not configured for the required seven-day card-required free trial." }, { status: 409, headers });
   }
 
   const account = await tenant(async (client, workspaceId) => {
@@ -78,11 +89,11 @@ export async function POST(request: Request) {
       [workspaceId],
     );
     const reservation = await client.query(
-      `insert into public.billing_checkout_attempts(workspace_id,plan_key,status,expires_at)
-       values($1,$2,'creating',now()+interval '15 minutes')
+      `insert into public.billing_checkout_attempts(workspace_id,plan_key,billing_interval,status,expires_at)
+       values($1,$2,$3,'creating',now()+interval '15 minutes')
        on conflict (workspace_id) where status in ('creating','ready') do nothing
        returning id`,
-      [workspaceId, planKey],
+      [workspaceId, planKey, billingInterval],
     );
     if (!reservation.rows[0]) return { checkout_in_progress: true as const };
     return {
@@ -106,6 +117,7 @@ export async function POST(request: Request) {
       workspace_id: account.workspace_id,
       owner_user_id: account.owner_user_id,
       plan_key: planKey,
+      billing_interval: billingInterval,
     });
   } catch {
     await tenant(async (client, workspaceId) => {
