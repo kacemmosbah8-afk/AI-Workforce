@@ -22,7 +22,7 @@ function normalize(value: string): string {
 
 function countMatches(text: string, terms: string[]): number {
   const normalized = normalize(text);
-  const words = new Set(normalized.match(/[\\p{L}\\p{N}]+/gu) || []);
+  const words = new Set(normalized.match(/[\p{L}\p{N}]+/gu) || []);
   return terms.reduce((score, term) => {
     const normalizedTerm = normalize(term);
     // Match complete words for single-token terms; preserve exact phrase matching
