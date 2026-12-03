@@ -84,9 +84,14 @@ test("AI employee can complete explicitly authorized internal tasks without an o
     }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   const statements = [];
+  let inTransaction = false;
   const client = {
     async query(sql, values = []) {
       const statement = String(sql);
+      if (statement === "BEGIN") inTransaction = true;
+      if (statement === "COMMIT" || statement === "ROLLBACK") inTransaction = false;
+      if (statement.startsWith("SAVEPOINT") && !inTransaction) throw new Error("SAVEPOINT requires an active transaction");
+      if (statement.includes("pg_advisory_xact_lock") && !inTransaction) throw new Error("transaction advisory lock requires an active transaction");
       statements.push({ sql: statement, values });
       if (statement.includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 100, ai_tokens_per_month: 100000 } }] };
       if (statement.includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
@@ -107,6 +112,7 @@ test("AI employee can complete explicitly authorized internal tasks without an o
     },
   };
   try {
+    await client.query("BEGIN");
     const reply = await makeReply(
       client,
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -116,6 +122,7 @@ test("AI employee can complete explicitly authorized internal tasks without an o
       "conversation-1",
       "contact-1",
     );
+    await client.query("COMMIT");
     assert.equal(reply, "تم إنشاء المهمة بنجاح.");
     assert.equal(requests.length, 2, "the model should receive the real tool result before replying");
     assert.ok(requests[1].messages.some((message) => message.role === "tool" && message.tool_call_id === "call-task-1"));
