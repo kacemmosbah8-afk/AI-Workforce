@@ -117,8 +117,10 @@ export async function POST(request: Request) {
       const forbiddenPath = field.split(".").some((part: string) => ["__proto__","prototype","constructor"].includes(part));
       const scalar = step.value === undefined || step.value === null ||
         ["string","number","boolean"].includes(typeof step.value);
+      const numericOperator = ["greater_than","greater_or_equal","less_than","less_or_equal"].includes(operator);
       if (!field || field.length > 160 || !/^[a-zA-Z0-9_.]+$/.test(field) || forbiddenPath ||
           !operators.has(operator) || !scalar ||
+          (numericOperator && (typeof step.value !== "number" || !Number.isFinite(step.value))) ||
           (typeof step.value === "string" && step.value.length > 2000) ||
           (typeof step.value === "number" && !Number.isFinite(step.value))) {
         return Response.json({ error: "Condition steps need a safe field path, supported operator and scalar value." }, { status: 400, headers });
@@ -131,12 +133,14 @@ export async function POST(request: Request) {
           if (!action || typeof action !== "object" || Array.isArray(action) || action.type !== "create_task") return null;
           const title = typeof action.title === "string" ? action.title.trim() : "";
           const priority = action.priority || "normal";
-          if (!title || title.length > 160 || !priorities.has(priority)) return null;
+          const dueAt = action.due_at || null;
+          if (!title || title.length > 160 || !priorities.has(priority) ||
+              (dueAt && (typeof dueAt !== "string" || !Number.isFinite(Date.parse(dueAt))))) return null;
           result.push({
             type: "create_task", title,
             description: String(action.description || "").slice(0, 2000),
             priority,
-            due_at: action.due_at || null,
+            due_at: dueAt,
           });
         }
         return result;
