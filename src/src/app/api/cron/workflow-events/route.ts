@@ -27,7 +27,18 @@ export async function GET(request: Request) {
     );
 
     for (const item of claimed.rows) {
-      await client.query("select set_config('app.workspace_id',$1,true)", [item.workspace_id]);
+      const actor = await client.query(
+        `select user_id::text as user_id from public.workspace_members
+          where workspace_id=$1 and status='active'
+          order by case role when 'owner' then 0 when 'admin' then 1 else 2 end, created_at
+          limit 1`,
+        [item.workspace_id],
+      );
+      if (!actor.rows[0]?.user_id) throw new Error("Event workflow workspace has no active member.");
+      await client.query(
+        "select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",
+        [item.workspace_id, actor.rows[0].user_id],
+      );
       const eventResult = await client.query(
         "select id,event_type,payload,attempts from public.workflow_event_queue where workspace_id=$1 and id=$2 for update",
         [item.workspace_id, item.event_id],
