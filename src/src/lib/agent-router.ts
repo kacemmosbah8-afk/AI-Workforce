@@ -48,7 +48,7 @@ export function routeToSpecialist(message: string, agents: RoutableAgent[], fall
   return best.id;
 }
 
-export async function resolveWorkspaceAgent(client: { query: (sql: string, params: unknown[]) => Promise<{ rows: RoutableAgent[] }> }, workspaceId: string, fallbackAgentId: string, message: string): Promise<string> {
+export async function resolveWorkspaceAgent(client: any, workspaceId: string, fallbackAgentId: string, message: string): Promise<string> {
   const result = await client.query(
     `select id,name,role,goal from public.agents
       where workspace_id=$1 and status='active' and deleted_at is null
