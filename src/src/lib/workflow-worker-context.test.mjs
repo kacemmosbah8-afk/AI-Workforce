@@ -10,7 +10,7 @@ test("scheduled and event workflow workers establish an active tenant actor befo
   for (const source of [scheduled, events]) {
     assert.match(source, /from public\.workspace_members[\s\S]{0,220}status='active'/);
     assert.match(source, /set_config\('app\.workspace_id',[\s\S]{0,100}set_config\('app\.user_id'/);
-    assert.match(source, /No active member/);
+    assert.match(source, /no active member/i);
   }
   assert.match(scheduled, /order by case role when 'owner' then 0 when 'admin' then 1 else 2 end/);
   assert.match(events, /order by case role when 'owner' then 0 when 'admin' then 1 else 2 end/);
