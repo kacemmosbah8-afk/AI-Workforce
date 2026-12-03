@@ -2,6 +2,25 @@
 
 > Product contract and implementation north star. This document describes the intended complete product, not a claim that every capability is already implemented.
 
+## Launch decisions (owner-approved)
+
+These are the approved commercial defaults for the first public launch:
+
+- Target market: global from day one.
+- Primary plan and billing currency: USD.
+- Free trial: 7 days.
+- Billing cadence: monthly and annual subscriptions.
+- Launch product language: English.
+- Localization architecture: locale-aware from the start; Arabic and French can be added later without restructuring product data or UI.
+- Customer setup principle remains unchanged: customers sign up, choose a plan, and use the product; platform-owned provider credentials and infrastructure are configured by the platform owner.
+
+Implementation notes:
+- Keep prices and subscription amounts in integer minor units with an explicit ISO currency code; never assume every tenant uses the same currency for their own business records.
+- Model trial start/end, conversion, cancellation, expiration, grace periods, and entitlement enforcement explicitly.
+- Support UTC persistence and tenant-local display/timezone preferences for a global customer base.
+- Global availability is not a promise that every payment provider, channel, or country is supported; verify merchant-country eligibility, payout, tax, and provider coverage before enabling checkout in a market.
+- The trial card requirement, final plan prices, tax treatment, and supported merchant/payment-provider country remain launch decisions to validate before enabling live billing.
+
 ## Product vision
 
 AI Workforce is a multi-tenant SaaS platform that lets a company create, manage, supervise, and improve a coordinated team of AI employees. It is not a single chatbot. Each employee has a role, identity, instructions, knowledge, tools, channels, permissions, goals, and measurable outcomes.
@@ -54,7 +73,7 @@ Provider OAuth/embedded onboarding, credential vaulting, webhooks, public API ke
 - Input validation, rate limits, secret management, CSRF/origin protections where applicable.
 - Idempotency for provider webhooks and side-effecting operations.
 - Structured logs, audit events, tracing/correlation IDs, health checks, and actionable errors.
-- Accessibility, responsive layouts, localization (Arabic/English initially), timezone/currency/locale handling.
+- Accessibility, responsive layouts, English-first launch with locale-ready architecture for Arabic and French, timezone/currency/locale handling.
 - Automated unit, integration, authorization, tenant-isolation, and end-to-end tests.
 - Feature flags for incomplete or provider-dependent capabilities.
 - No production rollout until CI, migration review, staging runtime, and explicit release approval pass.
