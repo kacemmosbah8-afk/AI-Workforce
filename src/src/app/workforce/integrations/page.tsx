@@ -42,6 +42,8 @@ export default function IntegrationsPage() {
 
 
   const whatsapp = channels.filter((channel) => channel.channel === "whatsapp");
+  const instagram = channels.filter((channel) => channel.channel === "instagram");
+  const email = channels.filter((channel) => channel.channel === "email");
 
   return (
     <main className="app-shell">
@@ -74,6 +76,18 @@ export default function IntegrationsPage() {
               <span className="eyebrow">CUSTOMER MESSAGING</span><h2>WhatsApp Business</h2><p>Connect a business number through Meta Embedded Signup. Assign the number to an AI employee and handle customer conversations in the shared inbox.</p>
               <div className="integration-details">{whatsapp.length ? whatsapp.map((channel) => <div key={channel.id}><b>{channel.display_name || "WhatsApp Business"}</b><small>{channel.phone_number || channel.external_account_id}</small></div>) : <small>No WhatsApp business number connected.</small>}</div>
               <a className="primary-button" href="/whatsapp">{whatsapp.length ? "Manage WhatsApp" : "Connect WhatsApp"} ↗</a>
+            </article>
+            <article className="integration-card">
+              <div className="integration-card-head"><div className="integration-logo">◎</div><span className={instagram.length ? "integration-status connected" : "integration-status"}>{instagram.length ? "Connected" : "Platform setup required"}</span></div>
+              <span className="eyebrow">SOCIAL MESSAGING</span><h2>Instagram</h2><p>Receive Instagram professional-account messages in the shared Inbox. AI employees can prepare replies, while your team can take over conversations with the same handoff controls.</p>
+              <div className="integration-details">{instagram.length ? instagram.map((channel) => <div key={channel.id}><b>{channel.display_name || "Instagram account"}</b><small>{channel.external_account_id}</small></div>) : <small>Requires a platform-managed Meta app with Instagram messaging permissions, a connected professional account and webhook subscription.</small>}</div>
+              <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
+            </article>
+            <article className="integration-card">
+              <div className="integration-card-head"><div className="integration-logo">✉</div><span className={email.length ? "integration-status connected" : "integration-status"}>{email.length ? "Connected" : "Platform setup required"}</span></div>
+              <span className="eyebrow">CUSTOMER EMAIL</span><h2>Email</h2><p>Bring inbound customer email into the same conversation timeline and let AI employees draft replies. Outbound delivery uses the platform-managed verified sender domain.</p>
+              <div className="integration-details">{email.length ? email.map((channel) => <div key={channel.id}><b>{channel.display_name || channel.external_account_id}</b><small>{channel.external_account_id}</small></div>) : <small>Requires a verified Resend sending domain, inbound receiving domain, webhook secret and a platform-provisioned workspace address.</small>}</div>
+              <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
             </article>
             <article className="integration-card">
               <div className="integration-card-head"><div className="integration-logo voice-logo">◖</div><span className={retellConfigured ? "integration-status connected" : "integration-status"}>{retellConfigured ? "Platform key ready" : "Platform key missing"}</span></div>
