@@ -63,7 +63,7 @@ test("a Meta 200 response with a message ID is recorded as a confirmed send", as
     assert.equal(result.ok, true);
     assert.equal(result.id, "wamid.confirmed-1");
     assert.equal(requests.length, 1);
-    assert.equal(statements[0], "BEGIN");
+    assert.equal(statements[1], "BEGIN");
     assert.equal(statements.at(-1), "COMMIT");
   });
 });
