@@ -146,7 +146,7 @@ export async function POST(request: Request, { params }: Context) {
     if (result.missing) return Response.json({ error: "Conversation not found." }, { status: 404, headers: privateHeaders });
     if (result.unsupported) return Response.json({ error: "Human replies for this channel are not available yet.", channel: result.channel }, { status: 409, headers: privateHeaders });
     if ("closed" in result && result.closed) return Response.json({ error: "This conversation is closed. Reopen it before replying." }, { status: 409, headers: privateHeaders });
-    return Response.json({ message: result.message }, { status: result.message.status === "sent" ? 201 : 202, headers: privateHeaders });
+    return Response.json({ message: result.message, ambiguous: "ambiguous" in result && result.ambiguous }, { status: result.message.status === "sent" ? 201 : 202, headers: privateHeaders });
   } catch {
     return Response.json({ error: "Could not send the reply. Please retry." }, { status: 502, headers: privateHeaders });
   }
