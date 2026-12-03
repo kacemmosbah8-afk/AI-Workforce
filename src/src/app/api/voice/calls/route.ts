@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { assertPlanFeature } from "@/lib/usage";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -27,19 +28,19 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let body: any;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > 8_000) {
-      return Response.json({ error: "Request is too large." }, { status: 413, headers: privateHeaders });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ error: "Invalid JSON." }, { status: 400, headers: privateHeaders });
+  if (!isSameOriginRequest(request)) {
+    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: privateHeaders });
+  }
+  if (!isJsonRequest(request)) {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers: privateHeaders });
+  }
+  const body = await readJsonObject(request, 8_000);
+  if (!body) {
+    return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers: privateHeaders });
   }
 
-  const to = typeof body?.to_number === "string" ? body.to_number.trim() : "";
-  const agentId = typeof body?.agent_id === "string" ? body.agent_id.trim() : "";
+  const to = typeof body.to_number === "string" ? body.to_number.trim() : "";
+  const agentId = typeof body.agent_id === "string" ? body.agent_id.trim() : "";
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!/^\+[1-9]\d{7,14}$/.test(to) || !uuid.test(agentId)) {
     return Response.json({ error: "A valid E.164 destination and AI employee are required." }, { status: 400, headers: privateHeaders });
