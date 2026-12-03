@@ -1,16 +1,145 @@
-"use client";
-import {useEffect,useState,type FormEvent} from "react";
-export default function ReportsPage(){
- const [data,D]=useState<any>({reports:[],schedules:[]}),[workspace,W]=useState<any>(null),[loading,L]=useState(true),[busy,B]=useState(false),[message,M]=useState(""),[showSchedule,SS]=useState(false),[scheduleName,SN]=useState("Weekly team summary"),[frequency,SF]=useState("weekly"),[savingSchedule,SB]=useState(false);
- async function load(){try{const [r,w]=await Promise.all([fetch("/api/reports"),fetch("/api/workspace")]);if(!r.ok||!w.ok)throw Error("Sign in to view reports.");const [rd,wd]=await Promise.all([r.json(),w.json()]);D(rd);W(wd.workspace)}catch(e:any){M(e.message)}finally{L(false)}}
- useEffect(()=>{load()},[]);
- const latestSales=data.reports?.find((report:any)=>report.report_type==="sales");
- const salesCurrencies=latestSales?.report_data?.sales?.currencies||[];
- const topProducts=latestSales?.report_data?.sales?.top_products||[];
- const formatMoney=(minor:any,currency:string)=>{const amount=Number(minor||0)/100;try{return new Intl.NumberFormat(undefined,{style:"currency",currency}).format(amount)}catch{return amount.toFixed(2)+" "+currency}};
- async function saveSchedule(e:FormEvent){e.preventDefault();SB(true);M("");try{const r=await fetch("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:scheduleName,report_type:frequency==="daily"?"daily_summary":frequency==="weekly"?"weekly_summary":"custom",frequency,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,delivery_channel:"dashboard"})}),d=await r.json();if(!r.ok)throw Error(d.error||"Could not create schedule");SS(false);M("Report schedule created.");await load()}catch(e:any){M(e.message)}finally{SB(false)}}
- async function run(type:string){B(true);M("");try{const r=await fetch("/api/reports/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({report_type:type})}),d=await r.json();if(!r.ok)throw Error(d.error||"Could not run report");M("Report generated successfully.");await load()}catch(e:any){M(e.message)}finally{B(false)}}
- return <main className="app-shell"><aside className="sidebar"><a className="brand" href="/workforce"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></a><div className="workspace-switch"><span className="workspace-avatar">{(workspace?.name || "W").slice(0,1).toUpperCase()}</span><span><b>{workspace?.name || "Workspace"}</b><small>{workspace?.plan_key || "Workspace plan"}</small></span><span className="chevron">⌄</span></div><div className="nav-label">WORKSPACE</div><nav className="side-nav"><a href="/workforce"><span>▦</span> Overview</a><a href="/workforce#employees"><span>◈</span> AI employees</a><a href="/workforce/inbox"><span>▤</span> Inbox</a>
-          <a href="/workforce/calendar"><span>▦</span> Calendar</a>
-          <a href="/workforce/tasks"><span>☑</span> Tasks</a><a href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a><a href="/workforce/automations"><span>⌘</span> Automations</a><a href="/workforce/voice"><span>◖</span> Voice calls</a><a className="active" href="/workforce/reports"><span>▥</span> Reports</a><a href="/workforce/integrations"><span>◉</span> Integrations</a><a href="/workforce/billing"><span>◇</span> Plan & billing</a><a href="/workforce/settings"><span>⚙</span> Settings</a></nav><div className="sidebar-bottom"><div className="nav-label">SETTINGS</div><a href="/workforce#settings" className="side-link">⚙ Settings</a></div></aside><section className="main-panel"><header className="topbar"><div className="breadcrumb"><a href="/workforce">Workspace</a> <span>/</span> Reports</div><div className="top-actions"><span className="live-status"><i/> {workspace?.role || "Workspace member"}</span><a className="avatar-small" href="/auth/sign-in">{(workspace?.full_name || workspace?.email || "U").slice(0,1).toUpperCase()}</a></div></header><div className="page-content"><div className="page-heading"><div><div className="eyebrow">INSIGHTS & PERFORMANCE</div><h1>Reports</h1><p>A clear view of what your AI workforce is getting done.</p></div><div className="heading-actions"><button className="secondary-button" onClick={()=>SS(v=>!v)}>＋ Schedule report</button><button className="primary-button" disabled={busy} onClick={()=>run("daily_summary")}>{busy?"Generating…":"Generate report"}</button></div></div>{message&&<div className="notice compact">{message}</div>}{showSchedule&&<form className="schedule-form" onSubmit={saveSchedule}><div><b>Schedule a recurring report</b><small>Reports will be generated in your workspace dashboard.</small></div><input value={scheduleName} onChange={e=>SN(e.target.value)} required maxLength={80} aria-label="Schedule name"/><select value={frequency} onChange={e=>SF(e.target.value)} aria-label="Frequency"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select><button className="primary-button" disabled={savingSchedule}>{savingSchedule?"Saving…":"Save schedule"}</button><button type="button" className="cancel-button" onClick={()=>SS(false)}>Cancel</button></form>}<div className="report-actions"><button className="report-action" disabled={busy} onClick={()=>run("daily_summary")}><b>Daily summary</b><small>Activity, tasks and conversations</small><span>Run →</span></button><button className="report-action" disabled={busy} onClick={()=>run("agent_performance")}><b>Employee performance</b><small>Active agents and productivity</small><span>Run →</span></button><button className="report-action" disabled={busy} onClick={()=>run("calls")}><b>Voice calls</b><small>Call outcomes and duration</small><span>Run →</span></button><button className="report-action" disabled={busy} onClick={()=>run("sales")}><b>Sales & revenue</b><small>30-day pipeline, delivered sales and returns</small><span>Run →</span></button></div><section className="panel-card reports-table"><div className="section-head"><div><h2>Sales performance</h2><p>Revenue is grouped by currency to avoid misleading totals across currencies.</p></div><button className="secondary-button" disabled={busy} onClick={()=>run("sales")}>Refresh 30-day sales</button></div>{!latestSales?<div className="muted-empty"><span>↗</span><p>Generate a sales report to see your order pipeline, delivered revenue, returns and top products.</p></div>:<><div className="crm-summary-grid">{salesCurrencies.map((row:any)=><article key={row.currency}><span>Delivered sales · {row.currency}</span><strong>{formatMoney(row.delivered_value_minor,row.currency)}</strong><small>{Number(row.delivered_orders||0)} delivered orders</small></article>)}{salesCurrencies.map((row:any)=><article key={"pipeline-"+row.currency}><span>Open + delivered pipeline · {row.currency}</span><strong>{formatMoney(row.pipeline_value_minor,row.currency)}</strong><small>{Number(row.active_orders||0)} active · {Number(row.cancelled_orders||0)} cancelled · {Number(row.returned_orders||0)} returned</small></article>)}</div><div className="crm-summary-grid">{salesCurrencies.map((row:any)=><article key={"ai-origin-"+row.currency}><span>AI employee-created orders · {row.currency}</span><strong>{Number(row.ai_created_orders||0).toLocaleString()}</strong><small>{Number(row.ai_delivered_orders||0)} delivered · {formatMoney(row.ai_delivered_value_minor,row.currency)} delivered value</small></article>)}</div>{topProducts.length>0&&<div className="table-scroll"><table><thead><tr><th>PRODUCT</th><th>UNITS</th><th>GROSS SALES</th></tr></thead><tbody>{topProducts.map((row:any,index:number)=><tr key={row.product_name+"-"+row.currency}><td><b>{row.product_name}</b></td><td>{Number(row.units_sold||0).toLocaleString()}</td><td>{formatMoney(row.gross_sales_minor,row.currency)}</td></tr>)}</tbody></table></div>}<small className="crm-subcell">{latestSales.report_data?.sales?.revenue_definition}</small></>}</section><section className="panel-card reports-table"><div className="section-head"><div><h2>Report history</h2><p>Your generated reports, all in one place.</p></div></div>{loading?<p className="loading-line">Loading reports…</p>:data.reports?.length?<div className="table-scroll"><table><thead><tr><th>REPORT</th><th>PERIOD</th><th>STATUS</th><th>GENERATED</th></tr></thead><tbody>{data.reports.map((r:any)=><tr key={r.id}><td><b>{String(r.report_type).replaceAll("_"," ")}</b></td><td>{new Date(r.period_start).toLocaleDateString()} – {new Date(r.period_end).toLocaleDateString()}</td><td><span className="status-pill active">{r.status}</span></td><td>{new Date(r.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>:<div className="muted-empty"><span>▤</span><p>No reports yet. Generate your first report to start tracking performance.</p></div>}</section><section className="panel-card reports-table"><div className="section-head"><div><h2>Scheduled reports</h2><p>Recurring reports configured for this workspace.</p></div></div>{data.schedules?.length?<div className="table-scroll"><table><thead><tr><th>NAME</th><th>FREQUENCY</th><th>DELIVERY</th><th>STATUS</th></tr></thead><tbody>{data.schedules.map((s:any)=><tr key={s.id}><td><b>{s.name}</b></td><td>{s.frequency}</td><td>{s.delivery_channel}</td><td>{s.enabled?"Enabled":"Paused"}</td></tr>)}</tbody></table></div>:<div className="muted-empty"><span>◷</span><p>No recurring schedules yet. Scheduled delivery is not enabled until a schedule is configured.</p></div>}</section></div></section></main>;
+import { tenant } from "@/lib/tenant";
+
+export const runtime = "nodejs";
+const valid = ["daily_summary", "weekly_summary", "calls", "appointments", "sales", "crm_pipeline", "agent_performance", "custom"];
+
+export async function POST(req: Request) {
+  let body: any = {};
+  try {
+    const raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > 4000) {
+      return Response.json({ error: "Request is too large." }, { status: 413 });
+    }
+    body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid report request");
+  } catch {
+    return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const type = String(body.report_type || "daily_summary");
+  if (!valid.includes(type)) return Response.json({ error: "Unsupported report type" }, { status: 400 });
+
+  const result = await tenant(async (client: any, workspaceId: string) => {
+    const end = new Date();
+    const start = new Date(end);
+    const periodDays = type === "weekly_summary" ? 7 : type === "sales" || type === "crm_pipeline" ? 30 : 1;
+    start.setDate(start.getDate() - periodDays);
+
+    const [agents, calls, appointments, tasks, orders, sales, topProducts] = await Promise.all([
+      client.query(
+        "select count(*)::int total,count(*) filter(where status='active')::int active from public.agents where workspace_id=$1 and deleted_at is null",
+        [workspaceId],
+      ),
+      client.query(
+        "select count(*)::int total,count(*) filter(where status='completed')::int completed,coalesce(sum(duration_seconds),0)::bigint duration_seconds from public.voice_calls where workspace_id=$1 and created_at between $2 and $3",
+        [workspaceId, start, end],
+      ),
+      client.query(
+        "select count(*)::int total,count(*) filter(where status='confirmed')::int confirmed from public.appointments where workspace_id=$1 and starts_at between $2 and $3",
+        [workspaceId, start, end],
+      ),
+      client.query(
+        "select count(*)::int total,count(*) filter(where status='completed')::int completed from public.business_tasks where workspace_id=$1 and created_at between $2 and $3",
+        [workspaceId, start, end],
+      ),
+      client.query(
+        "select count(*)::int total from public.orders where workspace_id=$1 and created_at between $2 and $3",
+        [workspaceId, start, end],
+      ),
+      client.query(
+        `select currency,
+                count(*)::int as orders_created,
+                count(*) filter(where status in ('new','confirmed','processing','shipped'))::int as active_orders,
+                count(*) filter(where status='delivered')::int as delivered_orders,
+                count(*) filter(where status='cancelled')::int as cancelled_orders,
+                count(*) filter(where status='returned')::int as returned_orders,
+                count(*) filter(where origin_type='ai_employee')::int as ai_created_orders,
+                count(*) filter(where origin_type='ai_employee' and status='delivered')::int as ai_delivered_orders,
+                coalesce(sum(total_minor) filter(where origin_type='ai_employee' and status='delivered'),0)::bigint as ai_delivered_value_minor,
+                coalesce(sum(total_minor) filter(where status in ('new','confirmed','processing','shipped','delivered')),0)::bigint as pipeline_value_minor,
+                coalesce(sum(total_minor) filter(where status='delivered'),0)::bigint as delivered_value_minor,
+                coalesce(sum(total_minor) filter(where status='returned'),0)::bigint as returned_value_minor,
+                coalesce(avg(total_minor) filter(where status='delivered'),0)::numeric(18,2) as average_delivered_order_minor
+           from public.orders
+          where workspace_id=$1 and created_at between $2 and $3
+          group by currency
+          order by currency`,
+        [workspaceId, start, end],
+      ),
+      client.query(
+        `select oi.product_name,o.currency,
+                coalesce(sum(oi.quantity),0)::bigint as units_sold,
+                coalesce(sum(oi.line_total_minor),0)::bigint as gross_sales_minor
+           from public.order_items oi
+           join public.orders o on o.workspace_id=oi.workspace_id and o.id=oi.order_id
+          where oi.workspace_id=$1 and o.created_at between $2 and $3
+            and o.status not in ('cancelled','returned')
+          group by oi.product_name,o.currency
+          order by gross_sales_minor desc
+          limit 10`,
+        [workspaceId, start, end],
+      ),
+    ]);
+
+    const crmPipeline = type === "crm_pipeline" ? await client.query(
+      `select currency,
+              count(*)::int as total_deals,
+              count(*) filter(where stage='won')::int as won_deals,
+              count(*) filter(where stage='lost')::int as lost_deals,
+              count(*) filter(where stage not in ('won','lost'))::int as open_deals,
+              coalesce(sum(amount) filter(where stage='won'),0)::numeric(18,2) as won_value,
+              coalesce(sum(amount) filter(where stage not in ('won','lost')),0)::numeric(18,2) as open_value,
+              coalesce(sum(amount * probability / 100.0) filter(where stage not in ('won','lost')),0)::numeric(18,2) as weighted_pipeline_value,
+              coalesce(jsonb_agg(jsonb_build_object(
+                'stage',stage,'count',stage_count,'value',stage_value
+              ) order by stage), '[]'::jsonb) as stages
+         from (
+           select currency,stage,count(*)::int as stage_count,coalesce(sum(amount),0)::numeric(18,2) as stage_value
+             from public.crm_deals
+            where workspace_id=$1 and created_at between $2 and $3
+            group by currency,stage
+         ) grouped
+        group by currency
+        order by currency`,
+      [workspaceId, start, end],
+    ) : { rows: [] };
+    const topDeals = type === "crm_pipeline" ? await client.query(
+      `select d.id,d.title,d.amount,d.currency,d.stage,d.probability,d.expected_close_date,
+              c.name as contact_name
+         from public.crm_deals d
+         join public.contacts c on c.workspace_id=d.workspace_id and c.id=d.contact_id
+        where d.workspace_id=$1 and d.created_at between $2 and $3
+        order by d.amount desc,d.updated_at desc
+        limit 10`,
+      [workspaceId, start, end],
+    ) : { rows: [] };
+
+    const data = {
+      period_days: periodDays,
+      agents: agents.rows[0],
+      calls: calls.rows[0],
+      appointments: appointments.rows[0],
+      tasks: tasks.rows[0],
+      orders: orders.rows[0],
+      sales: {
+        currencies: sales.rows,
+        top_products: topProducts.rows,
+        revenue_definition: "Pipeline value includes new, confirmed, processing, shipped and delivered orders. Delivered value includes delivered orders only. Cancelled and returned orders are excluded from pipeline value. AI-created figures count orders created by an AI employee tool; they do not claim that AI caused the sale.",
+      },
+      crm_pipeline: {
+        currencies: crmPipeline.rows,
+        top_deals: topDeals.rows,
+        win_rate_definition: "Won deals divided by all closed deals (won plus lost). Currency totals are never combined.",
+      },
+    };
+    const saved = await client.query(
+      "insert into public.report_runs(workspace_id,report_type,period_start,period_end,status,report_data) values($1,$2,$3,$4,'completed',$5::jsonb) returning *",
+      [workspaceId, type, start, end, JSON.stringify(data)],
+    );
+    return saved.rows[0];
+  });
+
+  return result === null
+    ? Response.json({ error: "Unauthorized" }, { status: 401 })
+    : Response.json({ report: result }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }
