@@ -19,8 +19,8 @@ const providers = [
   {
     key: "ai_runtime",
     name: "AI runtime",
-    env: ["NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL"],
-    note: "Enables live model inference for AI employees.",
+    env: ["NEON_AI_GATEWAY_TOKEN", "NEON_AI_GATEWAY_BASE_URL", "NEON_AI_GATEWAY_CREDITS_READY"],
+    note: "Requires platform credentials and an owner-confirmed funded/usable AI Gateway account. A present token alone does not prove inference is available.",
   },
   {
     key: "encryption",
@@ -51,6 +51,12 @@ const providers = [
     name: "Paddle billing",
     env: ["PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET", "PADDLE_PRICE_STARTER", "PADDLE_PRICE_PRO", "PADDLE_PRICE_BUSINESS"],
     note: "PADDLE_ENVIRONMENT defaults to sandbox. Use production only after checkout, subscription lifecycle and webhook reconciliation have passed staging tests.",
+  },
+  {
+    key: "ai_gateway_billing",
+    name: "AI Gateway billing readiness",
+    env: ["AI_GATEWAY_BILLING_READY"],
+    note: "Owner-confirmed billing/credit readiness for AI model usage. Keep false until funding and usage limits are verified in the provider account.",
   },
   {
     key: "scheduled_jobs",
