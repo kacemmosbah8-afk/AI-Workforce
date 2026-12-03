@@ -50,8 +50,9 @@ export async function recordProviderUsage(
   const cost = hasCost ? input.providerCostAmount! : null;
   const currency = hasCost ? (input.currencyCode || "USD").toUpperCase() : null;
   const costSource = hasCost ? (input.costSource || "provider_reported") : "unknown";
+  const allowedCostSources = new Set(["provider_reported", "estimated", "manual_import"]);
   if (hasCost && (!Number.isFinite(cost) || cost < 0 || !/^[A-Z]{3}$/.test(currency || "") ||
-      costSource === "unknown")) {
+      !allowedCostSources.has(costSource))) {
     throw new Error("Provider cost requires a valid amount, currency, and source.");
   }
   if (!hasCost && input.costSource && input.costSource !== "unknown") {
