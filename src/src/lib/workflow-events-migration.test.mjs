@@ -53,7 +53,13 @@ test("event workflow migration enqueues inserts and claims events once across wo
         UNIQUE(workspace_id,user_id)
       );
       CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, name text DEFAULT 'Visitor', updated_at timestamptz NOT NULL DEFAULT now());
-      CREATE TABLE public.crm_deals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, title text NOT NULL DEFAULT 'Opportunity');
+      CREATE TABLE public.crm_deals (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL,
+        contact_id uuid, title text NOT NULL DEFAULT 'Opportunity', amount numeric(14,2) NOT NULL DEFAULT 0,
+        currency text NOT NULL DEFAULT 'USD', stage text NOT NULL DEFAULT 'lead', probability integer NOT NULL DEFAULT 10,
+        expected_close_date date, source text, owner_user_id uuid, created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
     `);
 
     const scheduler = await readFile(new URL("../../migrations/20261210_workflow_scheduler.sql", import.meta.url), "utf8");
@@ -97,14 +103,19 @@ test("event workflow migration enqueues inserts and claims events once across wo
        VALUES(gen_random_uuid(),$1,'Deal follow-up','event',true,'{"steps":[{"type":"create_task","title":"Follow up on opportunity"}]}'::jsonb,'deal.created')`,
       [workspaceId],
     );
-    await setup.query("INSERT INTO public.crm_deals(workspace_id,title) VALUES($1,'New opportunity')", [workspaceId]);
-    await setup.query("UPDATE public.crm_deals SET title='Qualified opportunity' WHERE workspace_id=$1", [workspaceId]);
+    await setup.query("INSERT INTO public.crm_deals(workspace_id,title,amount,stage) VALUES($1,'New opportunity',1250,'lead')", [workspaceId]);
+    await setup.query("UPDATE public.crm_deals SET title='Qualified opportunity',stage='qualified',updated_at=now() WHERE workspace_id=$1", [workspaceId]);
     const dealEventsQueued = await setup.query(
       "SELECT event_type,payload FROM public.workflow_event_queue WHERE workspace_id=$1 AND event_type LIKE 'deal.%' ORDER BY event_type",
       [workspaceId],
     );
     assert.deepEqual(dealEventsQueued.rows.map((row) => row.event_type), ["deal.created", "deal.updated"]);
-    assert.ok(dealEventsQueued.rows.every((row) => row.payload.record_id));
+    assert.ok(dealEventsQueued.rows.every((row) => row.payload.record_id && row.payload.deal?.id));
+    assert.equal(dealEventsQueued.rows[0].payload.deal.title, "New opportunity");
+    assert.equal(dealEventsQueued.rows[0].payload.deal.amount, 1250);
+    assert.equal(dealEventsQueued.rows[0].payload.deal.stage, "lead");
+    assert.equal(dealEventsQueued.rows[1].payload.deal.title, "Qualified opportunity");
+    assert.equal(dealEventsQueued.rows[1].payload.deal.stage, "qualified");
 
     workerA = await pool.connect();
     workerB = await pool.connect();
