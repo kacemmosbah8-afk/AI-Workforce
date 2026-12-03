@@ -19,6 +19,7 @@ const usageLabels: Record<string, { label: string; limitKey: string; unit: strin
   ai_tokens: { label: "AI tokens", limitKey: "ai_tokens_per_month", unit: "tokens" },
   whatsapp_messages: { label: "WhatsApp messages", limitKey: "whatsapp_messages_per_month", unit: "messages" },
   workflow_runs: { label: "Workflow runs", limitKey: "workflow_runs_per_month", unit: "runs" },
+  voice_minutes: { label: "Voice minutes", limitKey: "voice_minutes_per_month", unit: "minutes" },
 };
 
 export default function BillingPage() {
