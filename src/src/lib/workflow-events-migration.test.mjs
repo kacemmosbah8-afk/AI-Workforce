@@ -182,4 +182,8 @@ test("CRM deal lifecycle triggers are exposed consistently and close dates use s
   assert.match(executor, /!\s*\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\//);
   assert.ok(api.includes('if (step.type === "condition")'));
   assert.ok(api.includes("then_steps: thenSteps, else_steps: elseSteps"));
+  assert.ok(api.includes("numericOperator &&"));
+  assert.ok(api.includes("select id,name,email,phone from public.contacts"));
+  assert.ok(builder.includes("Start with a proven workflow"));
+  assert.ok(builder.includes("Choose a customer from CRM"));
 });
