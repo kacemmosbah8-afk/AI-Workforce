@@ -2,7 +2,7 @@ import { tenant } from "@/lib/tenant";
 
 export const runtime = "nodejs";
 const privateHeaders = { "Cache-Control": "private, no-store" };
-const channels = new Set(["whatsapp", "instagram", "webchat"]);
+const channels = new Set(["whatsapp", "instagram", "email", "webchat"]);
 const statuses = new Set(["open", "pending", "handed_off", "closed", "archived"]);
 
 export async function GET(request: Request) {
