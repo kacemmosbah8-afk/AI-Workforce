@@ -35,7 +35,7 @@ async function withSendContext(fetchResponse, run, planLimit = 100, channel = "w
         iv: token.iv,
         auth_tag: token.auth_tag,
       }] };
-      if (statement.includes("select p.limits")) return { rows: [{ limits: { whatsapp_messages_per_month: planLimit } }] };
+      if (statement.includes("select p.limits")) return { rows: [{ limits: { whatsapp_messages_per_month: planLimit, outbound_messages_per_month: planLimit } }] };
       if (statement.includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
       return { rows: [] };
     },
@@ -63,6 +63,7 @@ test("a Meta 200 response without a message ID is ambiguous, never marked sent o
     assert.equal(statements[0], "BEGIN");
     assert.ok(statements.some((sql) => sql.includes("pg_advisory_xact_lock")));
     assert.ok(statements.some((sql) => sql.includes("insert into public.usage_records")));
+    assert.ok(statements.some((sql) => sql.includes("insert into public.provider_usage_events")));
     assert.equal(statements.at(-1), "COMMIT");
   });
 });
@@ -81,7 +82,7 @@ test("a Meta 200 response with a message ID is recorded as a confirmed send", as
 });
 
 
-test("WhatsApp plan limits prevent provider sends before quota is exceeded", async () => {
+test("shared outbound plan limits prevent WhatsApp sends before quota is exceeded", async () => {
   await withSendContext({ messaging_product: "whatsapp", messages: [{ id: "unused" }] }, async (client, requests, statements) => {
     await client.query("BEGIN");
     const result = await sendText(client, "workspace-1", "conversation-1", "Hello");
@@ -122,4 +123,23 @@ test("email replies use the platform Resend key and verified sender address", as
     assert.deepEqual(payload.to, ["customer@example.net"]);
     assert.equal(payload.text, "Hello by email");
   }, 100, "email");
+});
+
+
+test("the shared outbound allowance also blocks Instagram and email before provider sends", async () => {
+  for (const channel of ["instagram", "email"]) {
+    await withSendContext(
+      channel === "instagram" ? { recipient_id: "ig-user-123", message_id: "unused" } : { id: "unused" },
+      async (client, requests) => {
+        await client.query("BEGIN");
+        const result = await sendText(client, "workspace-1", "conversation-1", "Quota test");
+        await client.query("COMMIT");
+        assert.equal(result?.ok, false);
+        assert.equal(result?.plan_limit_reached, true);
+        assert.equal(requests.length, 0, channel + " provider must not be called after shared quota is reached");
+      },
+      0,
+      channel,
+    );
+  }
 });
