@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { seal } from "./crypto.ts";
 import { sendText } from "./whatsapp-send.ts";
 
-async function withSendContext(fetchResponse, run) {
+async function withSendContext(fetchResponse, run, planLimit = 100) {
   const previousKey = process.env.APP_ENCRYPTION_KEY;
   const originalFetch = globalThis.fetch;
   process.env.APP_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -29,7 +29,7 @@ async function withSendContext(fetchResponse, run) {
         iv: token.iv,
         auth_tag: token.auth_tag,
       }] };
-      if (statement.includes("select p.limits")) return { rows: [{ limits: { whatsapp_messages_per_month: 100 } }] };
+      if (statement.includes("select p.limits")) return { rows: [{ limits: { whatsapp_messages_per_month: planLimit } }] };
       if (statement.includes("select coalesce(sum(quantity)")) return { rows: [{ used: "0" }] };
       return { rows: [] };
     },
@@ -70,4 +70,17 @@ test("a Meta 200 response with a message ID is recorded as a confirmed send", as
     assert.equal(statements[1], "BEGIN");
     assert.equal(statements.at(-1), "COMMIT");
   });
+});
+
+
+test("WhatsApp plan limits prevent provider sends before quota is exceeded", async () => {
+  await withSendContext({ messaging_product: "whatsapp", messages: [{ id: "unused" }] }, async (client, requests, statements) => {
+    await client.query("BEGIN");
+    const result = await sendText(client, "workspace-1", "conversation-1", "Hello");
+    await client.query("COMMIT");
+    assert.equal(result?.ok, false);
+    assert.equal(result?.plan_limit_reached, true);
+    assert.equal(requests.length, 0, "Meta must not be called after the workspace quota is reached");
+    assert.equal(statements.at(-1), "COMMIT");
+  }, 0);
 });
