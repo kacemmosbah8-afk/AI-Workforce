@@ -57,8 +57,8 @@ const providers = [
   {
     key: "billing",
     name: "Paddle billing",
-    env: ["PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET", "PADDLE_PRICE_STARTER", "PADDLE_PRICE_PRO", "PADDLE_PRICE_BUSINESS"],
-    note: "PADDLE_ENVIRONMENT defaults to sandbox. Use production only after checkout, subscription lifecycle and webhook reconciliation have passed staging tests.",
+    env: ["PADDLE_API_KEY", "PADDLE_CLIENT_TOKEN", "PADDLE_WEBHOOK_SECRET", "PADDLE_PRICE_STARTER", "PADDLE_PRICE_PRO", "PADDLE_PRICE_BUSINESS", "PADDLE_PRICE_STARTER_ANNUAL", "PADDLE_PRICE_PRO_ANNUAL", "PADDLE_PRICE_BUSINESS_ANNUAL"],
+    note: "PADDLE_ENVIRONMENT defaults to sandbox. Monthly and annual prices must each be recurring with a seven-day card-required free trial. Use production only after checkout, trial conversion, subscription lifecycle and webhook reconciliation pass staging tests.",
   },
   {
     key: "ai_gateway_billing",
