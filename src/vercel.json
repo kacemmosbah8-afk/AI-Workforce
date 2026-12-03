@@ -22,7 +22,7 @@
     },
     {
       "path": "/api/cron/agent-orchestration",
-      "schedule": "* * * * *"
+      "schedule": "25 7 * * *"
     }
   ]
 }
