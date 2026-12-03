@@ -1,7 +1,7 @@
 import { tenant } from "@/lib/tenant";
 
 export const runtime = "nodejs";
-const valid = ["daily_summary", "weekly_summary", "calls", "appointments", "sales", "agent_performance", "custom"];
+const valid = ["daily_summary", "weekly_summary", "calls", "appointments", "sales", "crm_pipeline", "agent_performance", "custom"];
 
 export async function POST(req: Request) {
   let body: any = {};
@@ -81,6 +81,39 @@ export async function POST(req: Request) {
       ),
     ]);
 
+    const crmPipeline = type === "crm_pipeline" ? await client.query(
+      `select currency,
+              count(*)::int as total_deals,
+              count(*) filter(where stage='won')::int as won_deals,
+              count(*) filter(where stage='lost')::int as lost_deals,
+              count(*) filter(where stage not in ('won','lost'))::int as open_deals,
+              coalesce(sum(amount) filter(where stage='won'),0)::numeric(18,2) as won_value,
+              coalesce(sum(amount) filter(where stage not in ('won','lost')),0)::numeric(18,2) as open_value,
+              coalesce(sum(amount * probability / 100.0) filter(where stage not in ('won','lost')),0)::numeric(18,2) as weighted_pipeline_value,
+              coalesce(jsonb_agg(jsonb_build_object(
+                'stage',stage,'count',stage_count,'value',stage_value
+              ) order by stage), '[]'::jsonb) as stages
+         from (
+           select currency,stage,count(*)::int as stage_count,coalesce(sum(amount),0)::numeric(18,2) as stage_value
+             from public.crm_deals
+            where workspace_id=$1 and created_at between $2 and $3
+            group by currency,stage
+         ) grouped
+        group by currency
+        order by currency`,
+      [workspaceId, start, end],
+    ) : { rows: [] };
+    const topDeals = type === "crm_pipeline" ? await client.query(
+      `select d.id,d.title,d.amount,d.currency,d.stage,d.probability,d.expected_close_date,
+              c.name as contact_name
+         from public.crm_deals d
+         join public.contacts c on c.workspace_id=d.workspace_id and c.id=d.contact_id
+        where d.workspace_id=$1 and d.created_at between $2 and $3
+        order by d.amount desc,d.updated_at desc
+        limit 10`,
+      [workspaceId, start, end],
+    ) : { rows: [] };
+
     const data = {
       period_days: periodDays,
       agents: agents.rows[0],
@@ -92,6 +125,11 @@ export async function POST(req: Request) {
         currencies: sales.rows,
         top_products: topProducts.rows,
         revenue_definition: "Pipeline value includes new, confirmed, processing, shipped and delivered orders. Delivered value includes delivered orders only. Cancelled and returned orders are excluded from pipeline value. AI-created figures count orders created by an AI employee tool; they do not claim that AI caused the sale.",
+      },
+      crm_pipeline: {
+        currencies: crmPipeline.rows,
+        top_deals: topDeals.rows,
+        win_rate_definition: "Won deals divided by all closed deals (won plus lost). Currency totals are never combined.",
       },
     };
     const saved = await client.query(
