@@ -34,7 +34,7 @@ const providers = [
     key: "meta",
     name: "Meta / WhatsApp",
     env: ["META_APP_ID", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID"],
-    note: "Meta app review, WhatsApp permissions and business verification are separate provider approvals.",
+    note: "Meta app review, WhatsApp Cloud API permissions, Instagram Messaging permissions and professional-account authorization are separate provider approvals. The shared callback is /api/webhooks/meta.",
   },
   {
     key: "storage",
