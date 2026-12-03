@@ -41,6 +41,7 @@ export async function makeReply(
   conversationId?: string,
   contactId?: string,
   delegationContext?: string,
+  deadlineAt?: number,
 ): Promise<string> {
   const agent = await getAgentContext(client, workspaceId, agentId, message);
   if (!agent) {
@@ -95,11 +96,13 @@ export async function makeReply(
   const model = agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini";
   const temperature = typeof agent.temperature === "number" && Number.isFinite(agent.temperature) ? Math.max(0, Math.min(2, agent.temperature)) : 0.4;
   const maxTokens = typeof agent.max_output_tokens === "number" && Number.isInteger(agent.max_output_tokens) ? Math.max(128, Math.min(16000, agent.max_output_tokens)) : 700;
+  const initialTimeout = deadlineAt === undefined ? 25000 : Math.min(25000, deadlineAt - Date.now());
+  if (initialTimeout <= 0) throw new AgentRuntimeError("The orchestration inference budget was exhausted.", true, "AI_ORCHESTRATION_BUDGET_EXHAUSTED");
   const response = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(initialTimeout),
     body: JSON.stringify({
       model,
       messages: [
@@ -220,11 +223,13 @@ export async function makeReply(
     let finalReply = typeof assistant?.content === "string" ? assistant.content.trim() : "";
     if (toolResults.length) {
       try {
+        const followupTimeout = deadlineAt === undefined ? 25000 : Math.min(25000, deadlineAt - Date.now());
+        if (followupTimeout <= 0) throw new AgentRuntimeError("The orchestration inference budget was exhausted.", true, "AI_ORCHESTRATION_BUDGET_EXHAUSTED");
         const followup = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
           cache: "no-store",
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(followupTimeout),
           body: JSON.stringify({
             model,
             messages: [
