@@ -11,6 +11,10 @@ This is the platform-owner setup checklist. Customers must not be asked to paste
 - Keep all customer provider tokens encrypted in Neon; never store them in Vercel environment variables.
 - Do not mark a provider connected until its server-to-server handshake succeeds.
 
+## Platform owner access
+
+The provider-readiness endpoint exposes platform-wide integration status and must never be available to ordinary workspace owners. Configure `AIW_PLATFORM_OWNER_USER_IDS` with the comma-separated Neon Auth user IDs of platform operators (preferred), or `AIW_PLATFORM_OWNER_EMAILS` with verified operator emails. If neither list matches the signed-in user, the endpoint fails closed with 403. Do not use customer workspace roles as a substitute for platform-owner authorization.
+
 ## Environment variables
 
 | Variable | Required for | Format / source |
@@ -20,6 +24,10 @@ This is the platform-owner setup checklist. Customers must not be asked to paste
 | NEON_AUTH_COOKIE_SECRET | Session cookie protection | Random secret, at least 32 characters |
 | NEON_AI_GATEWAY_BASE_URL | AI Employee inference | Neon AI Gateway endpoint |
 | NEON_AI_GATEWAY_TOKEN | AI Employee inference | Neon AI Gateway credential |
+| NEON_AI_GATEWAY_CREDITS_READY | AI Employee inference readiness | Set to `true` only after verifying usable credits in the provider account |
+| AI_GATEWAY_BILLING_READY | AI Gateway billing readiness | Set to `true` only after billing/usage limits are verified |
+| AIW_PLATFORM_OWNER_USER_IDS | Platform owner console | Comma-separated Neon Auth user IDs; preferred allowlist |
+| AIW_PLATFORM_OWNER_EMAILS | Platform owner console | Comma-separated verified owner emails; fallback allowlist |
 | NEON_AI_MODEL | Default model | Default: gpt-5-mini |
 | APP_ENCRYPTION_KEY | Encrypting tenant provider credentials | Exactly 64 hex characters (32 random bytes) |
 | META_APP_ID | WhatsApp Embedded Signup v4 | Meta App ID |
@@ -64,13 +72,13 @@ Paddle is the current billing adapter. Start with a Paddle sandbox account, crea
 
 The existing Vercel project environment was inspected without retrieving secret values. The following items still require platform-owner attention:
 
-- **Neon AI Gateway:** endpoint and default model are present, but the gateway token is not populated; the readiness flags currently indicate that credits/billing are not ready.
+- **Neon AI Gateway:** readiness flags currently indicate that credits/billing are not ready. Verify the token and fund the account before setting either readiness flag to `true`.
 - **Neon Auth:** the Auth endpoint is present; verify/set the cookie secret before expecting sign-in to work.
-- **Credential encryption:** APP_ENCRYPTION_KEY is not populated. WhatsApp tokens cannot be stored until it is set.
+- **Credential encryption:** verify that APP_ENCRYPTION_KEY is a valid 64-character hex key; masked Vercel values cannot be validated from a metadata-only inspection.
 - **Meta / WhatsApp:** add App ID, App Secret, Embedded Signup v4 configuration ID, and webhook verify token. The current project only has a Graph API version value.
 - **Knowledge storage:** endpoint and region are present; add the S3 access key and secret and confirm the bucket exists.
 - **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
-- **Scheduled reports:** populate CRON_SECRET; the current variable exists but is blank.
+- **Scheduled reports:** verify CRON_SECRET is non-empty in the intended Vercel environments; masked values cannot be validated from metadata alone.
 - **Billing:** Paddle checkout, signature verification, subscription event persistence and plan entitlement foundations are implemented in the development branch. Add the Paddle API key, client token, webhook secret and three paid-plan price IDs; then run sandbox checkout, renewal, failed-payment, cancellation and customer-portal tests before enabling paid checkout.
 
 ## Meta App setup for WhatsApp Embedded Signup v4
