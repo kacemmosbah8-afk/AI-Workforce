@@ -8,21 +8,24 @@ type WhatsAppSendResult =
 
 export async function sendText(client: any, workspaceId: string, conversationId: string, text: string): Promise<WhatsAppSendResult> {
   const result = await client.query(
-    `select co.agent_id,ca.external_account_id,ct.phone,
+    `select co.agent_id,ca.channel,ca.display_name,ca.external_account_id,ct.phone,ct.email,ct.external_contact_id,
             cc.encrypted_access_token,cc.iv,cc.auth_tag
        from public.conversations co
        join public.contacts ct on ct.workspace_id=co.workspace_id and ct.id=co.contact_id
        join public.channel_accounts ca
          on ca.workspace_id=co.workspace_id and ca.id=co.channel_account_id
-        and ca.status='connected' and ca.channel='whatsapp'
-       join public.channel_credentials cc
+        and ca.status='connected' and ca.channel in ('whatsapp','instagram','email')
+       left join public.channel_credentials cc
          on cc.workspace_id=ca.workspace_id and cc.channel_account_id=ca.id
       where co.workspace_id=$1 and co.id=$2
       limit 1`,
     [workspaceId, conversationId],
   );
   const account = result.rows[0];
-  if (!account?.phone) return null;
+  if (!account || !["whatsapp", "instagram", "email"].includes(account.channel)) return null;
+  if (account.channel === "whatsapp" && !account.phone) return null;
+  if (account.channel === "instagram" && !account.external_contact_id) return null;
+  if (account.channel === "email" && (!account.email || !/^\S+@\S+\.\S+$/.test(account.external_account_id || ""))) return null;
 
   try {
     await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
@@ -33,25 +36,52 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     throw error;
   }
 
-  const token = unseal(account.encrypted_access_token, account.iv, account.auth_tag);
-  const version = process.env.META_GRAPH_API_VERSION || "v27.0";
-  const response = await fetch(
-      "https://graph.facebook.com/" + version + "/" + account.external_account_id + "/messages",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
+  let response: Response;
+  let data: any;
+  if (account.channel === "email") {
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    if (!apiKey) return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: false };
+    response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: account.external_account_id,
+        to: [account.email],
+        subject: "Message from " + (account.display_name || "our team"),
+        text,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    });
+    data = await response.json().catch(() => ({}));
+  } else {
+    if (!account.encrypted_access_token || !account.iv || !account.auth_tag) return null;
+    const token = unseal(account.encrypted_access_token, account.iv, account.auth_tag);
+    const version = process.env.META_GRAPH_API_VERSION || "v27.0";
+    const payload = account.channel === "whatsapp"
+      ? {
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: account.phone,
           type: "text",
           text: { body: text },
-        }),
+        }
+      : {
+          recipient: { id: account.external_contact_id },
+          message: { text },
+        };
+    response = await fetch(
+      "https://graph.facebook.com/" + version + "/" + account.external_account_id + "/messages",
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
         cache: "no-store",
         signal: AbortSignal.timeout(20000),
       },
     );
-  const data = await response.json().catch(() => ({}));
+    data = await response.json().catch(() => ({}));
+  }
   if (!response.ok) {
     const ambiguous = response.status >= 500;
     const retryable = response.status === 429 || (!ambiguous && data?.error?.is_transient === true);
@@ -64,13 +94,11 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     };
   }
 
-  // The caller owns the transaction; this keeps the quota lock and usage write
-  // atomic for both tenant() sends and the durable outbox worker.
-  await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
-  const providerMessageId = data?.messages?.[0]?.id;
+  const metric = account.channel === "whatsapp" ? "whatsapp_messages" :
+    account.channel === "instagram" ? "instagram_messages" : "email_messages";
+  await recordUsage(client, workspaceId, account.agent_id, metric, 1, "message");
+  const providerMessageId = account.channel === "email" ? data?.id : data?.messages?.[0]?.id;
   if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
-    // HTTP success without a provider message ID is ambiguous. Never mark it
-    // sent or retry it automatically, because Meta may already have accepted it.
     return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
   }
   return { ok: true, retryable: false, id: providerMessageId, error_code: null, plan_limit_reached: false };
