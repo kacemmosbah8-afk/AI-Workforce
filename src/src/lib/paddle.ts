@@ -102,7 +102,7 @@ export async function getPaddlePrice(priceId: string) {
   if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error("Paddle price has an invalid currency.");
   const amountMinor = Number(price.unit_price?.amount);
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) throw new Error("Paddle price has an invalid amount.");
-  const fractionDigits = new Intl.NumberFormat("en", { style: "currency", currency: currencyCode }).resolvedOptions().maximumFractionDigits;
+  const fractionDigits = new Intl.NumberFormat("en", { style: "currency", currency: currencyCode }).resolvedOptions().maximumFractionDigits ?? 2;
   const trial = price.trial_period;
   return {
     id: price.id,
