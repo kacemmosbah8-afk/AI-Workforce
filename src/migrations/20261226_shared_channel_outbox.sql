@@ -73,7 +73,7 @@ BEGIN
       ON c.workspace_id=m.workspace_id AND c.id=m.conversation_id
    WHERE m.workspace_id=o.workspace_id AND m.id=o.message_id
      AND o.status='queued'
-     AND c.status IN ('closed','archived');
+     AND (c.status IN ('closed','archived') OR (c.status='handed_off' AND m.sender_type='agent'));
 
   RETURN QUERY
   WITH picked AS (
