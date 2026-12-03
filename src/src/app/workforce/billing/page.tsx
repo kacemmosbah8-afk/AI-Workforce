@@ -29,6 +29,7 @@ export default function BillingPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [paddleReady, setPaddleReady] = useState(false);
+  const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/billing", { cache: "no-store" });
@@ -81,7 +82,7 @@ export default function BillingPage() {
     try {
       const response = await fetch("/api/billing/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_key: planKey }),
+        body: JSON.stringify({ plan_key: planKey, billing_interval: interval }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not start checkout.");
@@ -105,7 +106,7 @@ export default function BillingPage() {
   const currentPlan = data?.current_plan?.plan_key || "free";
   const currentSubscription = data?.subscription;
   const limits = currentSubscription?.limits || data?.current_plan?.limits || {};
-  const usage = data?.usage || {};
+  const usage = data?.usage || {};\n  const hasPaidSubscription = currentSubscription && ["active", "trialing", "past_due", "paused"].includes(currentSubscription.status);
 
   function money(price: any) {
     if (!price) return "Price not configured";
@@ -142,23 +143,37 @@ export default function BillingPage() {
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {loading ? <p className="loading-line">Loading plans and usage…</p> : <>
             <section className="billing-current-card">
-              <div><span className="eyebrow">CURRENT WORKSPACE PLAN</span><h2>{data?.current_plan?.plan_name || "Free"}</h2><p>{currentSubscription ? "Subscription status: " + currentSubscription.status : "No paid subscription is active for this workspace."}</p></div>
+              <div><span className="eyebrow">CURRENT WORKSPACE PLAN</span><h2>{data?.current_plan?.plan_name || "Free"}</h2><p>{currentSubscription ? "Subscription status: " + currentSubscription.status + (currentSubscription.trial_ends_at ? " · Trial ends " + new Date(currentSubscription.trial_ends_at).toLocaleDateString() : "") : "No paid subscription is active for this workspace."}</p></div>
               <div className="billing-current-actions">{currentSubscription?.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Manage subscription ↗"}</button>}<span className={"billing-status " + (currentSubscription?.status === "active" ? "active" : "")}>{currentSubscription?.status || "Free plan"}</span></div>
             </section>
 
-            <div className="billing-section-heading"><div><h2>Choose your plan</h2><p>Paid plans activate only after Paddle confirms the subscription by signed webhook.</p></div><span className="billing-provider-label">SECURE CHECKOUT BY PADDLE</span></div>
+            <div className="billing-section-heading"><div><h2>Choose your plan</h2><p>Every paid plan starts with a seven-day free trial and requires a payment method at signup.</p></div><span className="billing-provider-label">SECURE CHECKOUT BY PADDLE</span></div>
+            <div className="billing-interval-switch" role="group" aria-label="Billing interval">
+              <button type="button" className={billingInterval === "month" ? "selected" : ""} aria-pressed={billingInterval === "month"} onClick={() => setBillingInterval("month")}>Monthly</button>
+              <button type="button" className={billingInterval === "year" ? "selected" : ""} aria-pressed={billingInterval === "year"} onClick={() => setBillingInterval("year")}>Annual</button>
+            </div>
             <div className="billing-plan-grid">
               {(data?.plans || []).map((plan: any) => {
                 const isCurrent = currentPlan === plan.plan_key;
                 const free = plan.plan_key === "free";
+                const selectedPrice = plan.prices?.[billingInterval] || null;
+                const canCheckout = Boolean(selectedPrice?.checkout_ready) && !hasPaidSubscription;
+                const busyKey = plan.plan_key + ":" + billingInterval;
+                const monthlyAmount = Number(plan.prices?.month?.amount);
+                const annualAmount = Number(plan.prices?.year?.amount);
+                const savesTwoMonths = Number.isFinite(monthlyAmount) && Number.isFinite(annualAmount) &&
+                  monthlyAmount > 0 && Math.abs(annualAmount - monthlyAmount * 10) < 0.02;
                 return <article key={plan.id} className={"billing-plan-card " + (plan.plan_key === "pro" ? "featured" : "")}>
                   <div className="billing-plan-top"><div><span className="eyebrow">{plan.plan_key.toUpperCase()}</span><h3>{plan.name}</h3></div>{isCurrent && <span className="billing-current-label">CURRENT</span>}</div>
-                  <div className="billing-price">{free ? "Free" : money(plan.price)}<small>{!free && plan.price?.interval ? " / " + plan.price.interval : !free ? " / monthly" : " forever"}</small></div>
+                  <div className="billing-price">{free ? "Free" : money(selectedPrice)}<small>{free ? " forever" : billingInterval === "year" ? " / year" : " / month"}</small></div>
+                  {!free && billingInterval === "year" && savesTwoMonths && <p className="billing-interval-note">Equivalent to 10 monthly payments — two months free</p>}
                   <p className="billing-plan-description">{plan.description}</p>
+                  {!free && selectedPrice?.trial_ready && <div className="billing-trial-disclosure"><b>7-day free trial · card required</b><p>No charge today. After the trial, your subscription renews at {money(selectedPrice)} per {billingInterval === "year" ? "year" : "month"} unless you cancel before the trial ends.</p></div>}
+                  {!free && selectedPrice && !selectedPrice.trial_ready && <div className="billing-trial-disclosure warning"><b>Trial setup incomplete</b><p>This price is not configured for the required seven-day card-required free trial. Checkout is disabled.</p></div>}
                   <ul>{Object.entries(plan.features || {}).filter(([, enabled]) => enabled === true).map(([feature]) => <li key={feature}><span>✓</span>{feature.replace(/_/g," ")}</li>)}</ul>
                   {free ? <button className="billing-plan-button muted" disabled>{isCurrent ? "Current plan" : "Included"}</button> :
-                    <button className="billing-plan-button" disabled={!plan.checkout_ready || isCurrent || busy !== null} onClick={() => void checkout(plan.plan_key)}>
-                      {busy === plan.plan_key ? "Preparing checkout…" : isCurrent ? "Current plan" : plan.checkout_ready ? "Choose " + plan.name : "Awaiting platform setup"}
+                    <button className="billing-plan-button" disabled={!canCheckout || isCurrent || busy !== null} onClick={() => void checkout(plan.plan_key, billingInterval)}>
+                      {busy === busyKey ? "Preparing checkout…" : hasPaidSubscription ? "Manage current subscription" : isCurrent ? "Current plan" : canCheckout ? "Start 7-day trial" : "Awaiting platform setup"}
                     </button>}
                 </article>;
               })}
