@@ -64,6 +64,7 @@ test("durable orchestration jobs enforce tenant scope, leases, cancellation and 
     assert.equal(claimed.rowCount, 1);
     assert.equal(claimed.rows[0].job_id, jobId);
     assert.equal(claimed.rows[0].attempt_count, 1);
+    assert.equal(claimed.rows[0].actor_user_id, owner);
     const leaseToken = claimed.rows[0].lease_token;
     assert.ok(leaseToken);
 
