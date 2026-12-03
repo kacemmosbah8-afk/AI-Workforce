@@ -92,6 +92,9 @@ export async function POST(request: Request) {
           aiw_contact_id: contact?.id || null,
         },
       });
+      if (typeof call?.call_id !== "string" || !call.call_id.trim()) {
+        throw new Error("Retell did not return a call ID; retry with the same idempotency key.");
+      }
       const saved = await client.query(
         `insert into public.voice_calls
           (workspace_id,agent_id,contact_id,provider,provider_call_id,direction,from_number,to_number,status,metadata)
