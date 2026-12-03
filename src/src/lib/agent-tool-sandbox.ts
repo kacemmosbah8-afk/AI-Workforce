@@ -6,7 +6,7 @@ export type SandboxToolKey =
   | "tasks.create"
   | "conversations.handoff";
 
-type Field = { name: string; type: "string" | "uuid" | "integer" | "array"; required: boolean; description: string };
+type Field = { name: string; type: "string" | "uuid" | "integer" | "number" | "array"; required: boolean; description: string };
 type Definition = { key: SandboxToolKey; label: string; description: string; fields: Field[] };
 
 export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
@@ -19,7 +19,7 @@ export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
   { key: "crm.deal.create", label: "Create CRM opportunity", description: "Create a sales opportunity linked to a customer in the workspace CRM. Automatic execution is available only when explicitly enabled by an owner/admin.", fields: [
     { name: "contact_id", type: "uuid", required: true, description: "Existing customer contact ID" },
     { name: "title", type: "string", required: true, description: "Opportunity name" },
-    { name: "amount", type: "integer", required: false, description: "Expected deal value in the selected currency" },
+    { name: "amount", type: "number", required: false, description: "Expected deal value in the selected currency" },
     { name: "currency", type: "string", required: false, description: "Three-letter currency code" },
     { name: "stage", type: "string", required: false, description: "lead, qualified, proposal, negotiation, won or lost" },
     { name: "probability", type: "integer", required: false, description: "Win probability from 0 to 100" },
