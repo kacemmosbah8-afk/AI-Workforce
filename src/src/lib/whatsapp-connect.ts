@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
-import { seal } from "./crypto";
-import { assertChannelLimit } from "./usage";
+import { seal } from "./crypto.ts";
+import { assertChannelLimit } from "./usage.ts";
 
 export type WhatsAppSignupInput = {
   code: string;
