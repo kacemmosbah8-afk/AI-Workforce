@@ -24,7 +24,11 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
   }
   try {
     await client.query(`
-      CREATE ROLE aiw_app NOLOGIN;
+      DO $ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
+          CREATE ROLE aiw_app NOLOGIN;
+        END IF;
+      END $;
       GRANT USAGE ON SCHEMA public TO aiw_app;
       CREATE TABLE public.profiles (id uuid PRIMARY KEY);
       CREATE TABLE public.agents (
