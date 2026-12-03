@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { getAgentContext } from "./agent-context.ts";
 import { assertPlanLimit, recordUsage } from "./usage.ts";
 import { makeReply } from "./agent-runtime.ts";
-import { planAgentDelegations } from "./agent-orchestration.ts";
+import { planAgentDelegations, type DelegationPlan } from "./agent-orchestration.ts";
 import type { RoutableAgent } from "./agent-router.ts";
 
 type RuntimeClient = {
@@ -88,6 +88,7 @@ export async function makeOrchestratedReply(
   inboundMessageId?: string,
   conversationId?: string,
   contactId?: string,
+  persistedPlan?: DelegationPlan,
 ): Promise<string> {
   const rosterResult = await client.query(
     `select id,name,role,goal
@@ -98,7 +99,32 @@ export async function makeOrchestratedReply(
     [workspaceId],
   );
   const roster = rosterResult.rows as unknown as RoutableAgent[];
-  const plan = planAgentDelegations(message, roster, fallbackAgentId, 3);
+  const activeAgentIds = new Set(roster.map((agent) => agent.id));
+  const validIntents = new Set(["sales", "support", "appointments", "billing", "operations"]);
+  const storedSteps = persistedPlan?.steps;
+  const persistedPlanIsValid = !!persistedPlan &&
+    persistedPlan.version === 1 &&
+    persistedPlan.fallbackAgentId === fallbackAgentId &&
+    Number.isInteger(persistedPlan.maxSteps) &&
+    persistedPlan.maxSteps >= 1 && persistedPlan.maxSteps <= 3 &&
+    Array.isArray(storedSteps) &&
+    storedSteps.length <= persistedPlan.maxSteps &&
+    storedSteps.every((step, index) =>
+      !!step &&
+      validIntents.has(step.intent) &&
+      typeof step.agentId === "string" &&
+      step.agentId !== fallbackAgentId &&
+      activeAgentIds.has(step.agentId) &&
+      step.sequence === index + 1
+    ) &&
+    new Set(storedSteps.map((step) => step.agentId)).size === storedSteps.length &&
+    ((persistedPlan.status === "ready" && storedSteps.length > 0) ||
+      (persistedPlan.status === "fallback" && storedSteps.length === 0));
+  // Prefer the exact persisted plan for retry determinism, but discard stale or
+  // malformed plans if a specialist has since been disabled or removed.
+  const plan = persistedPlanIsValid
+    ? persistedPlan
+    : planAgentDelegations(message, roster, fallbackAgentId, 3);
 
   // Preserve the existing single-agent path and its routing behavior.
   if (plan.steps.length < 2) {
