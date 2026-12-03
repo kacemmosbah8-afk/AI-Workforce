@@ -207,7 +207,7 @@ export default function InboxPage() {
                 <input aria-label="Search conversations" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Search name, phone or message" maxLength={120}/>
                 <div className="inbox-filter-row">
                   <select aria-label="Filter by channel" value={filters.channel} onChange={(event) => updateFilter("channel", event.target.value)}>
-                    <option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="webchat">Live chat</option>
+                    <option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="email">Email</option><option value="webchat">Live chat</option>
                   </select>
                   <select aria-label="Filter by status" value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
                     <option value="">All statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="handed_off">Handed off</option><option value="closed">Closed</option><option value="archived">Archived</option>
@@ -219,7 +219,7 @@ export default function InboxPage() {
                 items.map((item) => (
                   <button type="button" key={item.id} className={"inbox-conversation " + (selected?.id === item.id ? "selected" : "")} onClick={() => setSelected(item)}>
                     <span className="inbox-contact-avatar">{(item.contact_name || item.phone || "C").slice(0,1).toUpperCase()}</span>
-                    <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {(item.channel || "channel").replace("webchat", "Live chat")}</em></span>
+                    <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {(item.channel || "channel").replace("webchat", "Live chat").replace("instagram", "Instagram").replace("email", "Email")}</em></span>
                     <span className={"inbox-status " + (item.status || "open")}>{item.status || "open"}</span>
                   </button>
                 ))
