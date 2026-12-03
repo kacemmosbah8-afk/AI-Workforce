@@ -52,6 +52,7 @@ export type AgentToolDispatchResult =
 
 const AUTOMATIC_EXECUTION_ALLOWLIST = new Set<SandboxToolKey>([
   "crm.contact.update",
+  "crm.deal.create",
   "appointments.book",
   "tasks.create",
   "conversations.handoff",
