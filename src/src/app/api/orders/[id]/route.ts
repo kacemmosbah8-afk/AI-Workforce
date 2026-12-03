@@ -26,9 +26,11 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   const body = await readJsonObject(request, 1_000);
-  if (!body || Object.keys(body).some((key) => key !== "status") || typeof body.status !== "string") {
+  if (!body || Object.keys(body).some((key) => key !== "status") || typeof status !== "string") {
     return Response.json({ error: "A valid order status is required." }, { status: 400, headers });
   }
+
+  const status = status;
 
   const result = await tenant(async (client: any, workspaceId: string) => {
     const current = await client.query(
@@ -37,10 +39,10 @@ export async function PATCH(request: Request, { params }: Context) {
     );
     if (!current.rows[0]) return { missing: true as const };
     const previous = String(current.rows[0].status);
-    if (!canTransitionOrderStatus(previous, body.status)) {
+    if (!canTransitionOrderStatus(previous, status)) {
       return { conflict: true as const, current_status: previous };
     }
-    if (previous === body.status) {
+    if (previous === status) {
       return (await client.query(
         "select * from public.orders where workspace_id=$1 and id=$2",
         [workspaceId, id],
@@ -48,10 +50,10 @@ export async function PATCH(request: Request, { params }: Context) {
     }
     const updated = (await client.query(
       "update public.orders set status=$3,updated_at=now() where workspace_id=$1 and id=$2 returning *",
-      [workspaceId, id, body.status],
+      [workspaceId, id, status],
     )).rows[0];
 
-    if (["cancelled", "returned"].includes(body.status)) {
+    if (["cancelled", "returned"].includes(status)) {
       await restockOrderInventory(client, workspaceId, id);
     }
     return updated;
@@ -61,7 +63,7 @@ export async function PATCH(request: Request, { params }: Context) {
   if ("missing" in result) return Response.json({ error: "Order not found." }, { status: 404, headers });
   if ("conflict" in result) {
     return Response.json({
-      error: "This order cannot move from " + result.current_status + " to " + body.status + ".",
+      error: "This order cannot move from " + result.current_status + " to " + status + ".",
       code: "INVALID_ORDER_TRANSITION",
       current_status: result.current_status,
     }, { status: 409, headers });
