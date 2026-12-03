@@ -563,3 +563,14 @@ td b{color:#26372f}
 .crm-deal-card>footer{display:flex;align-items:center;justify-content:space-between;gap:8px}.crm-deal-card>footer small{font-size:9px;color:#839197}.crm-deal-card>footer select{max-width:112px;height:28px;padding:0 5px;border:1px solid #e2e9e7;border-radius:6px;background:#fff;color:#586c73;font-size:9px}
 .crm-deal-empty{padding:18px 8px;text-align:center;color:#a0abad;font-size:9px}
 @media(max-width:720px){.crm-toolbar{align-items:stretch}.crm-view-toggle{align-self:flex-start}.crm-deal-board{grid-auto-columns:minmax(235px,82vw)}}
+
+
+/* Workflow execution diagnostics */
+.workflow-run-status{display:inline-flex;padding:5px 8px;border-radius:20px;background:#f0f3f3;color:#718087;font-size:9px;font-weight:800;text-transform:capitalize}
+.workflow-run-status.completed{background:#eaf5ef;color:#2f7959}.workflow-run-status.failed{background:#fff0ed;color:#a85c50}.workflow-run-status.running{background:#edf3f7;color:#4c7188}
+.workflow-run-details-toggle{border:1px solid #e0e8e8;border-radius:6px;background:#fff;color:#526a73;padding:6px 9px;font-size:9px;font-weight:700;cursor:pointer}
+.workflow-run-details-toggle:hover{border-color:#9db3b8}.workflow-run-details-toggle:focus-visible{outline:2px solid rgba(49,91,112,.25);outline-offset:2px}
+.workflow-run-details{display:grid;gap:12px;padding:13px 15px;border:1px solid #e7eded;border-radius:8px;background:#f9fbfa}
+.workflow-run-details>div{display:grid;gap:5px}.workflow-run-details b{font-size:10px;color:#415963}.workflow-run-details small{font-size:10px;line-height:1.5;color:#75868c;overflow-wrap:anywhere}
+.workflow-run-details ul{display:grid;gap:7px;margin:2px 0 0;padding:0;list-style:none}.workflow-run-details li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid #e8eeee;border-radius:6px;background:#fff}.workflow-run-details li strong{font-size:9px;color:#4a655e;text-transform:capitalize}.workflow-run-details li span{font-size:9px;color:#75868c;text-align:right;overflow-wrap:anywhere}
+.workflow-run-details .workflow-run-error{padding:10px;border:1px solid #f1ddd8;border-radius:7px;background:#fff7f5}.workflow-run-details .workflow-run-error b{color:#9b584d}.workflow-run-details .workflow-run-error small{color:#9b665e}
