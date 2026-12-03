@@ -26,11 +26,11 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   const body = await readJsonObject(request, 1_000);
-  if (!body || Object.keys(body).some((key) => key !== "status") || typeof status !== "string") {
+  if (!body || Object.keys(body).some((key) => key !== "status") || typeof body.status !== "string") {
     return Response.json({ error: "A valid order status is required." }, { status: 400, headers });
   }
 
-  const status = status;
+  const status = body.status;
 
   const result = await tenant(async (client: any, workspaceId: string) => {
     const current = await client.query(
