@@ -27,7 +27,7 @@ function countMatches(text: string, terms: string[]): number {
 
 export function classifyAgentIntent(message: string): string | null {
   const normalized = normalize(message);
-  if (["refund", "return", "complaint", "cancel", "استرجاع", "إرجاع", "شكوى", "إلغاء"].some((term) => normalized.includes(normalize(term)))) return "support";
+  if (["refund", "return", "complaint", "cancel", "problem", "issue", "استرجاع", "إرجاع", "شكوى", "مشكلة", "عطل", "إلغاء"].some((term) => normalized.includes(normalize(term)))) return "support";
   const ranked = Object.entries(INTENTS).map(([intent, terms]) => ({ intent, score: countMatches(message, terms) }))
     .sort((a, b) => b.score - a.score);
   return ranked[0]?.score > 0 && ranked[0].score > (ranked[1]?.score || 0) ? ranked[0].intent : null;
