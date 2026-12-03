@@ -15,7 +15,9 @@ test("platform owner is matched by exact user ID in a comma-separated allowlist"
 
 test("verified owner email matching is case-insensitive and exact", () => {
   const env = { AIW_PLATFORM_OWNER_EMAILS: "Owner@example.com, admin@example.com " };
-  assert.equal(isPlatformOwner({ id: "user-1", email: "OWNER@EXAMPLE.COM" }, env), true);
+  assert.equal(isPlatformOwner({ id: "user-1", email: "OWNER@EXAMPLE.COM", emailVerified: true }, env), true);
+  assert.equal(isPlatformOwner({ id: "user-2", email: "OWNER@EXAMPLE.COM", emailVerified: false }, env), false);
+  assert.equal(isPlatformOwner({ id: "user-3", email: "OWNER@EXAMPLE.COM" }, env), false);
   assert.equal(isPlatformOwner({ id: "user-1", email: "not-owner@example.com" }, env), false);
 });
 
