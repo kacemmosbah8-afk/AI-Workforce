@@ -6,19 +6,19 @@
     },
     {
       "path": "/api/cron/whatsapp-outbox",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/cron/workflows",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/cron/workflow-events",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     },
     {
       "path": "/api/cron/webchat-replies",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
