@@ -29,7 +29,7 @@ export async function inbound(value: any, message: any) {
     }
 
     const inboundMessage = await client.query(
-      "select id,content from public.messages where workspace_id=$1 and id::text=$2 and direction='inbound' limit 1",
+      "select id,content from public.messages where workspace_id=$1 and external_message_id=$2 and direction='inbound' limit 1",
       [account.workspace_id, message.id],
     );
     const persisted = inboundMessage.rows[0];
