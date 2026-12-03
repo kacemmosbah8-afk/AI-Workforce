@@ -99,7 +99,7 @@ export async function POST(request: Request) {
           !/^[A-Z]{3}$/.test(currency) ||
           !["lead","qualified","proposal","negotiation","won","lost"].includes(stage) ||
           !Number.isInteger(probability) || probability < 0 || probability > 100 ||
-          (closeDate && (typeof closeDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(closeDate) ||
+          (closeDate && (typeof closeDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(closeDate) ||
             !Number.isFinite(Date.parse(closeDate)) || new Date(closeDate + "T00:00:00Z").toISOString().slice(0,10) !== closeDate))) {
         return Response.json({ error: "CRM deal steps need a valid contact ID, title, amount, currency, stage, probability and close date." }, { status: 400, headers });
       }
