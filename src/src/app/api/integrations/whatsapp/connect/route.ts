@@ -66,7 +66,8 @@ export async function POST(request: Request) {
   }
 
   if (!process.env.META_APP_ID || !process.env.META_APP_SECRET ||
-      !process.env.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID || !process.env.APP_ENCRYPTION_KEY) {
+      !process.env.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID || !process.env.APP_ENCRYPTION_KEY ||
+      !process.env.WHATSAPP_VERIFY_TOKEN) {
     return Response.json({ error: "WhatsApp onboarding is not configured on the platform yet." }, { status: 503, headers: privateHeaders });
   }
 
