@@ -41,7 +41,11 @@ export async function POST(request: Request) {
 
   const to = typeof body.to_number === "string" ? body.to_number.trim() : "";
   const agentId = typeof body.agent_id === "string" ? body.agent_id.trim() : "";
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const idempotencyKey = request.headers.get("idempotency-key")?.trim() || "";
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+  if (!/^[A-Za-z0-9_-]{5,255}$/.test(idempotencyKey)) {
+    return Response.json({ error: "A valid Idempotency-Key header is required." }, { status: 400, headers: privateHeaders });
+  }
   if (!/^\+[1-9]\d{7,14}$/.test(to) || !uuid.test(agentId)) {
     return Response.json({ error: "A valid E.164 destination and AI employee are required." }, { status: 400, headers: privateHeaders });
   }
@@ -65,13 +69,20 @@ export async function POST(request: Request) {
         from_number: from,
         to_number: to,
         override_agent_id: retellAgentId,
+        idempotency_key: idempotencyKey,
+        metadata: { aiw_workspace_id: workspaceId, aiw_agent_id: agentId },
       });
       const saved = await client.query(
         `insert into public.voice_calls
           (workspace_id,agent_id,provider,provider_call_id,direction,from_number,to_number,status,metadata)
          values($1,$2,'retell',$3,'outbound',$4,$5,'queued',$6::jsonb)
+         on conflict(provider,provider_call_id) where provider_call_id is not null
+         do update set metadata=public.voice_calls.metadata || excluded.metadata
          returning *`,
-        [workspaceId, agentId, call.call_id, from, to, JSON.stringify({ provider_status: call.call_status || null })],
+        [workspaceId, agentId, call.call_id, from, to, JSON.stringify({
+          provider_status: call.call_status || null,
+          idempotency_key: idempotencyKey,
+        })],
       );
       return { call: saved.rows[0] };
     });
