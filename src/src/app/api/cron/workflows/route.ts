@@ -30,9 +30,17 @@ export async function GET(request: Request) {
 
     for (const workflow of claimed.rows) {
       const workspaceId = workflow.workspace_id;
-      await client.query(
-        "select set_config('app.workspace_id',$1,true)",
+      const actor = await client.query(
+        `select user_id::text as user_id from public.workspace_members
+          where workspace_id=$1 and status='active'
+          order by case role when 'owner' then 0 when 'admin' then 1 else 2 end, created_at
+          limit 1`,
         [workspaceId],
+      );
+      if (!actor.rows[0]?.user_id) throw new Error("Scheduled workflow workspace has no active member.");
+      await client.query(
+        "select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",
+        [workspaceId, actor.rows[0].user_id],
       );
       const workflowRow = await client.query(
         "select id,definition,schedule_frequency,schedule_timezone,next_run_at from public.workflows where workspace_id=$1 and id=$2 for update",
