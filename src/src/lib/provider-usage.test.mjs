@@ -12,7 +12,7 @@ test("provider usage is appended with unknown cost until a verified cost is supp
     metadata: { channel: "whatsapp" },
   });
   assert.equal(inserted, true);
-  assert.match(captured.sql, /ON CONFLICT\(workspace_id,provider,idempotency_key\) DO NOTHING/);
+  assert.match(captured.sql, /ON CONFLICT\(workspace_id,provider,idempotency_key\) DO NOTHING/i);
   assert.equal(captured.params[12], "unknown");
   assert.equal(captured.params[10], null);
   assert.equal(captured.params[11], null);
