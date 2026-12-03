@@ -180,4 +180,6 @@ test("CRM deal lifecycle triggers are exposed consistently and close dates use s
   assert.match(migration, /'deal',jsonb_build_object\([\s\S]*'title',NEW.title[\s\S]*'stage',NEW.stage/);
   assert.match(api, /!\s*\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\//);
   assert.match(executor, /!\s*\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\//);
+  assert.match(api, /step\\.type === "condition"/);
+  assert.match(api, /then_steps: thenSteps, else_steps: elseSteps/);
 });
