@@ -1,7 +1,8 @@
 "use client";
 
 import WorkspaceIdentity from "@/components/workspace-identity";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 type Member = { user_id: string; role: string; full_name?: string | null; email?: string | null; avatar_url?: string | null };
 type Invitation = { id: string; email: string; role: string; expires_at: string; created_at: string; status: "pending" | "expired" };
