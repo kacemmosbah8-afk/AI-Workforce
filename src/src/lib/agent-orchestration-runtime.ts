@@ -9,6 +9,9 @@ type RuntimeClient = {
   query(sql: string, values?: unknown[]): Promise<{ rows: Array<Record<string, any>> }>;
 };
 
+const ORCHESTRATION_BUDGET_MS = 45_000;
+const SUPERVISOR_RESERVE_MS = 20_000;
+
 type GatewayResponse = {
   choices?: Array<{ message?: { content?: string | null } }>;
   usage?: { total_tokens?: number };
@@ -21,6 +24,7 @@ async function analyzeWithSpecialist(
   message: string,
   intent: string,
   priorNotes: readonly string[],
+  timeoutMs: number,
 ): Promise<string> {
   const agent = await getAgentContext(client, workspaceId, agentId, message);
   if (!agent) throw new Error("Specialist is unavailable.");
@@ -37,7 +41,7 @@ async function analyzeWithSpecialist(
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(Math.max(1, Math.min(8000, timeoutMs))),
     body: JSON.stringify({
       model: agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini",
       messages: [
@@ -119,6 +123,7 @@ export async function makeOrchestratedReply(
   const traceId = traceResult.rows[0]?.id;
   if (!traceId) throw new Error("Could not persist orchestration trace.");
 
+  const orchestrationDeadlineAt = Date.now() + ORCHESTRATION_BUDGET_MS;
   const notes: string[] = [];
   const results: Array<{
     sequence: number;
@@ -132,7 +137,9 @@ export async function makeOrchestratedReply(
   for (const step of plan.steps) {
     const startedAt = Date.now();
     try {
-      const analysis = await analyzeWithSpecialist(client, workspaceId, step.agentId, message, step.intent, notes);
+      const specialistBudget = Math.min(8000, orchestrationDeadlineAt - Date.now() - SUPERVISOR_RESERVE_MS);
+      if (specialistBudget <= 0) throw Object.assign(new Error("Supervisor time reserve reached."), { name: "TimeoutError" });
+      const analysis = await analyzeWithSpecialist(client, workspaceId, step.agentId, message, step.intent, notes, specialistBudget);
       results.push({
         sequence: step.sequence,
         intent: step.intent,
@@ -181,6 +188,7 @@ export async function makeOrchestratedReply(
       conversationId,
       contactId,
       delegationContext,
+      orchestrationDeadlineAt,
     );
     const finalStatus = results.every((result) => result.status === "completed") ? "completed" : "partial";
     await client.query(
