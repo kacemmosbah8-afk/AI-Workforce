@@ -113,7 +113,7 @@ export async function POST(request: Request) {
       const field = typeof step.field === "string" ? step.field.trim() : "";
       const operator = typeof step.operator === "string" ? step.operator : "";
       const operators = new Set(["exists","not_exists","equals","not_equals","contains","not_contains","greater_than","greater_or_equal","less_than","less_or_equal"]);
-      const forbiddenPath = field.split(".").some((part) => ["__proto__","prototype","constructor"].includes(part));
+      const forbiddenPath = field.split(".").some((part: string) => ["__proto__","prototype","constructor"].includes(part));
       const scalar = step.value === undefined || step.value === null ||
         ["string","number","boolean"].includes(typeof step.value);
       if (!field || field.length > 160 || !/^[a-zA-Z0-9_.]+$/.test(field) || forbiddenPath ||
