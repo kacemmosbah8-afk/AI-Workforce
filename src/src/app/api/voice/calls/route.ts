@@ -64,6 +64,16 @@ export async function POST(request: Request) {
       const from = agent.settings?.retell_from_number;
       if (!process.env.RETELL_API_KEY || !retellAgentId || !from) return { notConfigured: true as const };
 
+      const [contactResult, workspaceResult] = await Promise.all([
+        client.query(
+          "select id,name from public.contacts where workspace_id=$1 and phone=$2 order by updated_at desc,id limit 1",
+          [workspaceId, to],
+        ),
+        client.query("select name from public.workspaces where id=$1", [workspaceId]),
+      ]);
+      const contact = contactResult.rows[0] || null;
+      const businessName = workspaceResult.rows[0]?.name || "our team";
+
       const { Retell } = await import("retell-sdk");
       const retell = new Retell({ apiKey: process.env.RETELL_API_KEY });
       const call: any = await retell.call.createPhoneCall({
@@ -71,16 +81,25 @@ export async function POST(request: Request) {
         to_number: to,
         override_agent_id: retellAgentId,
         idempotency_key: idempotencyKey,
-        metadata: { aiw_workspace_id: workspaceId, aiw_agent_id: agentId },
+        retell_llm_dynamic_variables: {
+          customer_name: contact?.name || "there",
+          customer_phone: to,
+          business_name: businessName,
+        },
+        metadata: {
+          aiw_workspace_id: workspaceId,
+          aiw_agent_id: agentId,
+          aiw_contact_id: contact?.id || null,
+        },
       });
       const saved = await client.query(
         `insert into public.voice_calls
-          (workspace_id,agent_id,provider,provider_call_id,direction,from_number,to_number,status,metadata)
-         values($1,$2,'retell',$3,'outbound',$4,$5,'queued',$6::jsonb)
+          (workspace_id,agent_id,contact_id,provider,provider_call_id,direction,from_number,to_number,status,metadata)
+         values($1,$2,$3,'retell',$4,'outbound',$5,$6,'queued',$7::jsonb)
          on conflict(provider,provider_call_id) where provider_call_id is not null
          do update set metadata=public.voice_calls.metadata || excluded.metadata
          returning *`,
-        [workspaceId, agentId, call.call_id, from, to, JSON.stringify({
+        [workspaceId, agentId, contact?.id || null, call.call_id, from, to, JSON.stringify({
           provider_status: call.call_status || null,
           idempotency_key: idempotencyKey,
         })],
