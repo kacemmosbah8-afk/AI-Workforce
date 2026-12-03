@@ -146,7 +146,7 @@ BEGIN
          completed_at = clock_timestamp(), updated_at = clock_timestamp()
    WHERE status IN ('leased','cancel_requested')
      AND lease_expires_at <= clock_timestamp()
-     AND attempt_count >= max_attempts;
+     AND public.agent_orchestration_jobs.attempt_count >= public.agent_orchestration_jobs.max_attempts;
 
   RETURN QUERY
   WITH due AS (
