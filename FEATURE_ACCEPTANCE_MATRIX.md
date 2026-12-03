@@ -40,3 +40,10 @@ Use this table as the single source of truth. For each row, record:
 - reviewer and date.
 
 Never promote PARTIAL/BLOCKED/NOT STARTED to DONE based only on schema presence, mocked responses, or successful page rendering.
+
+
+### Workspace invitation lifecycle (2026-12-03)
+- [x] Tenant-scoped invitation persistence with normalized email, member-only role, unique pending invite per workspace/email, 7-day expiry, hashed one-time token storage, and revocation timestamps.
+- [x] Owner/admin-only invitation listing, creation, and revocation API; cross-origin mutation requests rejected; raw token returned once and never persisted.
+- [ ] Invitation email delivery, signed-in verified-email token acceptance, member activation, resend flow, and end-to-end tests remain release gates. The current API is an invitation-management foundation, not a complete invitation journey.
+- [ ] Migration must be applied and tested on an isolated Neon branch before any production rollout.
