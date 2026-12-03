@@ -1,10 +1,33 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { pool } from "@/lib/db";
 import { processDueWhatsAppWebhookEvents } from "@/lib/whatsapp-webhook-retries";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const privateHeaders = { "Cache-Control": "no-store" };
+
+function wakeOrchestrationWorker() {
+  const secret = process.env.CRON_SECRET;
+  const deploymentHost = process.env.VERCEL_URL;
+  if (!secret || !deploymentHost) return;
+
+  // Run after Meta receives its fast acknowledgement. The durable queue and
+  // scheduled cron remain the recovery path if this best-effort wake-up fails.
+  after(async () => {
+    try {
+      await fetch("https://" + deploymentHost + "/api/cron/agent-orchestration", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + secret },
+        cache: "no-store",
+        signal: AbortSignal.timeout(55000),
+      });
+    } catch {
+      // Never turn a successfully persisted webhook into a Meta retry because
+      // a background worker wake-up failed.
+    }
+  });
+}
 
 function validSignature(raw: string, signature: string, secret: string) {
   const expected = "sha256=" + createHmac("sha256", secret).update(raw).digest("hex");
@@ -61,6 +84,7 @@ export async function POST(request: Request) {
   catch { return Response.json({ error: "Invalid JSON payload." }, { status: 400, headers: privateHeaders }); }
 
   try {
+    let queuedOrchestrationJobs = 0;
     for (const entry of body?.entry || []) {
       const wabaId = String(entry?.id || "");
       for (const change of entry?.changes || []) {
@@ -93,9 +117,13 @@ export async function POST(request: Request) {
 
           // Claiming and retry state transitions are handled by tenant-safe database functions.
           // If another worker already owns the lease or the retry is not due, acknowledge safely.
-          await processDueWhatsAppWebhookEvents(1, String(message.id));
+          const processing = await processDueWhatsAppWebhookEvents(1, String(message.id));
+          queuedOrchestrationJobs += processing.processed;
         }
       }
+    }
+    for (let index = 0; index < Math.min(queuedOrchestrationJobs, 3); index += 1) {
+      wakeOrchestrationWorker();
     }
     return Response.json({ ok: true }, { headers: privateHeaders });
   } catch {
