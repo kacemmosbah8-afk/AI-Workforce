@@ -131,7 +131,8 @@ CREATE OR REPLACE FUNCTION public.claim_agent_orchestration_jobs(
 RETURNS TABLE(
   job_id uuid, workspace_id uuid, supervisor_agent_id uuid,
   conversation_id uuid, inbound_message_id text, message_hash text,
-  plan jsonb, lease_token uuid, attempt_count integer, cancel_requested boolean
+  plan jsonb, lease_token uuid, attempt_count integer, cancel_requested boolean,
+  actor_user_id uuid
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -175,7 +176,11 @@ BEGIN
   )
   SELECT c.id,c.workspace_id,c.supervisor_agent_id,c.conversation_id,
          c.inbound_message_id,c.message_hash,c.plan,c.lease_token,
-         c.attempt_count,(c.status = 'cancel_requested')
+         c.attempt_count,(c.status = 'cancel_requested'),
+         (SELECT m.user_id FROM public.workspace_members m
+           WHERE m.workspace_id=c.workspace_id AND m.status='active'
+           ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.user_id
+           LIMIT 1)
     FROM claimed c;
 END;
 $$;
