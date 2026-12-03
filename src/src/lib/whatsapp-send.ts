@@ -25,18 +25,17 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   if (!account?.phone) return null;
 
   try {
-    try {
-      await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
-    } catch (error) {
-      if (error instanceof PlanLimitError) {
-        return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
-      }
-      throw error;
+    await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
     }
+    throw error;
+  }
 
-    const token = unseal(account.encrypted_access_token, account.iv, account.auth_tag);
-    const version = process.env.META_GRAPH_API_VERSION || "v27.0";
-    const response = await fetch(
+  const token = unseal(account.encrypted_access_token, account.iv, account.auth_tag);
+  const version = process.env.META_GRAPH_API_VERSION || "v27.0";
+  const response = await fetch(
       "https://graph.facebook.com/" + version + "/" + account.external_account_id + "/messages",
       {
         method: "POST",
@@ -52,30 +51,27 @@ export async function sendText(client: any, workspaceId: string, conversationId:
         signal: AbortSignal.timeout(20000),
       },
     );
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const ambiguous = response.status >= 500;
-      const retryable = response.status === 429 || (!ambiguous && data?.error?.is_transient === true);
-      return {
-        ok: false,
-        retryable,
-        ambiguous,
-        id: null,
-        error_code: typeof data?.error?.code === "number" ? data.error.code : null,
-      };
-    }
-
-    // Keep the quota lock and usage write in the same transaction. Concurrent
-    // workers cannot pass the plan check together and exceed the monthly limit.
-    await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
-    const providerMessageId = data?.messages?.[0]?.id;
-    if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
-      // HTTP success without a provider message ID is ambiguous. Never mark it
-      // sent or retry it automatically, because Meta may already have accepted it.
-      return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
-    }
-    return { ok: true, retryable: false, id: providerMessageId, error_code: null, plan_limit_reached: false };
-  } catch (error) {
-    throw error;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const ambiguous = response.status >= 500;
+    const retryable = response.status === 429 || (!ambiguous && data?.error?.is_transient === true);
+    return {
+      ok: false,
+      retryable,
+      ambiguous,
+      id: null,
+      error_code: typeof data?.error?.code === "number" ? data.error.code : null,
+    };
   }
+
+  // The caller owns the transaction; this keeps the quota lock and usage write
+  // atomic for both tenant() sends and the durable outbox worker.
+  await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
+  const providerMessageId = data?.messages?.[0]?.id;
+  if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
+    // HTTP success without a provider message ID is ambiguous. Never mark it
+    // sent or retry it automatically, because Meta may already have accepted it.
+    return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
+  }
+  return { ok: true, retryable: false, id: providerMessageId, error_code: null, plan_limit_reached: false };
 }
