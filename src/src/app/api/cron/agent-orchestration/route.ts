@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { pool } from "@/lib/db";
 import { makeOrchestratedReply } from "@/lib/agent-orchestration-runtime";
+import type { DelegationPlan } from "@/lib/agent-orchestration";
 import { dispatchWhatsAppOutbox } from "@/lib/whatsapp-outbox";
 
 export const runtime = "nodejs";
@@ -117,6 +118,7 @@ export async function GET(request: Request) {
         String(message.id),
         String(message.conversation_id),
         String(message.contact_id),
+        job.plan as DelegationPlan,
       );
 
       const result = await client.query(
