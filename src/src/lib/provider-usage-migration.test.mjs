@@ -10,6 +10,9 @@ test("provider usage ledger is append-only, idempotent and tenant-isolated", asy
   assert.match(sql, /current_setting\('app\.workspace_id',true\)/);
   assert.match(sql, /current_setting\('app\.user_id',true\)/);
   assert.match(sql, /REVOKE UPDATE,DELETE,TRUNCATE/);
+  assert.match(sql, /CREATE TRIGGER voice_calls_provider_usage_ledger/);
+  assert.match(sql, /NEW.provider_call_id \\|\\| ':minutes'/);
+  assert.match(sql, /NEW.provider_cost_cents::numeric\\/100/);
   assert.match(sql, /provider_cost_amount IS NULL/);
   assert.match(sql, /cost_source IN \('unknown','provider_reported','estimated','manual_import'\)/);
 });
