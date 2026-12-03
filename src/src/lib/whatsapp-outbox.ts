@@ -130,7 +130,7 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
         // sendText shares this transaction with the quota lock and usage write.
         // Interactive Inbox sends already run inside tenant()'s transaction.
         await client.query("BEGIN");
-        delivery = await sendText(client, item.workspace_id, item.conversation_id, item.message_content);
+        delivery = await sendText(client, item.workspace_id, item.conversation_id, item.message_content, item.message_id);
         await client.query("COMMIT");
       } catch {
         await client.query("ROLLBACK").catch(() => undefined);
@@ -172,7 +172,7 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
         client,
         item,
         "failed",
-        delivery?.plan_limit_reached ? "workspace_whatsapp_limit_reached" :
+        delivery?.plan_limit_reached ? "workspace_outbound_message_limit_reached" :
           delivery?.error_code ? String(delivery.error_code) : "provider_rejected_message",
       );
       summary.failed += 1;
