@@ -232,7 +232,7 @@ export default function InboxPage() {
                   {messages.length === 0 ? <p className="inbox-empty">No messages in this conversation.</p> : messages.map((message) => (
                     <div key={message.id} className={"inbox-message " + (message.direction === "outbound" ? "outbound" : "inbound")}>
                       <span>{message.content}</span>
-                      <small>{message.sender_type} · {new Date(message.created_at).toLocaleString()} · {message.status}</small>
+                      <small>{message.sender_type} · {new Date(message.created_at).toLocaleString()} · {message.metadata?.delivery_state === "unknown" ? "Delivery uncertain — verify before resending" : message.status}</small>
                     </div>
                   ))}
                 </div>
