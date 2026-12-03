@@ -9,7 +9,8 @@ on:
     branches: [main]
   workflow_dispatch:
 concurrency:
-  # Keep push and pull_request checks independent; otherwise each event cancels the other for the same branch.\n  group: build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  # Keep push and pull_request checks independent; otherwise each event cancels the other for the same branch.
+  group: build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read
