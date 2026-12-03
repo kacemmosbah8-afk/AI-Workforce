@@ -3,7 +3,20 @@ import { tenant } from "@/lib/tenant";
 export const runtime = "nodejs";
 const valid = ["daily_summary", "weekly_summary", "calls", "appointments", "sales", "crm_pipeline", "agent_performance", "custom"];
 
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { return new URL(origin).origin === new URL(request.url).origin; }
+    catch { return false; }
+  }
+  return request.headers.get("sec-fetch-site") !== "cross-site";
+}
+
 export async function POST(req: Request) {
+  if (!sameOrigin(req)) return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+  if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415 });
+  }
   let body: any = {};
   try {
     const raw = await req.text();
