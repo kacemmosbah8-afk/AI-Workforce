@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyAgentIntent, routeToSpecialist } from "../lib/agent-router.ts";
+import { classifyAgentIntent, resolveWorkspaceAgent, routeToSpecialist } from "../lib/agent-router.ts";
 
 const agents = [
   { id: "support-1", name: "Customer Care", role: "Customer Support", goal: "Resolve customer issues" },
@@ -33,4 +33,23 @@ test("does not route on a weak goal-only match or an ambiguous specialist tie", 
   assert.equal(routeToSpecialist("What is the price?", weak, "fallback"), "fallback");
   const tied = [agents[1], { ...agents[1], id: "sales-2" }];
   assert.equal(routeToSpecialist("I want to buy this", tied, "support-1"), "support-1");
+});
+
+
+test("loads specialist candidates only from the active workspace", async () => {
+  let receivedSql = "";
+  let receivedValues = [];
+  const client = {
+    async query(sql, values) {
+      receivedSql = sql;
+      receivedValues = values;
+      return { rows: agents };
+    },
+  };
+  const selected = await resolveWorkspaceAgent(client, "workspace-a", "support-1", "Can I buy this product?");
+  assert.equal(selected, "sales-1");
+  assert.match(receivedSql, /workspace_id=\$1/);
+  assert.match(receivedSql, /status='active'/);
+  assert.match(receivedSql, /deleted_at is null/);
+  assert.deepEqual(receivedValues, ["workspace-a"]);
 });
