@@ -23,12 +23,9 @@ test("approval migration enforces tenant scope, owner decisions, immutability an
     throw lastError || new Error("PostgreSQL test service did not become available.");
   }
   try {
+    const dollar = String.fromCharCode(36);
+    await client.query("DO " + dollar + dollar + " BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN CREATE ROLE aiw_app NOLOGIN; END IF; END " + dollar + dollar);
     await client.query(`
-      DO $ BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN
-          CREATE ROLE aiw_app NOLOGIN;
-        END IF;
-      END $;
       GRANT USAGE ON SCHEMA public TO aiw_app;
       CREATE TABLE public.profiles (id uuid PRIMARY KEY);
       CREATE TABLE public.agents (
