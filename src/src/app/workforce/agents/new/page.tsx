@@ -92,7 +92,7 @@ export default function NewAgentPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ template_id: current.id, name: name.trim() }),
       });
-      const data = await response.json();
+      const data = await readJsonResponse(response);
       if (!response.ok) throw new Error(data.error || "Could not create employee");
       router.push("/workforce/agents/" + encodeURIComponent(data.agent.id));
     } catch (reason) {
