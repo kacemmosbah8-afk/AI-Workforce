@@ -3,6 +3,7 @@ import { assertPlanFeature } from "@/lib/usage";
 import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
