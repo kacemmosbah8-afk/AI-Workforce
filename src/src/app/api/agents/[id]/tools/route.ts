@@ -8,7 +8,7 @@ type Context = { params: Promise<{ id: string }> };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const allowedKeys = new Set(SANDBOX_TOOL_DEFINITIONS.map((tool) => tool.key));
-const automaticKeys = new Set(["crm.contact.update", "appointments.book", "tasks.create", "conversations.handoff"]);
+const automaticKeys = new Set(["crm.contact.update", "crm.deal.create", "appointments.book", "tasks.create", "conversations.handoff"]);
 
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
