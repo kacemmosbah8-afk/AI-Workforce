@@ -29,6 +29,18 @@ type WorkflowStepDraft = {
   else_title: string;
 };
 
+const workflowEventLabels: Record<string, string> = {
+  "order.created": "a new order is created",
+  "order.updated": "an order changes",
+  "appointment.created": "an appointment is booked",
+  "appointment.updated": "an appointment changes",
+  "contact.created": "a new CRM contact is added",
+  "contact.updated": "a CRM contact changes",
+  "deal.created": "a new CRM opportunity is created",
+  "deal.updated": "a CRM opportunity changes",
+  "inventory.low_stock": "a product reaches low stock",
+};
+
 const emptyStep = (id: number, type: WorkflowStepDraft["type"], timezone = "UTC"): WorkflowStepDraft => ({
   id, type, title: "", priority: "normal", customer_name: "", customer_phone: "",
   contact_id: "", deal_title: "", deal_amount: "0", deal_currency: "USD",
@@ -235,7 +247,7 @@ export default function AutomationsPage() {
                     <label>Ends at<input aria-label="Appointment ends at" type="datetime-local" value={step.ends_at} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, ends_at: event.target.value } : item))} required/></label>
                     <input aria-label="Appointment timezone" placeholder="Timezone (e.g. Africa/Algiers)" value={step.timezone} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, timezone: event.target.value } : item))} maxLength={80}/>
                   </div> : <div className="automation-condition-fields">
-                    <label>Event field<input value={step.condition_field} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_field: event.target.value } : item))} maxLength={160} placeholder="payload.stock_quantity" required/><small>Use event fields such as payload.stock_quantity or payload.record_id.</small></label>
+                    <label>Event field<input value={step.condition_field} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_field: event.target.value } : item))} maxLength={160} placeholder="payload.stock_quantity" required/><small>Use fields such as payload.stock_quantity, payload.record_id, payload.deal.title, or payload.deal.stage.</small></label>
                     <label>Operator<select value={step.condition_operator} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_operator: event.target.value } : item))}><option value="less_or_equal">Less than or equal to</option><option value="less_than">Less than</option><option value="greater_or_equal">Greater than or equal to</option><option value="greater_than">Greater than</option><option value="equals">Equals</option><option value="not_equals">Does not equal</option><option value="contains">Contains</option><option value="exists">Exists</option><option value="not_exists">Does not exist</option></select></label>
                     {!["exists","not_exists"].includes(step.condition_operator) && <label>Compare with<input type={["greater_than","greater_or_equal","less_than","less_or_equal"].includes(step.condition_operator) ? "number" : "text"} value={step.condition_value} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, condition_value: event.target.value } : item))} required/></label>}
                     <label>When true — create task<input value={step.then_title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, then_title: event.target.value } : item))} maxLength={160} placeholder="Restock {{payload.record_id}}" required/></label>
@@ -254,7 +266,7 @@ export default function AutomationsPage() {
             {loading ? <p className="loading-line">Loading workflows…</p> : !data.workflows?.length ? <div className="muted-empty"><span>⌘</span><p>No workflows yet. Create a manual workflow to automate a repeatable task.</p></div> :
               data.workflows.map((workflow: any) => <article className="automation-row" key={workflow.id}>
                 <div className="automation-row-icon">⌘</div>
-                <div className="automation-row-copy"><strong>{workflow.name}</strong><small>{workflow.description || "No description"} · {workflow.trigger_type === "scheduled" ? `${workflow.schedule_frequency} · ${workflow.schedule_timezone}` : workflow.trigger_type === "event" ? `event · ${workflow.event_type}` : "manual trigger"} · {(workflow.definition?.steps || []).length} action(s)</small><em>{workflow.next_run_at ? `Next run ${new Date(workflow.next_run_at).toLocaleString()}` : `Created ${new Date(workflow.created_at).toLocaleDateString()}`}</em></div>
+                <div className="automation-row-copy"><strong>{workflow.name}</strong><small>{workflow.description || "No description"} · {workflow.trigger_type === "scheduled" ? `${workflow.schedule_frequency} · ${workflow.schedule_timezone}` : workflow.trigger_type === "event" ? `When ${workflowEventLabels[workflow.event_type] || workflow.event_type}` : "Manual run"} · {(workflow.definition?.steps || []).length} action(s)</small><em>{workflow.next_run_at ? `Next run ${new Date(workflow.next_run_at).toLocaleString()}` : `Created ${new Date(workflow.created_at).toLocaleDateString()}`}</em></div>
                 <label className="automation-toggle"><input type="checkbox" checked={workflow.enabled} onChange={(event) => void toggleWorkflow(workflow.id,event.target.checked)}/><span>{workflow.enabled ? "Enabled" : "Paused"}</span></label>
                 <button className="secondary-button" disabled={!workflow.enabled || running === workflow.id} onClick={() => void runWorkflow(workflow.id)}>{running === workflow.id ? "Running…" : "Run now"}</button>
                 <button className="cancel-button" onClick={() => void deleteWorkflow(workflow.id)}>Pause</button>
