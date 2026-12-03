@@ -16,9 +16,11 @@ async function withSendContext(fetchResponse, run) {
       headers: { "Content-Type": "application/json" },
     });
   };
+  const statements = [];
   const client = {
     async query(sql) {
       const statement = String(sql);
+      statements.push(statement);
       if (statement.includes("select co.agent_id")) return { rows: [{
         agent_id: "agent-1",
         external_account_id: "phone-number-id",
@@ -32,7 +34,7 @@ async function withSendContext(fetchResponse, run) {
       return { rows: [] };
     },
   };
-  try { await run(client, requests); }
+  try { await run(client, requests, statements); }
   finally {
     globalThis.fetch = originalFetch;
     if (previousKey === undefined) delete process.env.APP_ENCRYPTION_KEY;
@@ -41,21 +43,27 @@ async function withSendContext(fetchResponse, run) {
 }
 
 test("a Meta 200 response without a message ID is ambiguous, never marked sent or retried", async () => {
-  await withSendContext({ messaging_product: "whatsapp" }, async (client, requests) => {
+  await withSendContext({ messaging_product: "whatsapp" }, async (client, requests, statements) => {
     const result = await sendText(client, "workspace-1", "conversation-1", "Hello");
     assert.equal(result.ok, false);
     assert.equal(result.ambiguous, true);
     assert.equal(result.retryable, false);
     assert.equal(result.id, null);
     assert.equal(requests.length, 1);
+    assert.equal(statements[0], "BEGIN");
+    assert.ok(statements.some((sql) => sql.includes("pg_advisory_xact_lock")));
+    assert.ok(statements.some((sql) => sql.includes("insert into public.usage_records")));
+    assert.equal(statements.at(-1), "COMMIT");
   });
 });
 
 test("a Meta 200 response with a message ID is recorded as a confirmed send", async () => {
-  await withSendContext({ messaging_product: "whatsapp", messages: [{ id: "wamid.confirmed-1" }] }, async (client, requests) => {
+  await withSendContext({ messaging_product: "whatsapp", messages: [{ id: "wamid.confirmed-1" }] }, async (client, requests, statements) => {
     const result = await sendText(client, "workspace-1", "conversation-1", "Hello");
     assert.equal(result.ok, true);
     assert.equal(result.id, "wamid.confirmed-1");
     assert.equal(requests.length, 1);
+    assert.equal(statements[0], "BEGIN");
+    assert.equal(statements.at(-1), "COMMIT");
   });
 });
