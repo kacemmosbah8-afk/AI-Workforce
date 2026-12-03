@@ -1,1 +1,30 @@
-{"name":"ai-workforce","version":"0.8.0","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start"},"dependencies":{"@aws-sdk/client-s3":"^3.850.0","@neon/auth":"latest","next":"^16.0.0","pg":"^8.16.3","pdf-parse":"^1.1.1","react":"^19.2.0","react-dom":"^19.2.0","retell-sdk":"^6.2.19"},"devDependencies":{"@types/node":"^22.13.4","@types/pg":"^8.15.5","@types/pdf-parse":"^1.1.5","@types/react":"^19.0.8","@types/react-dom":"^19.0.3","typescript":"^5.7.3"}}
+{
+  "name": "ai-workforce",
+  "version": "0.8.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --experimental-strip-types --test src/lib/*.test.mjs",
+    "test:migrations": "node --test --test-concurrency=1 src/lib/agent-tool-approvals-migration.test.mjs src/lib/report-scheduler-migration.test.mjs src/lib/workflow-scheduler-migration.test.mjs src/lib/workflow-events-migration.test.mjs src/lib/whatsapp-webhook-retries-migration.test.mjs src/lib/crm-pipeline-migration.test.mjs src/lib/retell-voice-migration.test.mjs src/lib/hosted-webchat-migration.test.mjs src/lib/inventory-migration.test.mjs src/lib/calendar-feed-migration.test.mjs src/lib/inventory-low-stock-workflow-migration.test.mjs src/lib/task-assignment-migration.test.mjs src/lib/workspace-invitations-migration.test.mjs src/lib/agent-orchestration-migration.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.850.0",
+    "@neon/auth": "latest",
+    "next": "^16.0.0",
+    "pg": "^8.16.3",
+    "pdf-parse": "^1.1.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "retell-sdk": "^6.2.19"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "@types/pg": "^8.15.5",
+    "@types/pdf-parse": "^1.1.5",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,117 @@
+# AI Workforce — Platform Environment Setup
+
+This is the platform-owner setup checklist. Customers must not be asked to paste API keys, database URLs, webhooks, or provider credentials into their workspace.
+
+## Rules
+
+- Add secrets only to Vercel Project → Settings → Environment Variables.
+- Use encrypted/sensitive variables for every secret. Never commit .env.local.
+- Set credentials for Preview first and verify the provider sandbox. Promote the same reviewed configuration to Production only during an approved release.
+- The app must use the least-privilege Neon runtime role (aiw_app) through DATABASE_URL, not a database-owner connection.
+- Keep all customer provider tokens encrypted in Neon; never store them in Vercel environment variables.
+- Do not mark a provider connected until its server-to-server handshake succeeds.
+
+## Platform owner access
+
+The provider-readiness endpoint exposes platform-wide integration status and must never be available to ordinary workspace owners. Configure `AIW_PLATFORM_OWNER_USER_IDS` with the comma-separated Neon Auth user IDs of platform operators (preferred), or `AIW_PLATFORM_OWNER_EMAILS` with verified operator emails. If neither list matches the signed-in user, the endpoint fails closed with 403. Do not use customer workspace roles as a substitute for platform-owner authorization.
+
+## Environment variables
+
+| Variable | Required for | Format / source |
+|---|---|---|
+| DATABASE_URL | All application data | Neon pooled connection string using aiw_app |
+| NEON_AUTH_BASE_URL | Login and sessions | Neon Auth endpoint |
+| NEON_AUTH_COOKIE_SECRET | Session cookie protection | Random secret, at least 32 characters |
+| NEON_AI_GATEWAY_BASE_URL | AI Employee inference | Neon AI Gateway endpoint |
+| NEON_AI_GATEWAY_TOKEN | AI Employee inference | Neon AI Gateway credential |
+| NEON_AI_GATEWAY_CREDITS_READY | AI Employee inference readiness | Set to `true` only after verifying usable credits in the provider account |
+| AI_GATEWAY_BILLING_READY | AI Gateway billing readiness | Set to `true` only after billing/usage limits are verified |
+| AIW_PLATFORM_OWNER_USER_IDS | Platform owner console | Comma-separated Neon Auth user IDs; preferred allowlist |
+| AIW_PLATFORM_OWNER_EMAILS | Platform owner console | Comma-separated verified owner emails; fallback allowlist |
+| NEON_AI_MODEL | Default model | Default: gpt-5-mini |
+| APP_ENCRYPTION_KEY | Encrypting tenant provider credentials | Exactly 64 hex characters (32 random bytes) |
+| META_APP_ID | WhatsApp Embedded Signup v4 | Meta App ID |
+| META_APP_SECRET | WhatsApp token exchange and webhook signature verification | Meta App Secret |
+| WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID | WhatsApp customer onboarding | Facebook Login for Business configuration ID using Embedded Signup v4 |
+| WHATSAPP_VERIFY_TOKEN | Meta webhook verification | Random high-entropy string chosen by platform owner |
+| META_GRAPH_API_VERSION | Meta Graph API calls | Current supported version; default v27.0 |
+| AWS_ACCESS_KEY_ID | Private knowledge-file storage | Neon Object Storage S3 access key |
+| AWS_SECRET_ACCESS_KEY | Private knowledge-file storage | Neon Object Storage S3 secret |
+| AWS_ENDPOINT_URL_S3 | Private knowledge-file storage | Neon Object Storage S3 endpoint |
+| AWS_REGION | Private knowledge-file storage | Current bucket region, currently us-east-2 |
+| AIW_KNOWLEDGE_BUCKET | Private knowledge-file storage | Bucket name |
+| RETELL_API_KEY | Voice calling | Retell API key |
+| CRON_SECRET | Scheduled reports and internal cron endpoints | Random high-entropy bearer secret |
+
+## Paddle Billing variables
+
+| Variable | Required for | Format / source |
+|---|---|---|
+| PADDLE_API_KEY | Server-side transactions and customer portal | Paddle API key with transaction write, price read and customer portal session write permissions |
+| PADDLE_CLIENT_TOKEN | Paddle.js checkout overlay | Paddle client-side token (safe to expose to authenticated customers) |
+| PADDLE_WEBHOOK_SECRET | Verifying subscription events | Secret key for the specific Paddle notification destination |
+| PADDLE_ENVIRONMENT | Selecting Paddle API | sandbox for testing, production after Paddle approval |
+| PADDLE_PRICE_STARTER | Starter checkout | Paddle recurring monthly price ID (pri_…) |
+| PADDLE_PRICE_PRO | Pro checkout | Paddle recurring monthly price ID (pri_…) |
+| PADDLE_PRICE_BUSINESS | Business checkout | Paddle recurring monthly price ID (pri_…) |
+
+### Paddle sandbox setup
+
+1. Create a Paddle sandbox account and complete seller verification.
+2. Create three products: Starter, Pro and Business. Add a recurring monthly price to each product and copy each price ID into the matching PADDLE_PRICE_* variable.
+3. Create a Paddle API key with transaction write, price read and customer portal session write permissions.
+4. Create a client-side token for Paddle.js.
+5. Create a notification destination pointing to https://YOUR_APP_DOMAIN/api/webhooks/paddle. Subscribe to subscription.created, subscription.activated, subscription.trialing, subscription.updated, subscription.past_due, subscription.canceled, subscription.paused, subscription.resumed, transaction.completed, transaction.paid, transaction.payment_failed, transaction.past_due, transaction.canceled and transaction.updated.
+6. Copy the notification destination secret into PADDLE_WEBHOOK_SECRET.
+7. Set PADDLE_ENVIRONMENT=sandbox and test a complete checkout and subscription lifecycle before switching to production.
+8. When switching to production, replace the API key, client token, webhook secret and all three price IDs with their production equivalents together.
+
+Paddle is the current billing adapter. Start with a Paddle sandbox account, create recurring monthly prices for the three paid tiers, then add the corresponding price IDs. The platform uses Paddle Checkout for payment collection and Paddle's hosted customer portal for subscription changes, invoices, payment methods and cancellations. Paid checkout remains disabled until the matching price IDs, API key, client token and signed webhook destination are configured and tested.
+
+## Current integration readiness
+
+The existing Vercel project environment was inspected without retrieving secret values. The following items still require platform-owner attention:
+
+- **Neon AI Gateway:** readiness flags currently indicate that credits/billing are not ready. Verify the token and fund the account before setting either readiness flag to `true`.
+- **Neon Auth:** the Auth endpoint is present; verify/set the cookie secret before expecting sign-in to work.
+- **Credential encryption:** verify that APP_ENCRYPTION_KEY is a valid 64-character hex key; masked Vercel values cannot be validated from a metadata-only inspection.
+- **Meta / WhatsApp:** add App ID, App Secret, Embedded Signup v4 configuration ID, and webhook verify token. The current project only has a Graph API version value.
+- **Knowledge storage:** endpoint and region are present; add the S3 access key and secret and confirm the bucket exists.
+- **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
+- **Scheduled reports:** verify CRON_SECRET is non-empty in the intended Vercel environments; masked values cannot be validated from metadata alone.
+- **Billing:** Paddle checkout, signature verification, subscription event persistence and plan entitlement foundations are implemented in the development branch. Add the Paddle API key, client token, webhook secret and three paid-plan price IDs; then run sandbox checkout, renewal, failed-payment, cancellation and customer-portal tests before enabling paid checkout.
+
+## Meta App setup for WhatsApp Embedded Signup v4
+
+1. The platform business must be approved as a Meta Tech Provider or Solution Partner.
+2. Create a Facebook Login for Business configuration with Embedded Signup v4 and the WhatsApp Cloud API product.
+3. Enable the required advanced access permissions: whatsapp_business_management and whatsapp_business_messaging.
+4. Add the production and preview application domains to Meta's allowed domains and valid OAuth redirect/domain settings, with HTTPS enabled.
+5. Subscribe the Meta app to the WhatsApp messages and account_update webhook fields.
+6. Set the webhook callback to https://YOUR_APP_DOMAIN/api/webhooks/whatsapp and use the exact same WHATSAPP_VERIFY_TOKEN value in Meta.
+7. Complete Meta App Review / business verification and test with a business number before enabling customer onboarding.
+
+The customer flow is designed to be non-technical: select an AI employee, sign in to Meta in the embedded flow, and enter the six-digit WhatsApp two-step verification PIN. The platform exchanges the temporary code server-side, subscribes the WABA, registers the number, encrypts the business token, and links the number to the selected employee.
+
+## Secret generation
+
+Generate values locally or in a trusted secret manager. Do not paste secret values into chat or commit them to Git.
+
+- APP_ENCRYPTION_KEY: 32 cryptographically random bytes encoded as lowercase hex (64 characters).
+- NEON_AUTH_COOKIE_SECRET: at least 32 cryptographically random bytes, encoded as base64url.
+- CRON_SECRET and WHATSAPP_VERIFY_TOKEN: at least 32 cryptographically random bytes, encoded as base64url.
+
+## Release gate
+
+Before enabling Production:
+- all required variables exist in the intended Vercel environment;
+- the Neon runtime role can access only tenant-authorized data;
+- login and workspace creation pass end-to-end tests;
+- AI Gateway live inference and evaluator calls pass with funded credits;
+- Meta Embedded Signup v4, WABA subscription, phone registration, signed webhooks, inbound/outbound messages and reconnect flows pass;
+- private file upload, retrieval and deletion pass against the configured bucket;
+- voice provider sandbox tests pass;
+- billing provider checkout, signed webhook replay, cancellation, failed-payment recovery and entitlement enforcement pass;
+- CI, database migrations, tenant isolation, rollback, and staging E2E checks pass.
+
+A green build alone is not a production-readiness signal.

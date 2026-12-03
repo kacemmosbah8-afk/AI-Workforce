@@ -1,5 +1,7 @@
 import { tenant } from "@/lib/tenant";
 import { getAgentTemplate } from "@/lib/agent-templates";
+import { assertActiveAgentLimit, PlanLimitError } from "@/lib/usage";
+import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
 
@@ -33,14 +35,15 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  if (!isSameOriginRequest(request)) {
+    return Response.json({ error: "Cross-origin requests are not allowed." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
-  if (!isRecord(body)) {
-    return Response.json({ error: "Invalid request body" }, { status: 400 });
+  if (!isJsonRequest(request)) {
+    return Response.json({ error: "Content-Type must be application/json." }, { status: 415, headers: { "Cache-Control": "private, no-store" } });
+  }
+  const body = await readJsonObject(request, 24_000);
+  if (!body) {
+    return Response.json({ error: "Invalid JSON object or request is too large." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
   }
 
   const templateId = typeof body.template_id === "string" ? body.template_id : null;
@@ -78,7 +81,15 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid model settings" }, { status: 400 });
   }
 
-  const result = await tenant(async (client, workspaceId) => {
+  let result: any;
+  try {
+    result = await tenant(async (client, workspaceId) => {
+    const member = await client.query(
+      "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
+      [workspaceId],
+    );
+    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
+    await assertActiveAgentLimit(client, workspaceId);
     const created = await client.query(
       "insert into agents(workspace_id,name,description,agent_type,status,settings) values($1,$2,$3,$4,'draft',$5::jsonb) returning *",
       [workspaceId, name, description || null, type, JSON.stringify(settings)]
@@ -93,9 +104,19 @@ export async function POST(request: Request) {
       [workspaceId, agent.id, version.rows[0].id]
     );
     return { ...agent, current_version_id: version.rows[0].id };
-  });
+    });
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402 });
+    }
+    console.error("[agents:create] Failed to create AI employee", error);
+    return Response.json(
+      { error: "We could not create this AI employee right now. Your workspace data has not been confirmed as changed. Please retry, and contact support if the issue continues." },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
 
-  return result === null
-    ? Response.json({ error: "Unauthorized" }, { status: 401 })
-    : Response.json({ agent: result }, { status: 201 });
+  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can create AI employees." }, { status: 403 });
+  return Response.json({ agent: result }, { status: 201 });
 }

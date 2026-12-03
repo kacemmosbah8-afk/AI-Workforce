@@ -1,1 +1,105 @@
-import {createHmac,timingSafeEqual} from "node:crypto";import {pool} from "@/lib/db";import {inbound} from "@/lib/whatsapp-inbound";export const runtime="nodejs";export const maxDuration=60;export async function GET(r:Request){const v=new URL(r.url).searchParams;if(v.get("hub.verify_token")!==process.env.WHATSAPP_VERIFY_TOKEN)return new Response("Forbidden",{status:403});return new Response(v.get("hub.challenge")||"")}export async function POST(r:Request){const raw=await r.text(),sig=r.headers.get("x-hub-signature-256")||"",secret=process.env.META_APP_SECRET;if(!secret)return Response.json({error:"Meta app secret missing"},{status:503});const exp="sha256="+createHmac("sha256",secret).update(raw).digest("hex");if(sig.length!==exp.length||!timingSafeEqual(Buffer.from(sig),Buffer.from(exp)))return Response.json({error:"Invalid signature"},{status:401});const b=JSON.parse(raw);for(const e of b.entry||[])for(const ch of e.changes||[]){const v=ch.value||{},phone=v.metadata?.phone_number_id;for(const m of v.messages||[]){const q=await pool.query("select public.ingest_whatsapp_webhook($1,$2,$3,$4::jsonb) result",[phone,m.id,"message",JSON.stringify(v)]);if(q.rows[0]?.result?.accepted&&!q.rows[0]?.result?.duplicate)await inbound(v,m)}}return Response.json({ok:true})}
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { pool } from "@/lib/db";
+import { processDueWhatsAppWebhookEvents } from "@/lib/whatsapp-webhook-retries";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+const privateHeaders = { "Cache-Control": "no-store" };
+
+function validSignature(raw: string, signature: string, secret: string) {
+  const expected = "sha256=" + createHmac("sha256", secret).update(raw).digest("hex");
+  if (signature.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const mode = url.searchParams.get("hub.mode");
+  const token = url.searchParams.get("hub.verify_token") || "";
+  const challenge = url.searchParams.get("hub.challenge") || "";
+  const expected = process.env.WHATSAPP_VERIFY_TOKEN || "";
+  if (mode !== "subscribe" || !expected || token.length !== expected.length ||
+      !timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
+    return new Response("Forbidden", { status: 403, headers: privateHeaders });
+  }
+  return new Response(challenge, { status: 200, headers: { ...privateHeaders, "Content-Type": "text/plain" } });
+}
+
+async function processAccountUpdate(wabaId: string, value: any) {
+  const event = String(value?.event || "");
+  if (!wabaId || !event) return;
+  const disconnected = ["ACCOUNT_DELETED", "PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED", "ACCOUNT_OFFBOARDED"].includes(event);
+  const restricted = ["ACCOUNT_RESTRICTION", "ACCOUNT_VIOLATION", "DISABLED_UPDATE"].includes(event);
+  const reconnected = event === "ACCOUNT_RECONNECTED";
+  const status = disconnected ? "disconnected" : restricted ? "error" : reconnected ? "connected" : null;
+  if (!status) return;
+
+  await pool.query(
+    "select public.apply_whatsapp_account_status($1,$2,$3,$4)",
+    [wabaId, status, event, value?.violation_info?.violation_type || value?.ban_info?.waba_ban_state || null],
+  );
+}
+
+export async function POST(request: Request) {
+  const secret = process.env.META_APP_SECRET;
+  if (!secret) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers: privateHeaders });
+
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > 2_000_000) return Response.json({ error: "Payload too large." }, { status: 413, headers: privateHeaders });
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 2_000_000) {
+    return Response.json({ error: "Payload too large." }, { status: 413, headers: privateHeaders });
+  }
+
+  const signature = request.headers.get("x-hub-signature-256") || "";
+  if (!validSignature(raw, signature, secret)) {
+    return Response.json({ error: "Invalid webhook signature." }, { status: 401, headers: privateHeaders });
+  }
+
+  let body: any;
+  try { body = JSON.parse(raw); }
+  catch { return Response.json({ error: "Invalid JSON payload." }, { status: 400, headers: privateHeaders }); }
+
+  try {
+    for (const entry of body?.entry || []) {
+      const wabaId = String(entry?.id || "");
+      for (const change of entry?.changes || []) {
+        const value = change?.value || {};
+        if (change?.field === "account_update") {
+          await processAccountUpdate(wabaId, value);
+          continue;
+        }
+        if (change?.field !== "messages") continue;
+
+        for (const providerStatus of value?.statuses || []) {
+          const status = ["sent", "delivered", "read", "failed"].includes(providerStatus?.status)
+            ? providerStatus.status
+            : null;
+          if (!status || typeof providerStatus?.id !== "string") continue;
+          await pool.query(
+            "select public.apply_whatsapp_delivery_status($1,$2,$3::jsonb)",
+            [providerStatus.id, status, JSON.stringify(providerStatus.errors || [])],
+          );
+        }
+
+        const phoneNumberId = String(value?.metadata?.phone_number_id || "");
+        for (const message of value?.messages || []) {
+          if (!phoneNumberId || !message?.id) continue;
+          const accepted = await pool.query(
+            "select public.ingest_whatsapp_webhook($1,$2,$3,$4::jsonb) as result",
+            [phoneNumberId, String(message.id), "message", JSON.stringify(value)],
+          );
+          if (!accepted.rows[0]?.result?.accepted) continue;
+
+          // Claiming and retry state transitions are handled by tenant-safe database functions.
+          // If another worker already owns the lease or the retry is not due, acknowledge safely.
+          await processDueWhatsAppWebhookEvents(1, String(message.id));
+        }
+      }
+    }
+    return Response.json({ ok: true }, { headers: privateHeaders });
+  } catch {
+    // A non-2xx response asks Meta to retry; the event row remains retryable.
+    return Response.json({ error: "Webhook processing failed." }, { status: 500, headers: privateHeaders });
+  }
+}
