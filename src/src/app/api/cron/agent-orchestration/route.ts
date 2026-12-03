@@ -80,9 +80,10 @@ export async function GET(request: Request) {
       }
 
       const inbound = await client.query(
-        `select id,conversation_id,contact_id,content
-           from public.messages
-          where workspace_id=$1 and id::text=$2 and direction='inbound'
+        `select m.id,m.conversation_id,c.contact_id,m.content
+           from public.messages m
+           join public.conversations c on c.workspace_id=m.workspace_id and c.id=m.conversation_id
+          where m.workspace_id=$1 and m.id::text=$2 and m.direction='inbound'
           limit 1`,
         [job.workspace_id, job.inbound_message_id],
       );
