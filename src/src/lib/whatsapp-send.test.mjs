@@ -3,10 +3,12 @@ import { test } from "node:test";
 import { seal } from "./crypto.ts";
 import { sendText } from "./whatsapp-send.ts";
 
-async function withSendContext(fetchResponse, run, planLimit = 100) {
+async function withSendContext(fetchResponse, run, planLimit = 100, channel = "whatsapp") {
   const previousKey = process.env.APP_ENCRYPTION_KEY;
+  const previousResendKey = process.env.RESEND_API_KEY;
   const originalFetch = globalThis.fetch;
   process.env.APP_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  process.env.RESEND_API_KEY = "re_test_key";
   const token = seal("test-business-token");
   const requests = [];
   globalThis.fetch = async (url, init) => {
@@ -23,8 +25,12 @@ async function withSendContext(fetchResponse, run, planLimit = 100) {
       statements.push(statement);
       if (statement.includes("select co.agent_id")) return { rows: [{
         agent_id: "agent-1",
-        external_account_id: "phone-number-id",
+        channel,
+        display_name: "Support",
+        external_account_id: channel === "email" ? "support@example.com" : channel === "instagram" ? "ig-business-id" : "phone-number-id",
         phone: "+15550100",
+        email: "customer@example.net",
+        external_contact_id: "ig-user-123",
         encrypted_access_token: token.encrypted_access_token,
         iv: token.iv,
         auth_tag: token.auth_tag,
@@ -39,6 +45,8 @@ async function withSendContext(fetchResponse, run, planLimit = 100) {
     globalThis.fetch = originalFetch;
     if (previousKey === undefined) delete process.env.APP_ENCRYPTION_KEY;
     else process.env.APP_ENCRYPTION_KEY = previousKey;
+    if (previousResendKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = previousResendKey;
   }
 }
 
@@ -83,4 +91,35 @@ test("WhatsApp plan limits prevent provider sends before quota is exceeded", asy
     assert.equal(requests.length, 0, "Meta must not be called after the workspace quota is reached");
     assert.equal(statements.at(-1), "COMMIT");
   }, 0);
+});
+
+
+test("Instagram replies use the connected Instagram account and scoped customer ID", async () => {
+  await withSendContext({ recipient_id: "ig-user-123", message_id: "ig-message-1" }, async (client, requests) => {
+    await client.query("BEGIN");
+    const result = await sendText(client, "workspace-1", "conversation-1", "Hello from Instagram");
+    await client.query("COMMIT");
+    assert.equal(result?.ok, true);
+    assert.equal(result?.id, "ig-message-1");
+    assert.match(requests[0].url, /ig-business-id\\/messages$/);
+    const payload = JSON.parse(requests[0].init.body);
+    assert.deepEqual(payload.recipient, { id: "ig-user-123" });
+    assert.deepEqual(payload.message, { text: "Hello from Instagram" });
+  }, 100, "instagram");
+});
+
+test("email replies use the platform Resend key and verified sender address", async () => {
+  await withSendContext({ id: "email-message-1" }, async (client, requests) => {
+    await client.query("BEGIN");
+    const result = await sendText(client, "workspace-1", "conversation-1", "Hello by email");
+    await client.query("COMMIT");
+    assert.equal(result?.ok, true);
+    assert.equal(result?.id, "email-message-1");
+    assert.equal(requests[0].url, "https://api.resend.com/emails");
+    assert.match(requests[0].init.headers.Authorization, /^Bearer re_test_key$/);
+    const payload = JSON.parse(requests[0].init.body);
+    assert.equal(payload.from, "support@example.com");
+    assert.deepEqual(payload.to, ["customer@example.net"]);
+    assert.equal(payload.text, "Hello by email");
+  }, 100, "email");
 });
