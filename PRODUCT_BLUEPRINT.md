@@ -19,7 +19,12 @@ Implementation notes:
 - Model trial start/end, conversion, cancellation, expiration, grace periods, and entitlement enforcement explicitly.
 - Support UTC persistence and tenant-local display/timezone preferences for a global customer base.
 - Global availability is not a promise that every payment provider, channel, or country is supported; verify merchant-country eligibility, payout, tax, and provider coverage before enabling checkout in a market.
-- The trial card requirement, final plan prices, tax treatment, and supported merchant/payment-provider country remain launch decisions to validate before enabling live billing.
+- Trial requires a payment card at signup; clearly disclose the 7-day trial end date, first charge date, renewal amount, and cancellation path before confirmation.
+- Billing must be provider-agnostic behind an internal payment adapter and normalized subscription/payment webhook model. Stripe or Paddle may be integrated later after merchant eligibility, payout, tax, and compliance checks; do not hard-code provider-specific assumptions into entitlements.
+- Proposed launch pricing (commercial recommendation, not yet live checkout configuration): Starter $49/month or $490/year; Growth $149/month or $1,490/year; Business $399/month or $3,990/year; Enterprise custom quote. Annual pricing is equivalent to 10 months of monthly billing.
+- Proposed plan packaging: Starter up to 3 seats and 2 AI employees; Growth up to 10 seats and 10 AI employees; Business up to 25 seats and 25 AI employees; Enterprise custom limits. These are initial packaging targets and must be calibrated against measured inference, voice, messaging, storage, and support costs before public launch.
+- Keep external provider pass-through fees (for example, Meta messaging and telephony) transparent and separate from platform subscription entitlements, or deduct them from clearly disclosed prepaid usage balances. Never promise unlimited costly provider usage on a fixed subscription.
+- Final checkout activation is blocked until a payment provider confirms merchant onboarding and card processing for the platform owner's legal entity and payout country.
 
 ## Product vision
 
