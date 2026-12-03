@@ -83,7 +83,7 @@ export async function executeWorkflowSteps(
           !/^[A-Z]{3}$/.test(currency) ||
           !["lead","qualified","proposal","negotiation","won","lost"].includes(stage) ||
           !Number.isInteger(probability) || probability < 0 || probability > 100 ||
-          (expectedCloseDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expectedCloseDate) ||
+          (expectedCloseDate && (!/^\d{4}-\d{2}-\d{2}$/.test(expectedCloseDate) ||
             new Date(expectedCloseDate + "T00:00:00Z").toISOString().slice(0,10) !== expectedCloseDate))) {
         throw new Error("Invalid CRM deal workflow step.");
       }
