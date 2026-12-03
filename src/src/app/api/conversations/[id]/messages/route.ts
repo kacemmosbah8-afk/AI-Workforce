@@ -128,12 +128,15 @@ export async function POST(request: Request, { params }: Context) {
     if (result.missing) return Response.json({ error: "Conversation not found." }, { status: 404, headers: privateHeaders });
     if (result.unsupported) return Response.json({ error: "Human replies for this channel are not available yet.", channel: result.channel }, { status: 409, headers: privateHeaders });
     if ("closed" in result && result.closed) return Response.json({ error: "This conversation is closed. Reopen it before replying." }, { status: 409, headers: privateHeaders });
-    if (result.message.status === "queued" && "message" in result && result.message.id) {
+    if (!("message" in result)) return Response.json({ error: "Could not queue the reply." }, { status: 500, headers: privateHeaders });
+    const message = result.message;
+    if (message.status === "queued" && message.id) {
+      const messageId = message.id;
       after(async () => {
-        try { await dispatchWhatsAppOutbox(1, result.message.id); } catch { /* Durable outbox cron will recover. */ }
+        try { await dispatchWhatsAppOutbox(1, messageId); } catch { /* Durable outbox cron will recover. */ }
       });
     }
-    return Response.json({ message: result.message, queued: result.message.status === "queued" }, { status: result.message.status === "sent" ? 201 : 202, headers: privateHeaders });
+    return Response.json({ message, queued: message.status === "queued" }, { status: message.status === "sent" ? 201 : 202, headers: privateHeaders });
   } catch {
     return Response.json({ error: "Could not send the reply. Please retry." }, { status: 502, headers: privateHeaders });
   }
