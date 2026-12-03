@@ -71,6 +71,38 @@ export default function AutomationsPage() {
       .finally(() => setLoading(false));
   }, [refresh]);
 
+  function applyRecipe(recipe: "new-deal" | "won-deal" | "at-risk") {
+    const id = nextActionId;
+    setTriggerType("event");
+    setEnabled(false);
+    if (recipe === "new-deal") {
+      setName("New opportunity follow-up");
+      setDescription("Create a high-priority follow-up task whenever a new CRM opportunity enters the pipeline.");
+      setEventType("deal.created");
+      setActionSteps([{ ...emptyStep(id, "create_task"), title: "Follow up on {{payload.deal.title}}", priority: "high" }]);
+    } else if (recipe === "won-deal") {
+      setName("Won deal onboarding");
+      setDescription("Prepare the customer handoff when an opportunity moves to won.");
+      setEventType("deal.updated");
+      setActionSteps([{
+        ...emptyStep(id, "condition"), condition_field: "payload.deal.stage",
+        condition_operator: "equals", condition_value: "won",
+        then_title: "Start onboarding for {{payload.deal.title}}",
+      }]);
+    } else {
+      setName("Review at-risk opportunities");
+      setDescription("Create a review task when an opportunity has a low win probability.");
+      setEventType("deal.updated");
+      setActionSteps([{
+        ...emptyStep(id, "condition"), condition_field: "payload.deal.probability",
+        condition_operator: "less_or_equal", condition_value: "20",
+        then_title: "Review at-risk opportunity: {{payload.deal.title}}",
+      }]);
+    }
+    setError("");
+    setNotice("");
+  }
+
   async function createWorkflow(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     try {
@@ -160,6 +192,14 @@ export default function AutomationsPage() {
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {showBuilder && <form className="automation-builder" onSubmit={createWorkflow}>
             <div className="automation-builder-heading"><div><span className="eyebrow">WORKFLOW BUILDER</span><h2>New automation</h2><p>Choose what starts this workflow, then define the business action to run.</p></div><span className="automation-step-number">01</span></div>
+            <div className="automation-template-section">
+              <div className="automation-template-heading"><div><b>Start with a proven workflow</b><small>Prebuilt recipes are editable before saving.</small></div><span>QUICK START</span></div>
+              <div className="automation-template-grid">
+                <button type="button" className="automation-template-card" onClick={() => applyRecipe("new-deal")}><span className="automation-template-icon">↗</span><b>New opportunity</b><small>Follow up as soon as a deal enters your pipeline</small></button>
+                <button type="button" className="automation-template-card" onClick={() => applyRecipe("won-deal")}><span className="automation-template-icon">✓</span><b>Won deal onboarding</b><small>Start the handoff when a deal is marked won</small></button>
+                <button type="button" className="automation-template-card" onClick={() => applyRecipe("at-risk")}><span className="automation-template-icon">◎</span><b>At-risk review</b><small>Flag opportunities with 20% win probability or less</small></button>
+              </div>
+            </div>
             <label>Workflow name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required/></label>
             <label>Description<input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} placeholder="What should this workflow accomplish?"/></label>
             <label>Trigger type<select value={triggerType} onChange={(event) => setTriggerType(event.target.value)}><option value="manual">Manual run</option><option value="scheduled">Recurring schedule</option><option value="event">Business event</option></select></label>
