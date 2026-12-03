@@ -1,3 +1,28 @@
+
+const safeWorkflowErrorMessages = new Set([
+  "Workflow condition field is invalid.",
+  "Workflow condition value must be scalar.",
+  "Workflow condition value is too long.",
+  "Unsupported workflow condition operator.",
+  "Workflow condition nesting exceeds the maximum depth.",
+  "Workflow must contain between 1 and 10 valid steps.",
+  "Workflow exceeded the maximum total of 50 actions.",
+  "Task step has an invalid title.",
+  "Invalid CRM deal workflow step.",
+  "CRM deal contact was not found in this workspace.",
+  "Invalid appointment step.",
+  "Appointment conflicts with an existing booking.",
+  "Workflow condition branches must be arrays of steps.",
+  "Unsupported workflow step.",
+]);
+
+export function safeWorkflowError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  return safeWorkflowErrorMessages.has(message)
+    ? message
+    : "An action failed. Check the workflow configuration and try again.";
+}
+
 function getContextValue(context: Record<string, any>, path: string) {
   if (typeof path !== "string" || path.length > 160 || !/^[a-zA-Z0-9_.]+$/.test(path)) return undefined;
   return path.split(".").reduce((value: any, key) =>
