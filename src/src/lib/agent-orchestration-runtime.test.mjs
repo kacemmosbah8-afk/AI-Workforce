@@ -24,6 +24,7 @@ function makeClient() {
       if (statement.includes("select id,name,role,goal") && statement.includes("from public.agents")) {
         return { rows: agents };
       }
+      if (statement.includes("insert into public.agent_orchestration_runs")) return { rows: [{ id: "trace-123" }] };
       if (statement.includes("select a.id,a.name,a.role")) {
         const profile = profiles[values[1]];
         return { rows: profile ? [{
@@ -100,6 +101,8 @@ test("compound requests use read-only specialists, share bounded context and syn
     );
     assert.equal(reply, "Supervisor final answer.");
     assert.equal(requests.length, 3, "two specialist analyses and one supervisor synthesis are expected");
+    assert.ok(client.statements.some((item) => item.sql.includes("insert into public.agent_orchestration_runs")));
+    assert.ok(client.statements.some((item) => item.sql.includes("set status=$3,completed_at=now()")));
     assert.ok(client.statements.some((item) =>
       item.sql.includes("where workspace_id=$1 and status='active'") &&
       item.values[0] === workspaceId,
