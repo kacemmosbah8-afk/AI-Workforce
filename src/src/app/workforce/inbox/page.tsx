@@ -205,7 +205,7 @@ export default function InboxPage() {
             <div className="inbox-list-panel">
               <div className="inbox-list-heading"><b>Conversations</b><span>{items.length}</span></div>
               <form className="inbox-filters" onSubmit={applyFilters}>
-                <input aria-label="Search conversations" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Search name, phone or message" maxLength={120}/>
+                <input aria-label="Search conversations" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Search name, email, phone or message" maxLength={120}/>
                 <div className="inbox-filter-row">
                   <select aria-label="Filter by channel" value={filters.channel} onChange={(event) => updateFilter("channel", event.target.value)}>
                     <option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="email">Email</option><option value="webchat">Live chat</option>
