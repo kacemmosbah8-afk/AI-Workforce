@@ -24,13 +24,11 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   const account = result.rows[0];
   if (!account?.phone) return null;
 
-  await client.query("BEGIN");
   try {
     try {
       await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
     } catch (error) {
       if (error instanceof PlanLimitError) {
-        await client.query("ROLLBACK");
         return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
       }
       throw error;
@@ -56,7 +54,6 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     );
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      await client.query("ROLLBACK");
       const ambiguous = response.status >= 500;
       const retryable = response.status === 429 || (!ambiguous && data?.error?.is_transient === true);
       return {
@@ -71,8 +68,6 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     // Keep the quota lock and usage write in the same transaction. Concurrent
     // workers cannot pass the plan check together and exceed the monthly limit.
     await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
-    await client.query("COMMIT");
-
     const providerMessageId = data?.messages?.[0]?.id;
     if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
       // HTTP success without a provider message ID is ambiguous. Never mark it
@@ -81,7 +76,6 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     }
     return { ok: true, retryable: false, id: providerMessageId, error_code: null, plan_limit_reached: false };
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   }
 }
