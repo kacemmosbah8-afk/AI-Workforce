@@ -68,6 +68,40 @@ export async function executeWorkflowSteps(
       output.push({ type: step.type, ...row.rows[0] });
       continue;
     }
+    if (step?.type === "create_deal") {
+      const contactId = String(renderWorkflowTemplate(step.contact_id || "", context) || "").trim();
+      const title = String(renderWorkflowTemplate(step.title || "", context) || "").trim();
+      const amount = Number(renderWorkflowTemplate(step.amount ?? 0, context));
+      const currency = String(renderWorkflowTemplate(step.currency || "USD", context) || "USD").trim().toUpperCase();
+      const stage = String(step.stage || "lead");
+      const probability = Number(step.probability ?? 10);
+      const expectedCloseDate = step.expected_close_date
+        ? String(renderWorkflowTemplate(step.expected_close_date, context) || "").trim()
+        : null;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(contactId) ||
+          !title || title.length > 200 || !Number.isFinite(amount) || amount < 0 ||
+          !/^[A-Z]{3}$/.test(currency) ||
+          !["lead","qualified","proposal","negotiation","won","lost"].includes(stage) ||
+          !Number.isInteger(probability) || probability < 0 || probability > 100 ||
+          (expectedCloseDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expectedCloseDate) ||
+            new Date(expectedCloseDate + "T00:00:00Z").toISOString().slice(0,10) !== expectedCloseDate))) {
+        throw new Error("Invalid CRM deal workflow step.");
+      }
+      const contact = await client.query(
+        "select id from public.contacts where workspace_id=$1 and id=$2 limit 1",
+        [workspaceId, contactId],
+      );
+      if (!contact.rows[0]) throw new Error("CRM deal contact was not found in this workspace.");
+      const row = await client.query(
+        `insert into public.crm_deals
+          (workspace_id,contact_id,title,amount,currency,stage,probability,expected_close_date,source,notes)
+         values($1,$2,$3,$4,$5,$6,$7,$8,'workflow',null)
+         returning id,title,contact_id,amount,currency,stage,probability,expected_close_date`,
+        [workspaceId,contactId,title,amount,currency,stage,probability,expectedCloseDate],
+      );
+      output.push({ type: step.type, ...row.rows[0] });
+      continue;
+    }
     if (step?.type === "create_appointment") {
       const start = new Date(step.starts_at);
       const end = new Date(step.ends_at);
