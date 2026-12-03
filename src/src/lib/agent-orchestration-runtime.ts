@@ -29,7 +29,7 @@ async function analyzeWithSpecialist(
   await assertPlanLimit(client, workspaceId, "ai_requests_per_month", "ai_requests", 1);
   await assertPlanLimit(client, workspaceId, "ai_tokens_per_month", "ai_tokens", estimatedTokens);
 
-  const response = await fetch(base.replace(/\\/+$/, "") + "/v1/chat/completions", {
+  const response = await fetch(base.replace(/\/+$/, "") + "/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     cache: "no-store",
@@ -100,7 +100,7 @@ export async function makeOrchestratedReply(
   for (const step of plan.steps) {
     try {
       const analysis = await analyzeWithSpecialist(client, workspaceId, step.agentId, message);
-      notes.push(`[Specialist ${step.intent} · employee ${step.agentId}]\\n${analysis}`);
+      notes.push(`[Specialist ${step.intent} · employee ${step.agentId}]\n${analysis}`);
     } catch {
       notes.push(`[Specialist ${step.intent} · employee ${step.agentId}] Analysis unavailable; supervisor must answer only from verified context.`);
     }
