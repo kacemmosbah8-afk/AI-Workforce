@@ -9,11 +9,12 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export async function GET() {
   const result = await tenant(async (client, workspaceId) => {
-    const [workflows, runs] = await Promise.all([
+    const [workflows, runs, contacts] = await Promise.all([
       client.query("select * from public.workflows where workspace_id=$1 order by created_at desc", [workspaceId]),
       client.query("select r.*,w.name as workflow_name from public.workflow_runs r left join public.workflows w on w.workspace_id=r.workspace_id and w.id=r.workflow_id where r.workspace_id=$1 order by r.created_at desc limit 30", [workspaceId]),
+      client.query("select id,name,email,phone from public.contacts where workspace_id=$1 order by name asc limit 500", [workspaceId]),
     ]);
-    return { workflows: workflows.rows, runs: runs.rows };
+    return { workflows: workflows.rows, runs: runs.rows, contacts: contacts.rows };
   });
   return result === null
     ? Response.json({ error: "Unauthorized" }, { status: 401, headers })
