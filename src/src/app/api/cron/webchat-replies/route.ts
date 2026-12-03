@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { makeReply } from "@/lib/agent-runtime";
+import { resolveWorkspaceAgent } from "@/lib/agent-router";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -47,7 +48,8 @@ export async function GET(request:Request) {
         summary.skipped+=1;
         continue;
       }
-      const reply=await makeReply(client,item.workspace_id,item.agent_id,item.message_content,item.message_id,item.conversation_id,item.contact_id);
+      const selectedAgentId=await resolveWorkspaceAgent(client,item.workspace_id,item.agent_id,item.message_content);
+      const reply=await makeReply(client,item.workspace_id,selectedAgentId,item.message_content,item.message_id,item.conversation_id,item.contact_id);
       if(reply) {
         await client.query(
           "insert into public.messages(workspace_id,conversation_id,direction,sender_type,content,status) values($1,$2,'outbound','agent',$3,'sent')",
