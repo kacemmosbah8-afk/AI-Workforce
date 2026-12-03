@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
-type SandboxField = { name: string; type: "string" | "uuid" | "integer" | "array"; required: boolean; description: string };
+type SandboxField = { name: string; type: "string" | "uuid" | "integer" | "number" | "array"; required: boolean; description: string };
 type SandboxTool = { key: string; label: string; description: string; fields: SandboxField[]; configured: boolean; available_in_sandbox: boolean };
 type SimulationCase = "success" | "not_found" | "permission_denied" | "provider_unavailable" | "conflict";
 type Preview = { mode: string; simulation: boolean; simulation_case: SimulationCase; simulation_label: string; tool_key: string; tool_label: string; status: string; input: Record<string, unknown>; trace: Array<{ step: number; label: string; status: string; detail: string }>; effects: Record<string, number>; notice: string };
@@ -60,9 +60,9 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
         }
         if (field.type === "array") {
           try { input[field.name] = JSON.parse(raw); } catch { throw new Error(`${field.name} must be valid JSON.`); }
-        } else if (field.type === "integer") {
+        } else if (field.type === "integer" || field.type === "number") {
           const number = Number(raw);
-          if (!Number.isSafeInteger(number)) throw new Error(`${field.name} must be a whole number.`);
+          if (!Number.isFinite(number) || (field.type === "integer" && !Number.isSafeInteger(number))) throw new Error(`${field.name} must be a valid ${field.type === 'integer' ? 'whole number' : 'number'}.`);
           input[field.name] = number;
         } else input[field.name] = raw.trim();
       }
@@ -92,7 +92,7 @@ export default function AgentToolSandboxPanel({ employeeId }: { employeeId: stri
           {!activeTool.configured && <p className="test-lab-note">This capability is not enabled for live use. You can still validate its input and preview the safe execution plan here.</p>}
           <div className="sandbox-fields">{activeTool.fields.map((field) => <label key={field.name}>{field.name.replaceAll("_", " ")} {field.required ? <em>Required</em> : <small>Optional</small>}
             {field.type === "array" ? <textarea rows={3} value={values[field.name] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder='[{"product_id":"UUID","quantity":1}]' /> :
-              <input type={field.type === "integer" ? "number" : "text"} value={values[field.name] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} />}
+              <input type={field.type === "integer" || field.type === "number" ? "number" : "text"} value={values[field.name] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} />}
             <small>{field.description}</small>
           </label>)}</div>
           <button className="agent-button primary" type="submit" disabled={running}>{running ? "Validating preview…" : "Run safe preview"}</button>
