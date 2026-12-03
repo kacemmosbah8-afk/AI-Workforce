@@ -2,29 +2,21 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { pool } from "@/lib/db";
 import { processDueWhatsAppWebhookEvents } from "@/lib/whatsapp-webhook-retries";
+import { processAgentOrchestrationJobs } from "@/lib/agent-orchestration-worker";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const privateHeaders = { "Cache-Control": "no-store" };
 
 function wakeOrchestrationWorker() {
-  const secret = process.env.CRON_SECRET;
-  const deploymentHost = process.env.VERCEL_URL;
-  if (!secret || !deploymentHost) return;
-
-  // Run after Meta receives its fast acknowledgement. The durable queue and
-  // scheduled cron remain the recovery path if this best-effort wake-up fails.
+  // Run the shared worker directly after Meta receives its fast acknowledgement.
+  // This avoids a self-HTTP call (and deployment-protection/SSO interference).
   after(async () => {
     try {
-      await fetch("https://" + deploymentHost + "/api/cron/agent-orchestration", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + secret },
-        cache: "no-store",
-        signal: AbortSignal.timeout(55000),
-      });
+      await processAgentOrchestrationJobs(1);
     } catch {
       // Never turn a successfully persisted webhook into a Meta retry because
-      // a background worker wake-up failed.
+      // a background worker wake-up failed; the durable queue remains recoverable.
     }
   });
 }
