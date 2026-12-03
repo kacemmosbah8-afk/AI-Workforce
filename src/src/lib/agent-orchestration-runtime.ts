@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getAgentContext } from "./agent-context.ts";
 import { assertPlanLimit, recordUsage } from "./usage.ts";
 import { makeReply } from "./agent-runtime.ts";
@@ -100,14 +101,64 @@ export async function makeOrchestratedReply(
     return makeReply(client, workspaceId, selected, message, inboundMessageId, conversationId, contactId);
   }
 
+  const traceResult = await client.query(
+    `insert into public.agent_orchestration_runs
+      (workspace_id,supervisor_agent_id,conversation_id,inbound_message_id,message_hash,plan)
+     values($1,$2,$3,$4,$5,$6::jsonb)
+     returning id`,
+    [
+      workspaceId,
+      fallbackAgentId,
+      conversationId || null,
+      inboundMessageId || null,
+      createHash("sha256").update(message).digest("hex"),
+      JSON.stringify(plan),
+    ],
+  );
+  const traceId = traceResult.rows[0]?.id;
+  if (!traceId) throw new Error("Could not persist orchestration trace.");
+
   const notes: string[] = [];
+  const results: Array<{
+    sequence: number;
+    intent: string;
+    agent_id: string;
+    status: "completed" | "failed" | "timed_out";
+    duration_ms: number;
+    summary?: string;
+    error_code?: string;
+  }> = [];
   for (const step of plan.steps) {
+    const startedAt = Date.now();
     try {
       const analysis = await analyzeWithSpecialist(client, workspaceId, step.agentId, message, step.intent, notes);
+      results.push({
+        sequence: step.sequence,
+        intent: step.intent,
+        agent_id: step.agentId,
+        status: "completed",
+        duration_ms: Math.max(0, Date.now() - startedAt),
+        summary: analysis.slice(0, 1200),
+      });
       notes.push(`[Specialist ${step.intent} · employee ${step.agentId}]\n${analysis}`);
-    } catch {
+    } catch (error) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      results.push({
+        sequence: step.sequence,
+        intent: step.intent,
+        agent_id: step.agentId,
+        status: timedOut ? "timed_out" : "failed",
+        duration_ms: Math.max(0, Date.now() - startedAt),
+        error_code: timedOut ? "SPECIALIST_TIMEOUT" : "SPECIALIST_UNAVAILABLE",
+      });
       notes.push(`[Specialist ${step.intent} · employee ${step.agentId}] Analysis unavailable; supervisor must answer only from verified context.`);
     }
+    await client.query(
+      `update public.agent_orchestration_runs
+          set results=$3::jsonb,updated_at=now()
+        where workspace_id=$1 and id=$2 and status='running'`,
+      [workspaceId, traceId, JSON.stringify(results)],
+    );
   }
 
   const delegationContext = [
@@ -119,14 +170,32 @@ export async function makeOrchestratedReply(
     notes.join("\n\n"),
   ].join("\n\n").slice(0, 9000);
 
-  return makeReply(
-    client,
-    workspaceId,
-    fallbackAgentId,
-    message,
-    inboundMessageId,
-    conversationId,
-    contactId,
-    delegationContext,
-  );
+  try {
+    const reply = await makeReply(
+      client,
+      workspaceId,
+      fallbackAgentId,
+      message,
+      inboundMessageId,
+      conversationId,
+      contactId,
+      delegationContext,
+    );
+    const finalStatus = results.every((result) => result.status === "completed") ? "completed" : "partial";
+    await client.query(
+      `update public.agent_orchestration_runs
+          set status=$3,completed_at=now(),updated_at=now()
+        where workspace_id=$1 and id=$2 and status='running'`,
+      [workspaceId, traceId, finalStatus],
+    );
+    return reply;
+  } catch (error) {
+    await client.query(
+      `update public.agent_orchestration_runs
+          set status='failed',completed_at=now(),updated_at=now()
+        where workspace_id=$1 and id=$2 and status='running'`,
+      [workspaceId, traceId],
+    ).catch(() => undefined);
+    throw error;
+  }
 }
