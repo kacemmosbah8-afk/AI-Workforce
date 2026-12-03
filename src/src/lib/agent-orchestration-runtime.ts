@@ -33,7 +33,7 @@ async function analyzeWithSpecialist(
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(8000),
     body: JSON.stringify({
       model: agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini",
       messages: [
