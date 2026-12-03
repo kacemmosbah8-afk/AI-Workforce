@@ -118,7 +118,9 @@ export default function CRMPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create deal.");
       setNotice("Opportunity added to your sales pipeline.");
-      setDealTitle(""); setDealAmount("0"); setDealCloseDate(""); setShowCreateDeal(false);
+      setDealTitle(""); setDealContactId(""); setDealAmount("0"); setDealCurrency("USD");
+      setDealStage("lead"); setDealProbability("10"); setDealCloseDate(""); setDealOwnerId("");
+      setShowCreateDeal(false);
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create deal."); }
     finally { setSaving(false); }
@@ -131,7 +133,7 @@ export default function CRMPage() {
     });
     const result = await response.json();
     if (!response.ok) { setError(result.error || "Could not update opportunity."); return; }
-    setData((current: any) => ({ ...current, deals: current.deals.map((deal: any) => deal.id === id ? { ...deal, ...result.deal } : deal) }));
+    await refresh();
     setNotice("Sales opportunity updated.");
   }
 
