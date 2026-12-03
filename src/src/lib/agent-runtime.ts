@@ -188,7 +188,7 @@ export async function makeReply(
         } catch (error) {
           await client.query("rollback to savepoint aiw_auto_tool_action");
           await client.query("release savepoint aiw_auto_tool_action");
-          toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: "failed", message: error instanceof Error ? error.message : "The action failed safely and was rolled back. Do not expose internal error details; offer a human handoff." }) });
+          toolResults.push({ role: "tool", tool_call_id: callId, content: JSON.stringify({ status: "failed", message: "The action failed safely and was rolled back. Do not expose internal error details; offer a human handoff." }) });
           continue;
         }
       }
