@@ -8,6 +8,13 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "no-store" };
 
+function emailAddress(value: unknown) {
+  if (typeof value !== "string") return "";
+  const match = value.match(/<([^<>]+)>/);
+  const candidate = (match?.[1] || value).trim().toLowerCase();
+  return /^\\S+@\\S+\\.\\S+$/.test(candidate) ? candidate : "";
+}
+
 function verifySvix(raw: string, request: Request, secret: string) {
   const id = request.headers.get("svix-id") || "";
   const timestamp = request.headers.get("svix-timestamp") || "";
@@ -51,12 +58,12 @@ export async function POST(request: Request) {
     });
     if(!response.ok) throw new Error("Could not retrieve inbound email content.");
     const email:any=await response.json();
-    const from=typeof email.from==="string"?email.from:typeof data.from==="string"?data.from:"";
-    const tos=Array.isArray(email.to)?email.to:Array.isArray(data.to)?data.to:[email.to||data.to].filter(Boolean);
+    const from=emailAddress(typeof email.from==="string"?email.from:data.from);
+    const rawTos=Array.isArray(email.to)?email.to:Array.isArray(data.to)?data.to:[email.to||data.to].filter(Boolean);
+    const tos=rawTos.map(emailAddress).filter(Boolean);
     const text=typeof email.text==="string"?email.text:typeof email.html==="string"?email.html.replace(/<[^>]*>/g," "):"";
     let queued=0;
     for(const to of tos){
-      if(typeof to!=="string") continue;
       if(await ingestEmailMessage(to,from,String(email.subject||data.subject||""),text,emailId)) queued+=1;
     }
     if(queued>0){
