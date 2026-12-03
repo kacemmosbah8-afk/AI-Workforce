@@ -543,3 +543,23 @@ td b{color:#26372f}
 .automation-template-card b{font-size:10px;color:#3c525b}
 .automation-template-card small{font-size:9px;line-height:1.5;color:#829197}
 @media(max-width:720px){.automation-template-grid{grid-template-columns:1fr}.automation-template-card{min-height:0;grid-template-columns:28px 1fr;align-items:center;column-gap:9px}.automation-template-card .automation-template-icon{grid-row:span 2}.automation-template-card b,.automation-template-card small{justify-self:start}.automation-template-section{padding:12px}}
+
+
+/* CRM opportunity pipeline board */
+.crm-view-toggle{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid #e2e9e9;border-radius:8px;background:#f7f9f9}
+.crm-view-toggle button{border:0;border-radius:6px;padding:7px 11px;background:transparent;color:#718087;font-size:10px;font-weight:700;cursor:pointer}
+.crm-view-toggle button.active{background:#fff;color:#34545f;box-shadow:0 1px 4px rgba(28,50,58,.1)}
+.crm-view-toggle button:focus-visible{outline:2px solid #789aab;outline-offset:2px}
+.crm-deal-board{display:grid;grid-auto-columns:minmax(220px,1fr);grid-auto-flow:column;gap:12px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity}
+.crm-deal-column{min-width:0;border:1px solid #e7eded;border-radius:10px;background:#f8faf9;scroll-snap-align:start}
+.crm-deal-column>header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:12px;border-bottom:1px solid #e8eeee}
+.crm-deal-column>header>div{display:grid;gap:4px}.crm-deal-column>header b{font-size:10px;color:#405760}.crm-deal-column>header small{font-size:9px;color:#87969b}
+.crm-deal-column>header>span{max-width:120px;text-align:right;font-size:9px;font-weight:700;color:#63777e;overflow-wrap:anywhere}
+.crm-deal-column-cards{display:grid;align-content:start;gap:9px;min-height:120px;padding:9px}
+.crm-deal-card{display:grid;gap:9px;padding:12px;border:1px solid #e4ebea;border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(30,55,61,.025)}
+.crm-deal-card-title{display:grid;gap:4px;min-width:0}.crm-deal-card-title b{font-size:10px;line-height:1.45;color:#344e58;overflow-wrap:anywhere}.crm-deal-card-title small,.crm-deal-close{font-size:9px;color:#8a999e}
+.crm-deal-card>strong{font-size:13px;color:#315b50;font-variant-numeric:tabular-nums}
+.crm-deal-probability{height:4px;overflow:hidden;border-radius:5px;background:#edf1ef}.crm-deal-probability span{display:block;height:100%;border-radius:5px;background:#6e9a82}
+.crm-deal-card>footer{display:flex;align-items:center;justify-content:space-between;gap:8px}.crm-deal-card>footer small{font-size:9px;color:#839197}.crm-deal-card>footer select{max-width:112px;height:28px;padding:0 5px;border:1px solid #e2e9e7;border-radius:6px;background:#fff;color:#586c73;font-size:9px}
+.crm-deal-empty{padding:18px 8px;text-align:center;color:#a0abad;font-size:9px}
+@media(max-width:720px){.crm-toolbar{align-items:stretch}.crm-view-toggle{align-self:flex-start}.crm-deal-board{grid-auto-columns:minmax(235px,82vw)}}
