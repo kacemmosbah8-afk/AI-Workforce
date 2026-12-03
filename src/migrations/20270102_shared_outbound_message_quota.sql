@@ -9,7 +9,27 @@ UPDATE public.plans
    )
  WHERE plan_key IN ('free','starter','pro','business');
 
-DO $$
+
+-- Preserve current-month usage accumulated before the shared counter existed.
+INSERT INTO public.usage_records
+  (workspace_id,metric_key,quantity,unit,period_start,period_end,metadata)
+SELECT u.workspace_id,'outbound_messages',sum(u.quantity),'message',
+       u.period_start,u.period_end,
+       jsonb_build_object('source','channel_usage_backfill','backfilled_at',now())
+  FROM public.usage_records u
+ WHERE u.metric_key IN ('whatsapp_messages','instagram_messages','email_messages')
+   AND u.period_start=date_trunc('month',now())
+   AND u.period_end=date_trunc('month',now())+interval '1 month'
+   AND NOT EXISTS (
+     SELECT 1 FROM public.usage_records existing
+      WHERE existing.workspace_id=u.workspace_id
+        AND existing.metric_key='outbound_messages'
+        AND existing.period_start=u.period_start
+        AND existing.period_end=u.period_end
+   )
+ GROUP BY u.workspace_id,u.period_start,u.period_end;
+
+DO $
 DECLARE
   missing text[];
 BEGIN
