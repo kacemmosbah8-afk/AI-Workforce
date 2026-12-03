@@ -129,7 +129,11 @@ export async function makeOrchestratedReply(
   // The supervisor remains the sole customer-facing employee. A single
   // specialist still contributes read-only analysis before supervisor synthesis.
   if (plan.steps.length === 0) {
-    return makeReply(client, workspaceId, fallbackAgentId, message, inboundMessageId, conversationId, contactId);
+    return makeReply(
+      client, workspaceId, fallbackAgentId, message, inboundMessageId, conversationId, contactId,
+      undefined,
+      Date.now() + ORCHESTRATION_BUDGET_MS,
+    );
   }
 
   const traceResult = await client.query(
