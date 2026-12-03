@@ -9,7 +9,7 @@ export type DelegationStep = {
 export type DelegationPlan = {
   version: 1;
   status: "ready" | "fallback";
-  maxSteps: 3;
+  maxSteps: number;
   steps: DelegationStep[];
   fallbackAgentId: string;
 };
