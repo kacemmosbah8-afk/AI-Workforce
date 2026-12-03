@@ -1,6 +1,7 @@
 type PlatformOwnerIdentity = {
   id?: string | null;
   email?: string | null;
+  emailVerified?: boolean;
 };
 
 export function isPlatformOwner(
@@ -15,5 +16,5 @@ export function isPlatformOwner(
     .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
 
   return ownerIds.includes(user.id) ||
-    Boolean(user.email && ownerEmails.includes(user.email.toLowerCase()));
+    Boolean(user.email && user.emailVerified === true && ownerEmails.includes(user.email.toLowerCase()));
 }
