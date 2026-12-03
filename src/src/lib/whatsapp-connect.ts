@@ -59,15 +59,27 @@ export async function completeWhatsAppSignup(input: WhatsAppSignupInput): Promis
   }
 
   const authHeaders = { Authorization: "Bearer " + accessToken };
-  const wabaUrl = new URL("https://graph.facebook.com/" + graphVersion + "/" + input.waba_id + "/subscribed_apps");
-  await graphRequest(wabaUrl, { method: "POST", headers: authHeaders });
+  const wabaUrl = new URL("https://graph.facebook.com/" + graphVersion + "/" + input.waba_id);
+  const waba = await graphRequest(wabaUrl, { headers: authHeaders });
+  if (String(waba?.id) !== input.waba_id) {
+    throw new Error("Meta did not verify the selected WhatsApp Business Account.");
+  }
+
+  const subscribeUrl = new URL("https://graph.facebook.com/" + graphVersion + "/" + input.waba_id + "/subscribed_apps");
+  const subscription = await graphRequest(subscribeUrl, { method: "POST", headers: authHeaders });
+  if (subscription?.success !== true) {
+    throw new Error("Meta did not confirm the WhatsApp webhook subscription.");
+  }
 
   const registerUrl = new URL("https://graph.facebook.com/" + graphVersion + "/" + input.phone_number_id + "/register");
-  await graphRequest(registerUrl, {
+  const registration = await graphRequest(registerUrl, {
     method: "POST",
     headers: { ...authHeaders, "Content-Type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", pin: input.pin }),
   });
+  if (registration?.success !== true) {
+    throw new Error("Meta did not confirm registration of the selected WhatsApp phone number.");
+  }
 
   const phoneUrl = new URL("https://graph.facebook.com/" + graphVersion + "/" + input.phone_number_id);
   phoneUrl.searchParams.set("fields", "id,display_phone_number,verified_name");
