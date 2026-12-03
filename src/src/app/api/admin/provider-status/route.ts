@@ -43,6 +43,12 @@ const providers = [
     note: "AIW_KNOWLEDGE_BUCKET is optional and defaults to aiw-knowledge. The bucket must exist and be private.",
   },
   {
+    key: "email",
+    name: "Email delivery and inbound",
+    env: ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET"],
+    note: "Requires a verified sending domain, an inbound receiving domain and a signed email.received webhook pointed at /api/webhooks/email.",
+  },
+  {
     key: "voice",
     name: "Retell voice",
     env: ["RETELL_API_KEY"],
