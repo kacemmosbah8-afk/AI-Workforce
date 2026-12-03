@@ -219,6 +219,7 @@ export default function CRMPage() {
           </form>}
           <div className="crm-summary-grid">
             <article><span>Contacts</span><strong>{data.contacts.length}</strong><small>Customer profiles</small></article>
+            <article><span>Active opportunities</span><strong>{data.deals.filter((deal: any) => !["won","lost"].includes(deal.stage)).length}</strong><small>Open sales pipeline</small></article>
             <article><span>Orders</span><strong>{data.orders.length}</strong><small>Tracked transactions</small></article>
             <article><span>Open tasks</span><strong>{data.tasks.filter((task: any) => !["completed","cancelled"].includes(task.status)).length}</strong><small>Work to complete</small></article>
             <article><span>Appointments</span><strong>{data.appointments.length}</strong><small>Scheduled bookings</small></article>
