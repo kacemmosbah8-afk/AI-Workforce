@@ -111,18 +111,35 @@ export async function POST(request: Request, { params }: Context) {
       );
       const delivery = await sendText(client, workspaceId, id, content);
       if (delivery?.retryable) throw new Error("Temporary WhatsApp delivery failure.");
+      const deliveryState = delivery?.ok ? "sent" : delivery?.ambiguous ? "unknown" : "failed";
       const saved = await client.query(
         `update public.messages set status=$1,external_message_id=$2,
-           metadata=metadata || jsonb_build_object('provider_error_code',$3)
-         where workspace_id=$4 and id=$5
-         returning id,conversation_id,direction,sender_type,content,status,external_message_id,created_at`,
-        [delivery?.ok ? "sent" : "failed", delivery?.id || null, delivery?.error_code || null, workspaceId, inserted.rows[0].id],
+           metadata=metadata || jsonb_build_object('provider_error_code',$3,'delivery_state',$4)
+         where workspace_id=$5 and id=$6
+         returning id,conversation_id,direction,sender_type,content,status,external_message_id,metadata,created_at`,
+        [delivery?.ok ? "sent" : "failed", delivery?.id || null, delivery?.error_code || null, deliveryState, workspaceId, inserted.rows[0].id],
       );
-      await client.query(
-        "update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
-        [workspaceId, id],
-      );
-      return { missing: false as const, unsupported: false as const, message: saved.rows[0] };
+      if (delivery?.ambiguous) {
+        await client.query(
+          "update public.conversations set status='handed_off',last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
+          [workspaceId, id],
+        );
+        await client.query(
+          `insert into public.handoffs(workspace_id,conversation_id,reason,status)
+           select $1,$2,'WhatsApp provider accepted or may have accepted the message but returned no reliable confirmation; verify before resending','open'
+           where not exists (
+             select 1 from public.handoffs
+              where workspace_id=$1 and conversation_id=$2 and status in ('open','accepted')
+           )`,
+          [workspaceId, id],
+        );
+      } else {
+        await client.query(
+          "update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
+          [workspaceId, id],
+        );
+      }
+      return { missing: false as const, unsupported: false as const, ambiguous: Boolean(delivery?.ambiguous), message: saved.rows[0] };
     });
 
     if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
