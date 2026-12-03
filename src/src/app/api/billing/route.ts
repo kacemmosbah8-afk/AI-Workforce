@@ -15,7 +15,7 @@ export async function GET() {
         `select s.id,s.status,s.provider,s.provider_subscription_id,s.provider_customer_id,
                 s.provider_price_id,s.current_period_start,s.current_period_end,
                 s.cancel_at_period_end,s.next_billed_at,s.last_payment_at,s.billing_interval,s.trial_ends_at,
-                p.plan_key,p.name plan_name,p.limits,p.features
+                p.plan_key,case when p.plan_key='pro' then 'Growth' else p.name end as plan_name,p.limits,p.features
            from public.subscriptions s
            join public.plans p on p.id=s.plan_id
           where s.workspace_id=$1 limit 1`,
@@ -31,7 +31,7 @@ export async function GET() {
         [workspaceId],
       ),
       client.query(
-        "select w.plan_key,p.name plan_name,p.limits,p.features from public.workspaces w left join public.plans p on p.plan_key=w.plan_key where w.id=$1",
+        "select w.plan_key,case when p.plan_key='pro' then 'Growth' else p.name end as plan_name,p.limits,p.features from public.workspaces w left join public.plans p on p.plan_key=w.plan_key where w.id=$1",
         [workspaceId],
       ),
       client.query(
