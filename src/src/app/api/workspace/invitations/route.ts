@@ -69,6 +69,14 @@ export async function POST(request: Request) {
           and status='active' limit 1`, [workspaceId],
     );
     if (!["owner", "admin"].includes(access.rows[0]?.role)) return { forbidden: true as const };
+    // Expired invitations are closed before inserting a replacement so the
+    // workspace/email uniqueness guard remains effective without blocking resends.
+    await client.query(
+      `update public.workspace_invitations set revoked_at=now()
+        where workspace_id=$1 and email=$2 and accepted_at is null
+          and revoked_at is null and expires_at<=now()`,
+      [workspaceId, email],
+    );
     const existing = await client.query(
       `select 1 from public.workspace_members m join public.profiles p on p.id=m.user_id
         where m.workspace_id=$1 and lower(p.email)=lower($2) and m.status='active' limit 1`,
