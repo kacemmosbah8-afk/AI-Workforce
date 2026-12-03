@@ -1,5 +1,5 @@
 import { tenant } from "@/lib/tenant";
-import { getPaddleConfig, getPaddlePrice, getPaddlePriceId } from "@/lib/paddle";
+import { getPaddleConfig, getPaddlePrice, getPaddlePriceId, isCardRequiredFreeTrialPrice, type PaddleBillingInterval } from "@/lib/paddle";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET() {
       client.query(
         `select s.id,s.status,s.provider,s.provider_subscription_id,s.provider_customer_id,
                 s.provider_price_id,s.current_period_start,s.current_period_end,
-                s.cancel_at_period_end,s.next_billed_at,s.last_payment_at,
+                s.cancel_at_period_end,s.next_billed_at,s.last_payment_at,s.billing_interval,s.trial_ends_at,
                 p.plan_key,p.name plan_name,p.limits,p.features
            from public.subscriptions s
            join public.plans p on p.id=s.plan_id
@@ -73,18 +73,32 @@ export async function GET() {
 
   const config = getPaddleConfig();
   const providerReady = Boolean(config.apiKey && config.clientToken && config.webhookSecret);
+  const intervals: PaddleBillingInterval[] = ["month", "year"];
   const plans = await Promise.all(result.plans.map(async (plan: any) => {
-    if (plan.plan_key === "free") return { ...plan, checkout_ready: false, price: null };
-    const priceId = getPaddlePriceId(plan.plan_key);
-    let price = null;
-    if (priceId && config.apiKey) {
-      try { price = await getPaddlePrice(priceId); } catch { price = null; }
+    if (plan.plan_key === "free") {
+      return { ...plan, prices: { month: null, year: null }, checkout_ready: false };
     }
+    const prices = await Promise.all(intervals.map(async (interval) => {
+      const priceId = getPaddlePriceId(plan.plan_key, interval);
+      if (!priceId || !config.apiKey) return [interval, null] as const;
+      try {
+        const price = await getPaddlePrice(priceId);
+        const trialReady = isCardRequiredFreeTrialPrice(price, interval);
+        return [interval, {
+          ...price,
+          checkout_ready: providerReady && trialReady,
+          trial_ready: trialReady,
+        }] as const;
+      } catch {
+        return [interval, null] as const;
+      }
+    }));
+    const priceMap = Object.fromEntries(prices);
     return {
       ...plan,
-      checkout_ready: providerReady && Boolean(priceId),
-      price_id_configured: Boolean(priceId),
-      price,
+      name: plan.plan_key === "pro" ? "Growth" : plan.name,
+      prices: priceMap,
+      checkout_ready: intervals.some((interval) => Boolean(priceMap[interval]?.checkout_ready)),
     };
   }));
 
