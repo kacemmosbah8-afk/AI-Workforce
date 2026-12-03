@@ -53,6 +53,7 @@ test("event workflow migration enqueues inserts and claims events once across wo
         UNIQUE(workspace_id,user_id)
       );
       CREATE TABLE public.contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, name text DEFAULT 'Visitor', updated_at timestamptz NOT NULL DEFAULT now());
+      CREATE TABLE public.crm_deals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id uuid NOT NULL, title text NOT NULL DEFAULT 'Opportunity');
     `);
 
     const scheduler = await readFile(new URL("../../migrations/20261210_workflow_scheduler.sql", import.meta.url), "utf8");
@@ -63,6 +64,8 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await setup.query(updateEvents);
     const crmPipeline = await readFile(new URL("../../migrations/20261218_crm_pipeline.sql", import.meta.url), "utf8");
     await setup.query(crmPipeline);
+    const dealEvents = await readFile(new URL("../../migrations/20261230_crm_deal_workflow_events.sql", import.meta.url), "utf8");
+    await setup.query(dealEvents);
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const workflowId = "20000000-0000-4000-8000-000000000001";
@@ -89,6 +92,19 @@ test("event workflow migration enqueues inserts and claims events once across wo
     assert.deepEqual(afterWorkflowAppointment.rows.map((row) => row.event_type), [
       "appointment.updated", "contact.created", "contact.updated", "order.created", "order.updated",
     ]);
+    await setup.query(
+      `INSERT INTO public.workflows(id,workspace_id,name,trigger_type,enabled,definition,event_type)
+       VALUES(gen_random_uuid(),$1,'Deal follow-up','event',true,'{"steps":[{"type":"create_task","title":"Follow up on opportunity"}]}'::jsonb,'deal.created')`,
+      [workspaceId],
+    );
+    await setup.query("INSERT INTO public.crm_deals(workspace_id,title) VALUES($1,'New opportunity')", [workspaceId]);
+    await setup.query("UPDATE public.crm_deals SET title='Qualified opportunity' WHERE workspace_id=$1", [workspaceId]);
+    const dealEventsQueued = await setup.query(
+      "SELECT event_type,payload FROM public.workflow_event_queue WHERE workspace_id=$1 AND event_type LIKE 'deal.%' ORDER BY event_type",
+      [workspaceId],
+    );
+    assert.deepEqual(dealEventsQueued.rows.map((row) => row.event_type), ["deal.created", "deal.updated"]);
+    assert.ok(dealEventsQueued.rows.every((row) => row.payload.record_id));
 
     workerA = await pool.connect();
     workerB = await pool.connect();
@@ -96,12 +112,12 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await workerA.query("SET ROLE aiw_app");
     await workerB.query("SET ROLE aiw_app");
     const first = await workerA.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
-    assert.equal(first.rows.length, 5);
+    assert.equal(first.rows.length, 7);
     const concurrent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
     assert.equal(concurrent.rows.length, 0);
     await workerA.query("COMMIT");
     const subsequent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
-    assert.equal(subsequent.rows.length, 5);
+    assert.equal(subsequent.rows.length, 7);
 
     const eventId = queued.rows[0].id;
     await setup.query(
