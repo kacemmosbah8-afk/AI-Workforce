@@ -115,7 +115,7 @@ export default function InboxPage() {
       if (!response.ok) throw new Error(data.error || "Could not send message.");
       setDraft("");
       setMessages((current) => [...current, data.message]);
-      setNotice(data.message?.status === "sent" ? "Message sent." : data.message?.status === "failed" ? "Message could not be delivered. Check the WhatsApp connection and plan limits." : "Message queued. Delivery status will update when Meta responds.");
+      setNotice(data.ambiguous ? "Delivery outcome is uncertain. Check WhatsApp before resending; a human handoff has been opened." : data.message?.status === "sent" ? "Message sent." : data.message?.status === "failed" ? "Message could not be delivered. Check the WhatsApp connection and plan limits." : "Message queued. Delivery status will update when Meta responds.");
       await loadConversations();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not send message.");
