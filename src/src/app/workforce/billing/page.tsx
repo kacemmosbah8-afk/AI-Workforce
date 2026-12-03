@@ -182,7 +182,7 @@ export default function BillingPage() {
             </div>
 
             <section className="billing-usage-card">
-              <div className="billing-section-heading"><div><h2>Monthly usage</h2><p>Usage resets at the start of each billing month. WhatsApp: {Number(usage.whatsapp_messages || 0).toLocaleString()} · Instagram: {Number(usage.instagram_messages || 0).toLocaleString()} · Email: {Number(usage.email_messages || 0).toLocaleString()}</p></div></div>
+              <div className="billing-section-heading"><div><h2>Monthly usage</h2><p>Usage resets at the start of each calendar month. WhatsApp: {Number(usage.whatsapp_messages || 0).toLocaleString()} · Instagram: {Number(usage.instagram_messages || 0).toLocaleString()} · Email: {Number(usage.email_messages || 0).toLocaleString()}</p></div></div>
               <div className="billing-usage-grid">
                 {Object.entries(usageLabels).map(([metric, item]) => {
                   const used = Number(usage[metric] || 0);
