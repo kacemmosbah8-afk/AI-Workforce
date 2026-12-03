@@ -9,6 +9,9 @@ test("CRM pipeline report uses tenant-scoped, currency-separated weighted foreca
     readFile(new URL("../app/workforce/reports/page.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(runner, /"crm_pipeline"/);
+  assert.match(runner, /function sameOrigin/);
+  assert.match(runner, /Cross-origin requests are not allowed/);
+  assert.match(runner, /Content-Type must be application\\/json/);
   assert.match(runner, /type === "sales" \|\| type === "crm_pipeline" \? 30/);
   assert.match(runner, /from public\.crm_deals[\s\S]*where workspace_id=\$1/);
   assert.match(runner, /group by currency/);
