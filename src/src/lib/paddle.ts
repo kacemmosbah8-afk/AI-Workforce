@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type PaddlePlanKey = "starter" | "pro" | "business";
+export type PaddleBillingInterval = "month" | "year";
 export type PaddleEnvironment = "sandbox" | "production";
 
 export function getPaddleConfig() {
@@ -15,21 +16,42 @@ export function getPaddleConfig() {
   return { apiKey, clientToken, webhookSecret, environment, baseUrl };
 }
 
-export function getPaddlePriceId(planKey: PaddlePlanKey): string | null {
-  const names: Record<PaddlePlanKey, string> = {
-    starter: "PADDLE_PRICE_STARTER",
-    pro: "PADDLE_PRICE_PRO",
-    business: "PADDLE_PRICE_BUSINESS",
-  };
-  const value = process.env[names[planKey]]?.trim() || "";
+export function getPaddlePriceId(
+  planKey: PaddlePlanKey,
+  billingInterval: PaddleBillingInterval = "month",
+): string | null {
+  const suffix = billingInterval === "year" ? "_ANNUAL" : "";
+  const value = process.env["PADDLE_PRICE_" + planKey.toUpperCase() + suffix]?.trim() || "";
   return /^pri_[a-z0-9]{20,40}$/i.test(value) ? value : null;
 }
 
-export function getPaddlePlanForPrice(priceId: string): PaddlePlanKey | null {
+export function getPaddlePlanForPrice(priceId: string): { planKey: PaddlePlanKey; billingInterval: PaddleBillingInterval } | null {
   for (const planKey of ["starter", "pro", "business"] as const) {
-    if (getPaddlePriceId(planKey) === priceId) return planKey;
+    for (const billingInterval of ["month", "year"] as const) {
+      if (getPaddlePriceId(planKey, billingInterval) === priceId) return { planKey, billingInterval };
+    }
   }
   return null;
+}
+
+export function isCardRequiredFreeTrialPrice(
+  price: { interval?: string | null; frequency?: number | null; trial_period?: {
+    interval?: string | null;
+    frequency?: number | null;
+    requires_payment_method?: boolean;
+    has_unit_price?: boolean;
+  } | null } | null,
+  billingInterval: PaddleBillingInterval,
+): boolean {
+  return Boolean(
+    price &&
+    price.interval === billingInterval &&
+    price.frequency === 1 &&
+    price.trial_period?.interval === "day" &&
+    price.trial_period.frequency === 7 &&
+    price.trial_period.requires_payment_method !== false &&
+    price.trial_period.has_unit_price !== true
+  );
 }
 
 export async function paddleRequest<T = any>(path: string, init: RequestInit = {}): Promise<T> {
@@ -76,12 +98,25 @@ export async function getPaddlePrice(priceId: string) {
   const result = await paddleRequest<{ data?: any }>("/prices/" + encodeURIComponent(priceId));
   const price = result.data;
   if (!price?.id || price.id !== priceId) throw new Error("Paddle price could not be verified.");
+  const currencyCode = String(price.unit_price?.currency_code || "");
+  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error("Paddle price has an invalid currency.");
+  const amountMinor = Number(price.unit_price?.amount);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) throw new Error("Paddle price has an invalid amount.");
+  const fractionDigits = new Intl.NumberFormat("en", { style: "currency", currency: currencyCode }).resolvedOptions().maximumFractionDigits;
+  const trial = price.trial_period;
   return {
     id: price.id,
-    amount: String(price.unit_price?.amount || "0"),
-    currency_code: String(price.unit_price?.currency_code || "USD"),
+    amount: amountMinor / (10 ** fractionDigits),
+    amount_minor: amountMinor,
+    currency_code: currencyCode,
     interval: price.billing_cycle?.interval || null,
     frequency: price.billing_cycle?.frequency || null,
+    trial_period: trial ? {
+      interval: trial.interval || null,
+      frequency: trial.frequency || null,
+      requires_payment_method: trial.requires_payment_method !== false,
+      has_unit_price: trial.unit_price !== null && trial.unit_price !== undefined,
+    } : null,
     product_name: String(price.product?.name || price.name || ""),
   };
 }
