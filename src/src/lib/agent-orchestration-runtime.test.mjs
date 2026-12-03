@@ -133,17 +133,25 @@ test("durable retries honor the validated delegation plan persisted at enqueue t
     requests.push(body);
     const system = body.messages[0].content;
     if (system.includes("read-only specialist consultant")) {
-      assert.match(system, /support aspect/);
-      return jsonResponse({ choices: [{ message: { content: "Stored support findings." } }], usage: { total_tokens: 20 } });
+      if (system.includes("support aspect")) {
+        assert.equal(requests.filter((item) => item.messages[0].content.includes("read-only specialist consultant")).length, 1);
+        return jsonResponse({ choices: [{ message: { content: "Stored support findings." } }], usage: { total_tokens: 20 } });
+      }
+      assert.match(system, /sales aspect/);
+      return jsonResponse({ choices: [{ message: { content: "Stored sales findings." } }], usage: { total_tokens: 21 } });
     }
     assert.match(system, /Stored support findings/);
+    assert.match(system, /Stored sales findings/);
     return jsonResponse({ choices: [{ message: { content: "Persisted-plan supervisor reply." } }], usage: { total_tokens: 25 } });
   };
   const persistedPlan = {
     version: 1,
     status: "ready",
     maxSteps: 3,
-    steps: [{ intent: "support", agentId: "support", sequence: 1 }],
+    steps: [
+      { intent: "support", agentId: "support", sequence: 1 },
+      { intent: "sales", agentId: "sales", sequence: 2 },
+    ],
     fallbackAgentId: "supervisor",
   };
   try {
@@ -154,7 +162,9 @@ test("durable retries honor the validated delegation plan persisted at enqueue t
       persistedPlan,
     );
     assert.equal(reply, "Persisted-plan supervisor reply.");
-    assert.equal(requests.length, 2, "only the persisted support specialist and supervisor should run");
+    assert.equal(requests.length, 3, "the persisted support-then-sales order and supervisor synthesis should run");
+    assert.match(requests[0].messages[0].content, /support aspect/);
+    assert.match(requests[1].messages[0].content, /sales aspect/);
     assert.equal(client.statements.some((item) => item.sql.includes("insert into public.agent_orchestration_runs")), true);
   } finally {
     globalThis.fetch = originalFetch;
