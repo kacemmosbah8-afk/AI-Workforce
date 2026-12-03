@@ -12,6 +12,18 @@ declare global {
   }
 }
 
+async function readJsonResponse(response: Response): Promise<Record<string, any>> {
+  const raw = await response.text();
+  if (!raw.trim()) throw new Error("The server returned an empty response (HTTP " + response.status + "). Please retry or contact the platform administrator.");
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid response");
+    return value as Record<string, any>;
+  } catch {
+    throw new Error("The server returned an unreadable response (HTTP " + response.status + "). Please retry.");
+  }
+}
+
 type Agent = { id: string; name: string; status: string };
 type SignupSession = { phone_number_id: string; waba_id: string; business_id: string };
 
@@ -40,13 +52,26 @@ export default function WhatsAppPage() {
       return;
     }
     const [agentData, configData, integrationData] = await Promise.all([
-      agentResponse.json(), configResponse.json(), integrationsResponse.json(),
+      readJsonResponse(agentResponse), readJsonResponse(configResponse), readJsonResponse(integrationsResponse),
     ]);
     if (!agentResponse.ok || !configResponse.ok || !integrationsResponse.ok) {
       throw new Error(agentData.error || configData.error || integrationData.error || "Could not load channel settings.");
     }
     setAgents(agentData.agents || []);
-    setConfig(configData);
+    if (
+      typeof configData.configured !== "boolean" ||
+      !(configData.app_id === null || typeof configData.app_id === "string") ||
+      !(configData.config_id === null || typeof configData.config_id === "string") ||
+      typeof configData.graph_api_version !== "string"
+    ) {
+      throw new Error("WhatsApp setup returned an invalid configuration response.");
+    }
+    setConfig({
+      configured: configData.configured,
+      app_id: configData.app_id,
+      config_id: configData.config_id,
+      graph_api_version: configData.graph_api_version,
+    });
     setChannels((integrationData.channels || []).filter((channel: any) => channel.channel === "whatsapp"));
     setAgentId((current) => current || agentData.agents?.[0]?.id || "");
   }, []);
@@ -86,7 +111,7 @@ export default function WhatsAppPage() {
           pin,
         }),
       });
-      const data = await response.json();
+      const data = await readJsonResponse(response);
       if (!response.ok) throw new Error(data.error || "WhatsApp could not be connected.");
       setNotice("WhatsApp Business is connected. Your AI employee is linked to this number.");
       setPin("");
@@ -215,7 +240,7 @@ export default function WhatsAppPage() {
           {loading ? <div className="wa-loading">Preparing your connection…</div> : !config?.configured ? (
             <div className="wa-setup-needed">
               <strong>Platform setup is still in progress</strong>
-              <p>The platform administrator must finish the Meta app configuration before customers can connect their numbers. No API keys or technical credentials are required from you.</p>
+              <p>Action required from the AI Workforce platform owner: complete the Meta app setup and add the WhatsApp Embedded Signup configuration. Customers will not need API keys or technical credentials.</p>
             </div>
           ) : (
             <>
