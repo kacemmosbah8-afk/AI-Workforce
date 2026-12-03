@@ -472,5 +472,5 @@ test("CRM deal creation is exposed as a strict, owner-configurable function sche
   assert.equal(tools.length, 1);
   assert.equal(tools[0].function.name, "crm_deal_create");
   assert.equal(tools[0].function.parameters.additionalProperties, false);
-  assert.equal(tools[0].function.parameters.properties.expected_close_date.pattern, "^\\\\d{4}-\\\\d{2}-\\\\d{2}$");
+  assert.equal(tools[0].function.parameters.properties.expected_close_date.pattern, "^\\d{4}-\\d{2}-\\d{2}$");
 });
