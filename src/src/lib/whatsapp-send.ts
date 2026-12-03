@@ -1,12 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { unseal } from "./crypto.ts";
 import { assertPlanLimit, PlanLimitError, recordUsage } from "./usage.ts";
+import { recordProviderUsage } from "./provider-usage.ts";
 
 type WhatsAppSendResult =
   | { ok: true; retryable: false; id: string; error_code: null; plan_limit_reached: false }
   | { ok: false; retryable: boolean; ambiguous?: boolean; id: null; error_code: number | null; plan_limit_reached?: boolean }
   | null;
 
-export async function sendText(client: any, workspaceId: string, conversationId: string, text: string): Promise<WhatsAppSendResult> {
+export async function sendText(client: any, workspaceId: string, conversationId: string, text: string, usageEventKey?: string): Promise<WhatsAppSendResult> {
   const result = await client.query(
     `select co.agent_id,ca.channel,ca.display_name,ca.external_account_id,ct.phone,ct.email,ct.external_contact_id,
             cc.encrypted_access_token,cc.iv,cc.auth_tag
@@ -27,15 +29,14 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   if (account.channel === "instagram" && !account.external_contact_id) return null;
   if (account.channel === "email" && (!account.email || !/^\S+@\S+\.\S+$/.test(account.external_account_id || ""))) return null;
 
-  if (account.channel === "whatsapp") {
-    try {
-      await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
-    } catch (error) {
-      if (error instanceof PlanLimitError) {
-        return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
-      }
-      throw error;
+  try {
+    // One shared allowance caps aggregate outbound spend across all connected channels.
+    await assertPlanLimit(client, workspaceId, "outbound_messages_per_month", "outbound_messages", 1);
+  } catch (error) {
+    if (error instanceof PlanLimitError) {
+      return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
     }
+    throw error;
   }
 
   let response: Response;
@@ -98,9 +99,23 @@ export async function sendText(client: any, workspaceId: string, conversationId:
 
   const metric = account.channel === "whatsapp" ? "whatsapp_messages" :
     account.channel === "instagram" ? "instagram_messages" : "email_messages";
-  await recordUsage(client, workspaceId, account.agent_id, metric, 1, "message");
   const providerMessageId = account.channel === "email" ? data?.id :
     account.channel === "instagram" ? (data?.message_id || data?.messages?.[0]?.id) : data?.messages?.[0]?.id;
+  await recordUsage(client, workspaceId, account.agent_id, metric, 1, "message");
+  await recordUsage(client, workspaceId, account.agent_id, "outbound_messages", 1, "message");
+  await recordProviderUsage(client, workspaceId, {
+    provider: account.channel === "email" ? "resend" : "meta",
+    service: account.channel,
+    metricKey: "outbound_messages",
+    quantity: 1,
+    unit: "message",
+    idempotencyKey: (usageEventKey || randomUUID()) + ":provider-accepted",
+    agentId: account.agent_id,
+    metadata: {
+      channel: account.channel,
+      ...(typeof providerMessageId === "string" ? { provider_message_id: providerMessageId } : {}),
+    },
+  });
   if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
     return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
   }
