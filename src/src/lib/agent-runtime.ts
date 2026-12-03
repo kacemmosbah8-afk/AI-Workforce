@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { assertPlanLimit, recordUsage } from "./usage.ts";
+import { recordProviderUsage } from "./provider-usage.ts";
 import { getAgentContext } from "./agent-context.ts";
 import { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } from "./agent-tool-schemas.ts";
 import { hashAgentToolInput, dispatchAgentTool } from "./agent-tool-adapters.ts";
@@ -29,7 +30,7 @@ type GatewayReply = {
       }>;
     };
   }>;
-  usage?: { total_tokens?: number };
+  usage?: { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
 };
 
 export async function makeReply(
@@ -122,6 +123,33 @@ export async function makeReply(
   await recordUsage(client, workspaceId, agentId, "ai_requests", 1, "request");
   if (data.usage?.total_tokens) {
     await recordUsage(client, workspaceId, agentId, "ai_tokens", data.usage.total_tokens, "token");
+  }
+  await recordProviderUsage(client, workspaceId, {
+    provider: "neon_ai_gateway",
+    service: "llm",
+    metricKey: "inference_requests",
+    quantity: 1,
+    unit: "request",
+    idempotencyKey: (inboundMessageId || randomUUID()) + ":inference:initial",
+    agentId,
+    model,
+    inputTokens: data.usage?.prompt_tokens ?? null,
+    outputTokens: data.usage?.completion_tokens ?? null,
+    metadata: { channel_context: conversationId ? "conversation" : "direct" },
+  });
+  if (data.usage?.total_tokens) {
+    await recordProviderUsage(client, workspaceId, {
+      provider: "neon_ai_gateway",
+      service: "llm",
+      metricKey: "total_tokens",
+      quantity: data.usage.total_tokens,
+      unit: "token",
+      idempotencyKey: (inboundMessageId || randomUUID()) + ":tokens:initial",
+      agentId,
+      model,
+      inputTokens: data.usage?.prompt_tokens ?? null,
+      outputTokens: data.usage?.completion_tokens ?? null,
+    });
   }
 
   const assistant = data.choices?.[0]?.message;
@@ -248,6 +276,33 @@ export async function makeReply(
           if (typeof generatedReply === "string" && generatedReply.trim()) finalReply = generatedReply.trim();
           await recordUsage(client, workspaceId, agentId, "ai_requests", 1, "request");
           if (finalData.usage?.total_tokens) await recordUsage(client, workspaceId, agentId, "ai_tokens", finalData.usage.total_tokens, "token");
+          await recordProviderUsage(client, workspaceId, {
+            provider: "neon_ai_gateway",
+            service: "llm",
+            metricKey: "inference_requests",
+            quantity: 1,
+            unit: "request",
+            idempotencyKey: (inboundMessageId || randomUUID()) + ":inference:followup",
+            agentId,
+            model,
+            inputTokens: finalData.usage?.prompt_tokens ?? null,
+            outputTokens: finalData.usage?.completion_tokens ?? null,
+            metadata: { channel_context: conversationId ? "conversation" : "direct", phase: "tool_followup" },
+          });
+          if (finalData.usage?.total_tokens) {
+            await recordProviderUsage(client, workspaceId, {
+              provider: "neon_ai_gateway",
+              service: "llm",
+              metricKey: "total_tokens",
+              quantity: finalData.usage.total_tokens,
+              unit: "token",
+              idempotencyKey: (inboundMessageId || randomUUID()) + ":tokens:followup",
+              agentId,
+              model,
+              inputTokens: finalData.usage?.prompt_tokens ?? null,
+              outputTokens: finalData.usage?.completion_tokens ?? null,
+            });
+          }
         }
       } catch {
         // Preserve the safe deterministic fallback below if the follow-up generation is unavailable.
