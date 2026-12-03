@@ -186,4 +186,7 @@ test("CRM deal lifecycle triggers are exposed consistently and close dates use s
   assert.ok(api.includes("select id,name,email,phone from public.contacts"));
   assert.ok(builder.includes("Start with a proven workflow"));
   assert.ok(builder.includes("Choose a customer from CRM"));
+  assert.ok(builder.includes("View details"));
+  assert.ok(builder.includes("Completed actions"));
+  assert.ok(builder.includes("What failed"));
 });
