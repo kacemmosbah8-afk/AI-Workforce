@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook } from "@/lib/paddle";
+import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, type PaddleBillingInterval } from "@/lib/paddle";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -272,10 +272,15 @@ export async function POST(request: Request) {
   }
 
   const priceId = String(data.items?.[0]?.price?.id || data.items?.[0]?.price_id || "");
+  const mappedPrice = priceId ? getPaddlePlanForPrice(priceId) : null;
   const customPlanKey = ["starter", "pro", "business"].includes(String(customData.plan_key))
     ? String(customData.plan_key)
     : null;
-  const planKey = priceId ? getPaddlePlanForPrice(priceId) : customPlanKey;
+  const planKey = mappedPrice?.planKey || customPlanKey;
+  const customInterval = ["month", "year"].includes(String(customData.billing_interval))
+    ? String(customData.billing_interval) as PaddleBillingInterval
+    : "month";
+  const billingInterval = mappedPrice?.billingInterval || customInterval;
   const status = mapSubscriptionStatus(eventType, data.status);
   if (!status) return Response.json({ received: true, ignored: true, reason: "unsupported_subscription_status" }, { headers });
   const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
@@ -325,13 +330,14 @@ export async function POST(request: Request) {
     const currentPeriod = data.current_billing_period || {};
     const scheduledChange = data.scheduled_change || {};
     const nextBilledAt = isoOrNull(data.next_billed_at);
+    const trialEndsAt = status === "trialing" ? nextBilledAt : null;
 
     const subscriptionSaved = await client.query(
       `insert into public.subscriptions
         (workspace_id,plan_id,status,provider,provider_subscription_id,provider_customer_id,
-         provider_price_id,current_period_start,current_period_end,cancel_at_period_end,next_billed_at,
-         last_payment_at,provider_event_occurred_at,provider_event_id,updated_at)
-       values($1,$2,$3,'paddle',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now())
+         provider_price_id,billing_interval,trial_ends_at,current_period_start,current_period_end,
+         cancel_at_period_end,next_billed_at,last_payment_at,provider_event_occurred_at,provider_event_id,updated_at)
+       values($1,$2,$3,'paddle',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
        on conflict(workspace_id) do update set
          plan_id=excluded.plan_id,
          status=excluded.status,
@@ -339,6 +345,8 @@ export async function POST(request: Request) {
          provider_subscription_id=excluded.provider_subscription_id,
          provider_customer_id=excluded.provider_customer_id,
          provider_price_id=excluded.provider_price_id,
+         billing_interval=excluded.billing_interval,
+         trial_ends_at=excluded.trial_ends_at,
          current_period_start=excluded.current_period_start,
          current_period_end=excluded.current_period_end,
          cancel_at_period_end=excluded.cancel_at_period_end,
@@ -357,6 +365,8 @@ export async function POST(request: Request) {
         subscriptionId,
         customerId,
         priceId || null,
+        billingInterval,
+        trialEndsAt,
         isoOrNull(currentPeriod.starts_at),
         isoOrNull(currentPeriod.ends_at),
         scheduledChange.action === "cancel",
