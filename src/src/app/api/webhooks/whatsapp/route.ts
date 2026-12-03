@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { pool } from "@/lib/db";
 import { processDueWhatsAppWebhookEvents } from "@/lib/whatsapp-webhook-retries";
 import { processAgentOrchestrationJobs } from "@/lib/agent-orchestration-worker";
+import { ingestInstagramMessage } from "@/lib/instagram-inbound";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -112,6 +113,10 @@ export async function POST(request: Request) {
           const processing = await processDueWhatsAppWebhookEvents(1, String(message.id));
           queuedOrchestrationJobs += processing.claimed;
         }
+      }
+      for (const event of entry?.messaging || []) {
+        const accepted = await ingestInstagramMessage(String(entry?.id || ""), event);
+        if (accepted) queuedOrchestrationJobs += 1;
       }
     }
     for (let index = 0; index < Math.min(queuedOrchestrationJobs, 3); index += 1) {
