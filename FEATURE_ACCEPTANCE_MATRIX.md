@@ -48,3 +48,12 @@ Never promote PARTIAL/BLOCKED/NOT STARTED to DONE based only on schema presence,
 - [x] Workspace team UI now lists open invitations, creates member-only invitations, shows the raw token once, and supports revocation.
 - [ ] Invitation email delivery, signed-in verified-email token acceptance, member activation, resend flow, and end-to-end tests remain release gates. The current API/UI is an invitation-management foundation, not a complete invitation journey; the token is not yet redeemable.
 - [ ] Migration must be applied and tested on an isolated Neon branch before any production rollout.
+
+
+## Release readiness — 2026-12-03
+
+- The latest verified preview build (commit `fdb763ab36dd39b067e46b3283e89a6493b0e811`, CI run #1300) passed dependency installation, safe-sandbox contract tests, PostgreSQL migration/security tests, and the Next.js production build. The three employee-creation/WhatsApp response-handling fixes from that preview have now been ported onto this integration branch; the resulting current-head CI runs are pending and must pass before a refreshed preview is declared verified.
+- The durable orchestration-job migration and PostgreSQL contract test are present on this integration branch. They are review-only and have not been applied to production. The runtime enqueue/worker/operator controls are not yet wired; do not describe cancellation/recovery as end-to-end complete.
+- The previously shared Vercel preview deployment used the production Neon database connection. It is suitable for UI inspection only, not for creating employees, writing customer records, or testing live integrations. A separate non-production database and matching preview environment variables are release blockers.
+- Meta Embedded Signup code is implemented, but live customer connection remains blocked until the platform owner supplies/configures Meta App ID, App Secret, Embedded Signup Config ID, webhook verify token, and approved Meta app permissions. Voice remains blocked on Retell credentials/number; billing activation remains blocked on Paddle credentials and price IDs. Never substitute fabricated values.
+- No production migration, production deployment, or PR merge is authorized by this status update.
