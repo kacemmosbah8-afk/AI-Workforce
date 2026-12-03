@@ -2,7 +2,7 @@ import { tenant } from "@/lib/tenant";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
-const types = new Set(["daily_summary", "weekly_summary", "calls", "appointments", "sales", "agent_performance", "custom"]);
+const types = new Set(["daily_summary", "weekly_summary", "calls", "appointments", "sales", "crm_pipeline", "agent_performance", "custom"]);
 const frequencies = new Set(["daily", "weekly", "monthly"]);
 
 function sameOrigin(request: Request) {
