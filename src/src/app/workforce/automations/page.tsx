@@ -66,6 +66,7 @@ export default function AutomationsPage() {
   const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -274,9 +275,13 @@ export default function AutomationsPage() {
             }
           </section>
           <section className="panel-card automation-list-card">
-            <div className="section-head"><div><h2>Execution history</h2><p>Latest workflow runs and outcomes.</p></div></div>
+            <div className="section-head"><div><h2>Execution history</h2><p>Inspect outcomes, failed actions and the data that started each run.</p></div></div>
             {!data.runs?.length ? <div className="muted-empty"><span>◷</span><p>Workflow execution history will appear after the first run.</p></div> :
-              <div className="table-scroll"><table><thead><tr><th>WORKFLOW</th><th>STATUS</th><th>STARTED</th><th>FINISHED</th></tr></thead><tbody>{data.runs.map((run: any) => <tr key={run.id}><td><b>{run.workflow_name || String(run.workflow_id).slice(0,8)}</b></td><td>{run.status}</td><td>{run.started_at ? new Date(run.started_at).toLocaleString() : "—"}</td><td>{run.finished_at ? new Date(run.finished_at).toLocaleString() : "—"}</td></tr>)}</tbody></table></div>}
+              <div className="table-scroll"><table><thead><tr><th>WORKFLOW</th><th>STATUS</th><th>STARTED</th><th>FINISHED</th><th>DETAILS</th></tr></thead><tbody>{data.runs.map((run: any) => <><tr key={run.id}><td><b>{run.workflow_name || String(run.workflow_id).slice(0,8)}</b></td><td><span className={"workflow-run-status " + run.status}>{run.status}</span></td><td>{run.started_at ? new Date(run.started_at).toLocaleString() : "—"}</td><td>{run.finished_at ? new Date(run.finished_at).toLocaleString() : "—"}</td><td><button type="button" className="workflow-run-details-toggle" aria-expanded={expandedRunId === run.id} onClick={() => setExpandedRunId((current) => current === run.id ? null : run.id)}>{expandedRunId === run.id ? "Hide details" : "View details"}</button></td></tr>{expandedRunId === run.id && <tr key={run.id + "-details"}><td colSpan={5}><div className="workflow-run-details">
+                <div><b>Trigger</b><small>{run.input?.event_type || run.input?.trigger || "Manual or scheduled run"}</small></div>
+                {run.error && <div className="workflow-run-error"><b>What failed</b><small>{run.error}</small></div>}
+                <div><b>Completed actions · {Array.isArray(run.output) ? run.output.length : 0}</b>{Array.isArray(run.output) && run.output.length ? <ul>{run.output.map((item: any, index: number) => <li key={index}><strong>{String(item.type || "Action").replaceAll("_"," ")}</strong><span>{item.title || item.customer_name || item.service_name || item.id || "Completed"}</span></li>)}</ul> : <small>{run.error ? "No actions were committed for this failed run." : "No action output was recorded."}</small>}</div>
+              </div></td></tr>}</>)}</tbody></table></div>}
           </section>
         </div>
       </section>
