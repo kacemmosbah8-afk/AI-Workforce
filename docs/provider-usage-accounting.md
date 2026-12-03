@@ -13,4 +13,4 @@ AI Workforce keeps plan entitlements, customer-facing usage, and provider cost a
 
 ## Current integration status
 
-The AI runtime records actual token usage in the provider ledger. WhatsApp/Instagram/email quota usage remains in `usage_records`; provider-cost attribution for those channels and Retell call costs still requires provider-specific event mapping and verified billing data. An event with unknown cost is not a cost estimate.
+The AI runtime records actual token usage and model identity in the provider ledger. Retell call completion records billable minutes and the provider-reported call cost from `voice_calls.provider_cost_cents`; verify the cents and currency mapping against a real provider invoice before using it as financial reconciliation. WhatsApp/Instagram/email quota usage remains in `usage_records`; their per-message provider fees still require category/country-aware Meta billing reconciliation. An event with unknown cost is not a cost estimate.
