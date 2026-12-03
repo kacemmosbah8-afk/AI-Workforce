@@ -1,24 +1,9 @@
 {
   "crons": [
-    {
-      "path": "/api/cron/reports",
-      "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/cron/whatsapp-outbox",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/workflows",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/workflow-events",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/webchat-replies",
-      "schedule": "* * * * *"
-    }
+    { "path": "/api/cron/reports", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/whatsapp-outbox", "schedule": "5 7 * * *" },
+    { "path": "/api/cron/workflows", "schedule": "10 7 * * *" },
+    { "path": "/api/cron/workflow-events", "schedule": "15 7 * * *" },
+    { "path": "/api/cron/webchat-replies", "schedule": "20 7 * * *" }
   ]
 }
