@@ -27,13 +27,15 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   if (account.channel === "instagram" && !account.external_contact_id) return null;
   if (account.channel === "email" && (!account.email || !/^\S+@\S+\.\S+$/.test(account.external_account_id || ""))) return null;
 
-  try {
-    await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
-  } catch (error) {
-    if (error instanceof PlanLimitError) {
-      return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
+  if (account.channel === "whatsapp") {
+    try {
+      await assertPlanLimit(client, workspaceId, "whatsapp_messages_per_month", "whatsapp_messages", 1);
+    } catch (error) {
+      if (error instanceof PlanLimitError) {
+        return { ok: false, retryable: false, id: null, error_code: null, plan_limit_reached: true };
+      }
+      throw error;
     }
-    throw error;
   }
 
   let response: Response;
