@@ -251,10 +251,13 @@ export default function CRMPage() {
                 {tab === "contacts" && <table><thead><tr><th>CONTACT</th><th>PIPELINE</th><th>OWNER</th><th>PHONE</th><th>EMAIL</th><th>SOURCE</th><th>ADDED</th></tr></thead><tbody>{records.map((row: any) => <tr key={row.id}><td><button type="button" className="text-button" onClick={() => setSelectedContact(row)}><b>{row.name || "Unnamed contact"}</b><small>View customer history</small></button></td><td><select aria-label={"Pipeline stage for " + (row.name || "contact")} value={row.lifecycle_stage || "lead"} onChange={(event) => void updateContact(row.id, { lifecycle_stage: event.target.value })}><option value="lead">Lead</option><option value="qualified">Qualified</option><option value="proposal">Proposal</option><option value="customer">Customer</option><option value="lost">Lost</option></select></td><td><select aria-label={"Owner for " + (row.name || "contact")} value={row.assigned_user_id || ""} onChange={(event) => void updateContact(row.id, { assigned_user_id: event.target.value || null })}><option value="">Unassigned</option>{members.map((member: any) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email || member.user_id.slice(0, 8)}</option>)}</select></td><td>{row.phone || "—"}</td><td>{row.email || "—"}</td><td>{row.channel || "—"}</td><td>{new Date(row.created_at).toLocaleDateString()}</td></tr>)}</tbody></table>}
                 {tab === "deals" && dealView === "board" && <div className="crm-deal-board">{dealStages.map((stage) => {
                   const stageDeals = records.filter((deal: any) => deal.stage === stage.key);
-                  const stageValue = stageDeals.reduce((total: number, deal: any) => total + Number(deal.amount || 0), 0);
-                  const currency = stageDeals[0]?.currency;
+                  const stageTotals = Array.from(new Set(stageDeals.map((deal: any) => deal.currency))).map((currency) => {
+                    const amount = stageDeals.filter((deal: any) => deal.currency === currency)
+                      .reduce((total: number, deal: any) => total + Number(deal.amount || 0), 0);
+                    return currency + " " + amount.toLocaleString(undefined,{maximumFractionDigits:0});
+                  });
                   return <section className="crm-deal-column" key={stage.key}>
-                    <header><div><b>{stage.label}</b><small>{stageDeals.length} {stageDeals.length === 1 ? "opportunity" : "opportunities"}</small></div><span>{currency ? stageValue.toLocaleString(undefined,{maximumFractionDigits:0}) + " " + currency : "—"}</span></header>
+                    <header><div><b>{stage.label}</b><small>{stageDeals.length} {stageDeals.length === 1 ? "opportunity" : "opportunities"}</small></div><span>{stageTotals.length ? stageTotals.join(" · ") : "—"}</span></header>
                     <div className="crm-deal-column-cards">{stageDeals.map((deal: any) => <article className="crm-deal-card" key={deal.id}>
                       <div className="crm-deal-card-title"><b>{deal.title}</b><small>{deal.contact_name || "Customer"}</small></div>
                       <strong>{deal.currency} {Number(deal.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
