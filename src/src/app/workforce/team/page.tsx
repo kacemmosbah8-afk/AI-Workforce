@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 type Member = { user_id: string; role: string; full_name?: string | null; email?: string | null; avatar_url?: string | null };
 type Invitation = { id: string; email: string; role: string; expires_at: string; created_at: string; status: "pending" | "expired" };
-type IssuedInvitation = { email: string; url: string; expires_at: string };
+type IssuedInvitation = { email: string; token: string; expires_at: string };
 
 export default function TeamPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -68,9 +68,7 @@ export default function TeamPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create invitation.");
-      const url = new URL("/join", window.location.origin);
-      url.searchParams.set("token", data.token);
-      setIssued({ email: data.invitation.email, url: url.toString(), expires_at: data.invitation.expires_at });
+      setIssued({ email: data.invitation.email, token: data.token, expires_at: data.invitation.expires_at });
       setInviteEmail("");
       setNotice("Invitation created. Copy the link now; the secret token is shown only once.");
       await refresh();
@@ -98,7 +96,7 @@ export default function TeamPage() {
 
   async function copyInvitation() {
     if (!issued) return;
-    try { await navigator.clipboard.writeText(issued.url); setNotice("Invitation link copied."); }
+    try { await navigator.clipboard.writeText(issued.token); setNotice("Invitation token copied."); }
     catch { setError("Clipboard access was blocked. Select and copy the invitation link manually."); }
   }
 
@@ -138,9 +136,9 @@ export default function TeamPage() {
               <button className="primary-button" type="submit" disabled={saving || !inviteEmail.trim()}>{saving ? "Creating…" : "Create invitation"}</button>
             </form>
             {issued && <div className="invitation-issued" role="status">
-              <strong>Invitation link for {issued.email}</strong>
-              <p>This link contains a one-time secret. Share it only with the intended teammate. It is not emailed automatically.</p>
-              <div className="invitation-link-row"><input aria-label="Invitation link" readOnly value={issued.url} onFocus={(event) => event.currentTarget.select()} /><button className="secondary-button" type="button" onClick={() => void copyInvitation()}>Copy link</button></div>
+              <strong>Invitation token for {issued.email}</strong>
+              <p>This one-time secret is stored as a hash and shown only once. Email delivery and the member acceptance page are not yet enabled, so this token cannot be redeemed by a teammate yet.</p>
+              <div className="invitation-link-row"><input aria-label="Invitation token" readOnly value={issued.token} onFocus={(event) => event.currentTarget.select()} /><button className="secondary-button" type="button" onClick={() => void copyInvitation()}>Copy token</button></div>
               <small>Expires {new Date(issued.expires_at).toLocaleString()}</small>
             </div>}
             <div className="section-head invitation-list-heading"><div><h3>Open invitations</h3><p>Pending invitations for this workspace</p></div></div>
