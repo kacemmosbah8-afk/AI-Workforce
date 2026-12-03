@@ -52,7 +52,7 @@ async function recordFailure(
            select 1 from public.handoffs
             where workspace_id=$1 and conversation_id=$2 and status in ('open','accepted')
          )`,
-        [item.workspace_id, item.conversation_id, status === "unknown" ? "WhatsApp delivery outcome is uncertain; verify provider status before replying" : "WhatsApp outbound delivery failed; human response required"],
+        [item.workspace_id, item.conversation_id, status === "unknown" ? "Channel delivery outcome is uncertain; verify provider status before replying" : "Outbound channel delivery failed; human response required"],
       );
     }
     await client.query("commit");
