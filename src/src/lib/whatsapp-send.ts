@@ -59,5 +59,11 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     };
   }
   await recordUsage(client, workspaceId, account.agent_id, "whatsapp_messages", 1, "message");
-  return { ok: true, retryable: false, id: data?.messages?.[0]?.id || null, error_code: null, plan_limit_reached: false };
+  const providerMessageId = data?.messages?.[0]?.id;
+  if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
+    // HTTP success without a provider message ID is ambiguous. Never mark it
+    // sent or retry it automatically, because Meta may already have accepted it.
+    return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
+  }
+  return { ok: true, retryable: false, id: providerMessageId, error_code: null, plan_limit_reached: false };
 }
