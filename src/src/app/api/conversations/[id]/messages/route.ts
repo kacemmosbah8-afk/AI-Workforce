@@ -103,7 +103,8 @@ export async function POST(request: Request, { params }: Context) {
         }
         return { missing:false as const,unsupported:false as const,message:inserted.rows[0] };
       }
-      if (conversation.rows[0].channel !== "whatsapp") return { missing: false as const, unsupported: true as const, channel: conversation.rows[0].channel || "unknown" };
+      if (["closed","archived"].includes(conversation.rows[0].status)) return { missing:false as const, closed:true as const };
+      if (!["whatsapp","instagram","email"].includes(conversation.rows[0].channel)) return { missing: false as const, unsupported: true as const, channel: conversation.rows[0].channel || "unknown" };
       const inserted = await client.query(
         `insert into public.messages
           (workspace_id,conversation_id,direction,sender_type,content,status)
