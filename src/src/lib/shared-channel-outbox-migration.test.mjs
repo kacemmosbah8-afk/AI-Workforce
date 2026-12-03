@@ -15,7 +15,7 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
     await client.query("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN CREATE ROLE aiw_app NOLOGIN; END IF; END $$;");
     await client.query(
       `CREATE TABLE public.workspaces(id uuid PRIMARY KEY,owner_user_id uuid NOT NULL);
-       CREATE TABLE public.conversations(workspace_id uuid NOT NULL,id uuid NOT NULL,status text NOT NULL,PRIMARY KEY(workspace_id,id));
+       CREATE TABLE public.conversations(workspace_id uuid NOT NULL,id uuid NOT NULL,status text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(workspace_id,id));
        CREATE TABLE public.messages(workspace_id uuid NOT NULL,id uuid NOT NULL,conversation_id uuid NOT NULL,direction text NOT NULL,sender_type text NOT NULL,content text NOT NULL,status text NOT NULL,metadata jsonb NOT NULL DEFAULT '{}'::jsonb,PRIMARY KEY(workspace_id,id));
        CREATE TABLE public.whatsapp_outbox(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),workspace_id uuid NOT NULL,message_id uuid NOT NULL,status text NOT NULL,attempt_count integer NOT NULL DEFAULT 0,next_attempt_at timestamptz NOT NULL DEFAULT now(),processing_started_at timestamptz,provider_message_id text,last_error_code text,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
        CREATE TABLE public.handoffs(workspace_id uuid NOT NULL,conversation_id uuid NOT NULL,reason text NOT NULL,status text NOT NULL);
