@@ -148,6 +148,7 @@ export async function GET(request: Request) {
       }
       summary.completed += 1;
     } catch {
+      await client.query("ROLLBACK").catch(() => undefined);
       const delay = Math.min(900, 15 * 2 ** Math.min(Number(job.attempt_count || 1) - 1, 6));
       if (Number(job.attempt_count) >= 3) {
         await client.query(
