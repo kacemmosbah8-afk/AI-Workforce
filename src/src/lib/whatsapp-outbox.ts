@@ -77,7 +77,7 @@ async function recordRetry(client: any, item: ClaimedMessage, code: string): Pro
   return updated.rows[0]?.status === "dead_letter" ? "dead_letter" : "queued";
 }
 
-async function recordSuccess(client: any, item: ClaimedMessage, providerMessageId: string | null) {
+async function recordSuccess(client: any, item: ClaimedMessage, providerMessageId: string) {
   await client.query("begin");
   try {
     await client.query(
@@ -136,7 +136,7 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
 
       if (delivery?.ok) {
         try {
-          await recordSuccess(client, item, delivery.id || null);
+          await recordSuccess(client, item, delivery.id);
           summary.sent += 1;
         } catch {
           // Provider accepted the message but local confirmation failed: never send it again automatically.
