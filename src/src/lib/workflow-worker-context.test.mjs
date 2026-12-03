@@ -15,3 +15,15 @@ test("scheduled and event workflow workers establish an active tenant actor befo
   assert.match(scheduled, /order by case role when 'owner' then 0 when 'admin' then 1 else 2 end/);
   assert.match(events, /order by case role when 'owner' then 0 when 'admin' then 1 else 2 end/);
 });
+
+
+test("all workflow workers persist only approved user-safe failure messages", async () => {
+  const sources = await Promise.all([
+    readFile(new URL("../app/api/workflows/[id]/run/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/cron/workflows/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/cron/workflow-events/route.ts", import.meta.url), "utf8"),
+  ]);
+  for (const source of sources) {
+    assert.match(source, /safeWorkflowError/);
+  }
+});
