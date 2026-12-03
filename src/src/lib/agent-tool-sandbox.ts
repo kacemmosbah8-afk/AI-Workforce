@@ -106,7 +106,7 @@ export function validateSandboxInput(toolKey: string, raw: unknown): { key: Sand
     input.probability = probability;
     if (raw.expected_close_date !== undefined) {
       const date = cleanString(raw.expected_close_date, "expected_close_date", 10);
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error('"expected_close_date" must be a real YYYY-MM-DD date.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error('"expected_close_date" must be a real YYYY-MM-DD date.');
       input.expected_close_date = date;
     }
     if (raw.source !== undefined) input.source = cleanString(raw.source, "source", 120);
