@@ -109,7 +109,11 @@ export async function POST(request: Request) {
     if (error instanceof PlanLimitError) {
       return Response.json({ error: error.message, code: error.code, limit: error.limit, used: error.used }, { status: 402 });
     }
-    throw error;
+    console.error("[agents:create] Failed to create AI employee", error);
+    return Response.json(
+      { error: "We could not create this AI employee right now. Your workspace data has not been confirmed as changed. Please retry, and contact support if the issue continues." },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401 });
