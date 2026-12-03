@@ -139,14 +139,14 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  UPDATE public.agent_orchestration_jobs
+  UPDATE public.agent_orchestration_jobs AS job
      SET status = CASE WHEN status = 'cancel_requested' THEN 'cancelled' ELSE 'failed' END,
          error_code = CASE WHEN status = 'cancel_requested' THEN 'CANCELLED_AFTER_LEASE_EXPIRY' ELSE 'LEASE_EXPIRED_MAX_ATTEMPTS' END,
          lease_token = NULL, lease_expires_at = NULL,
          completed_at = clock_timestamp(), updated_at = clock_timestamp()
-   WHERE status IN ('leased','cancel_requested')
-     AND lease_expires_at <= clock_timestamp()
-     AND public.agent_orchestration_jobs.attempt_count >= public.agent_orchestration_jobs.max_attempts;
+   WHERE job.status IN ('leased','cancel_requested')
+     AND job.lease_expires_at <= clock_timestamp()
+     AND job.attempt_count >= job.max_attempts;
 
   RETURN QUERY
   WITH due AS (
