@@ -118,3 +118,61 @@ test("compound requests use read-only specialists, share bounded context and syn
     else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
   }
 });
+
+
+test("a failed specialist is recorded as partial and the supervisor safely continues", async () => {
+  const client = makeClient();
+  const originalFetch = globalThis.fetch;
+  const previousToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
+  let specialistCalls = 0;
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    const system = body.messages[0].content;
+    if (system.includes("read-only specialist consultant")) {
+      specialistCalls += 1;
+      if (system.includes("sales aspect")) return jsonResponse({ error: "temporary failure" }, 503);
+      assert.match(system, /Analysis unavailable/);
+      return jsonResponse({
+        choices: [{ message: { content: "Verified support findings." } }],
+        usage: { total_tokens: 24 },
+      });
+    }
+    assert.match(system, /Analysis unavailable/);
+    assert.match(system, /Verified support findings/);
+    return jsonResponse({
+      choices: [{ message: { content: "Safe supervisor fallback." } }],
+      usage: { total_tokens: 31 },
+    });
+  };
+
+  try {
+    const reply = await makeOrchestratedReply(
+      client,
+      workspaceId,
+      "supervisor",
+      "I want to buy a product and also need help with a refund",
+      "message-456",
+      "conversation-456",
+      "contact-456",
+    );
+    assert.equal(reply, "Safe supervisor fallback.");
+    assert.equal(specialistCalls, 2, "the failed specialist must not trigger an unbounded retry");
+    const resultsWrite = client.statements.find((item) => item.sql.includes("set results=$3::jsonb"));
+    assert.ok(resultsWrite);
+    const results = JSON.parse(resultsWrite.values[2]);
+    assert.equal(results[0].status, "failed");
+    assert.equal(results[0].error_code, "SPECIALIST_UNAVAILABLE");
+    assert.ok(client.statements.some((item) =>
+      item.sql.includes("set status=$3,completed_at=now()") && item.values[2] === "partial",
+    ));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN;
+    else process.env.NEON_AI_GATEWAY_TOKEN = previousToken;
+    if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL;
+    else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
+  }
+});
