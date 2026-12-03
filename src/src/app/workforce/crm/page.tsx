@@ -138,9 +138,12 @@ export default function CRMPage() {
           <a href="/workforce/calendar"><span>▦</span> Calendar</a>
           <a href="/workforce/tasks"><span>☑</span> Tasks</a>
           <a className="active" href="/workforce/crm"><span>◫</span> CRM & records</a><a href="/workforce/inventory"><span>▣</span> Inventory</a>
-          <a href="/workforce#employees"><span>◈</span> AI employees</a>
+          <a href="/workforce/agents"><span>◈</span> AI employees</a>
           <a href="/workforce/reports"><span>▥</span> Reports</a>
-          <a href="/whatsapp"><span>◉</span> Channels</a>
+          <a href="/workforce/automations"><span>⌘</span> Automations</a>
+          <a href="/workforce/voice"><span>◖</span> Voice calls</a>
+          <a href="/workforce/reports"><span>▥</span> Reports</a>
+          <a href="/workforce/integrations"><span>◉</span> Integrations</a>
         </nav>
       </aside>
       <section className="main-panel">
