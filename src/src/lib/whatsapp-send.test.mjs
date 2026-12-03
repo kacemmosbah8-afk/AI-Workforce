@@ -52,7 +52,7 @@ test("a Meta 200 response without a message ID is ambiguous, never marked sent o
     assert.equal(result.retryable, false);
     assert.equal(result.id, null);
     assert.equal(requests.length, 1);
-    assert.equal(statements[1], "BEGIN");
+    assert.equal(statements[0], "BEGIN");
     assert.ok(statements.some((sql) => sql.includes("pg_advisory_xact_lock")));
     assert.ok(statements.some((sql) => sql.includes("insert into public.usage_records")));
     assert.equal(statements.at(-1), "COMMIT");
@@ -67,7 +67,7 @@ test("a Meta 200 response with a message ID is recorded as a confirmed send", as
     assert.equal(result.ok, true);
     assert.equal(result.id, "wamid.confirmed-1");
     assert.equal(requests.length, 1);
-    assert.equal(statements[1], "BEGIN");
+    assert.equal(statements[0], "BEGIN");
     assert.equal(statements.at(-1), "COMMIT");
   });
 });
