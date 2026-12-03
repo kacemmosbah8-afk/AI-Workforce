@@ -86,6 +86,29 @@ export async function POST(request: Request) {
       normalized.push({ type: "create_task", title, description: String(step.description || "").slice(0, 2000), priority, due_at: dueAt });
       continue;
     }
+    if (step.type === "create_deal") {
+      const contactId = typeof step.contact_id === "string" ? step.contact_id.trim() : "";
+      const title = typeof step.title === "string" ? step.title.trim() : "";
+      const amount = Number(step.amount ?? 0);
+      const currency = typeof step.currency === "string" ? step.currency.trim().toUpperCase() : "USD";
+      const stage = step.stage || "lead";
+      const probability = Number(step.probability ?? 10);
+      const closeDate = step.expected_close_date || null;
+      if (!uuid.test(contactId) || !title || title.length > 200 ||
+          !Number.isFinite(amount) || amount < 0 || amount > 999999999999.99 ||
+          !/^[A-Z]{3}$/.test(currency) ||
+          !["lead","qualified","proposal","negotiation","won","lost"].includes(stage) ||
+          !Number.isInteger(probability) || probability < 0 || probability > 100 ||
+          (closeDate && (typeof closeDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(closeDate) ||
+            !Number.isFinite(Date.parse(closeDate)) || new Date(closeDate + "T00:00:00Z").toISOString().slice(0,10) !== closeDate))) {
+        return Response.json({ error: "CRM deal steps need a valid contact ID, title, amount, currency, stage, probability and close date." }, { status: 400, headers });
+      }
+      normalized.push({
+        type: "create_deal", contact_id: contactId, title, amount, currency, stage, probability,
+        expected_close_date: closeDate, source: "workflow",
+      });
+      continue;
+    }
     if (step.type === "create_appointment") {
       const customerName = typeof step.customer_name === "string" ? step.customer_name.trim() : "";
       const serviceName = typeof step.service_name === "string" ? step.service_name.trim() : "";
