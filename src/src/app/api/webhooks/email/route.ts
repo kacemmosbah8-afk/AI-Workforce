@@ -1,0 +1,71 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
+import { ingestEmailMessage } from "@/lib/email-inbound";
+import { processAgentOrchestrationJobs } from "@/lib/agent-orchestration-worker";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+export const dynamic = "force-dynamic";
+const privateHeaders = { "Cache-Control": "no-store" };
+
+function verifySvix(raw: string, request: Request, secret: string) {
+  const id = request.headers.get("svix-id") || "";
+  const timestamp = request.headers.get("svix-timestamp") || "";
+  const signatures = request.headers.get("svix-signature") || "";
+  if (!/^msg_[A-Za-z0-9]+$/.test(id) || !/^\d{10,}$/.test(timestamp)) return false;
+  const seconds = Number(timestamp);
+  if (!Number.isSafeInteger(seconds) || Math.abs(Date.now()/1000-seconds)>300) return false;
+  const encoded = secret.startsWith("whsec_") ? secret.slice(6) : secret;
+  let key: Buffer;
+  try { key=Buffer.from(encoded,"base64"); } catch { return false; }
+  if (!key.length) return false;
+  const expected=createHmac("sha256",key).update(id+"."+timestamp+"."+raw).digest();
+  return signatures.split(" ").some((part)=>{
+    const [version,value]=part.split(",",2);
+    if(version!=="v1"||!value) return false;
+    let supplied:Buffer;
+    try{supplied=Buffer.from(value,"base64");}catch{return false;}
+    return supplied.length===expected.length&&timingSafeEqual(supplied,expected);
+  });
+}
+
+export async function POST(request: Request) {
+  const secret=process.env.RESEND_WEBHOOK_SECRET?.trim();
+  const apiKey=process.env.RESEND_API_KEY?.trim();
+  if(!secret||!apiKey) return Response.json({error:"Inbound email is not configured."},{status:503,headers:privateHeaders});
+  const raw=await request.text();
+  if(new TextEncoder().encode(raw).byteLength>1_000_000) return Response.json({error:"Payload too large."},{status:413,headers:privateHeaders});
+  if(!verifySvix(raw,request,secret)) return Response.json({error:"Invalid webhook signature."},{status:401,headers:privateHeaders});
+  let event:any;
+  try{event=JSON.parse(raw);}catch{return Response.json({error:"Invalid JSON payload."},{status:400,headers:privateHeaders});}
+  if(event?.type!=="email.received") return Response.json({ok:true,ignored:true},{headers:privateHeaders});
+
+  try{
+    const data=event.data||{};
+    const emailId=typeof data.email_id==="string"?data.email_id:typeof data.id==="string"?data.id:"";
+    if(!emailId) return Response.json({error:"Missing inbound email ID."},{status:400,headers:privateHeaders});
+    const response=await fetch("https://api.resend.com/emails/receiving/"+encodeURIComponent(emailId),{
+      headers:{Authorization:"Bearer "+apiKey},
+      cache:"no-store",
+      signal:AbortSignal.timeout(15000),
+    });
+    if(!response.ok) throw new Error("Could not retrieve inbound email content.");
+    const email:any=await response.json();
+    const from=typeof email.from==="string"?email.from:typeof data.from==="string"?data.from:"";
+    const tos=Array.isArray(email.to)?email.to:Array.isArray(data.to)?data.to:[email.to||data.to].filter(Boolean);
+    const text=typeof email.text==="string"?email.text:typeof email.html==="string"?email.html.replace(/<[^>]*>/g," "):"";
+    let queued=0;
+    for(const to of tos){
+      if(typeof to!=="string") continue;
+      if(await ingestEmailMessage(to,from,String(email.subject||data.subject||""),text,emailId)) queued+=1;
+    }
+    if(queued>0){
+      after(async()=>{
+        try{await processAgentOrchestrationJobs(Math.min(queued,3));}catch{/* Durable job queue recovers on the next worker run. */}
+      });
+    }
+    return Response.json({ok:true,queued},{headers:privateHeaders});
+  }catch{
+    return Response.json({error:"Inbound email processing failed."},{status:500,headers:privateHeaders});
+  }
+}
