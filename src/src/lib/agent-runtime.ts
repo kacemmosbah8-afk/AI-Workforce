@@ -40,6 +40,7 @@ export async function makeReply(
   inboundMessageId?: string,
   conversationId?: string,
   contactId?: string,
+  delegationContext?: string,
 ): Promise<string> {
   const agent = await getAgentContext(client, workspaceId, agentId, message);
   if (!agent) {
@@ -70,6 +71,7 @@ export async function makeReply(
   const customerContext = contact.rows[0]
     ? `Current customer profile: ${JSON.stringify(contact.rows[0])}`
     : "";
+  const systemInstructions = [agent.system, toolInstructions, conversationContext, customerContext, delegationContext].filter(Boolean).join("\n\n");
   const historyResult = conversationId ? await client.query(
     `select m.external_message_id as id,m.direction,m.sender_type,m.content
        from public.messages m
@@ -101,7 +103,7 @@ export async function makeReply(
     body: JSON.stringify({
       model,
       messages: [
-        { role: "system", content: [agent.system, toolInstructions, conversationContext, customerContext].filter(Boolean).join("\n\n") },
+        { role: "system", content: systemInstructions },
         ...conversationMessages,
       ],
       ...(tools.length ? { tools, tool_choice: "auto", parallel_tool_calls: false } : {}),
@@ -226,7 +228,7 @@ export async function makeReply(
           body: JSON.stringify({
             model,
             messages: [
-              { role: "system", content: [agent.system, toolInstructions, conversationContext, customerContext, "You have received the actual results of employee tool calls. Report an action as completed only when its tool result status is succeeded. A pending_approval or approved_not_executed result is NOT completed. If a tool failed, explain that it was not completed and offer a safe next step."].filter(Boolean).join("\n\n") },
+              { role: "system", content: [systemInstructions, "You have received the actual results of employee tool calls. Report an action as completed only when its tool result status is succeeded. A pending_approval or approved_not_executed result is NOT completed. If a tool failed, explain that it was not completed and offer a safe next step."].filter(Boolean).join("\n\n") },
               ...conversationMessages,
               { role: "assistant", content: assistant?.content ?? null, tool_calls: toolCalls.map((call, index) => ({ id: call.id || "tool_" + index, type: "function", function: call.function })) },
               ...toolResults,
