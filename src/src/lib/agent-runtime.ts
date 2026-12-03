@@ -134,7 +134,7 @@ export async function makeReply(
     const actorId = actor.rows[0]?.user_id ?? null;
     const queued: string[] = [];
     const toolResults: Array<{ role: "tool"; tool_call_id: string; content: string }> = [];
-    const automaticKeys = new Set(["crm.contact.update", "appointments.book", "tasks.create", "conversations.handoff"]);
+    const automaticKeys = new Set(["crm.contact.update", "crm.deal.create", "appointments.book", "tasks.create", "conversations.handoff"]);
 
     for (let index = 0; index < toolCalls.length; index += 1) {
       const call = toolCalls[index];
