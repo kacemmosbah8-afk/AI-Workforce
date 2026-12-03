@@ -29,7 +29,7 @@ SELECT u.workspace_id,'outbound_messages',sum(u.quantity),'message',
    )
  GROUP BY u.workspace_id,u.period_start,u.period_end;
 
-DO $
+DO $quota$
 DECLARE
   missing text[];
 BEGIN
@@ -42,6 +42,6 @@ BEGIN
     RAISE EXCEPTION 'Shared outbound message quota missing for plans: %', missing;
   END IF;
 END;
-$$;
+$quota$;
 
 COMMIT;
