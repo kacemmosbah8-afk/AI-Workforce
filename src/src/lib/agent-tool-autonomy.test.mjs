@@ -135,3 +135,42 @@ test("AI employee can complete explicitly authorized internal tasks without an o
     if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL; else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
   }
 });
+
+
+test("failed adapters throw so the caller can roll back its surrounding transaction", async () => {
+  const { dispatchAgentTool, hashAgentToolInput } = await import("./agent-tool-adapters.ts");
+  const input = { title: "Call customer" };
+  const adapter = {
+    key: "tasks.create",
+    async execute() { return { status: "failed", error: "simulated failure" }; },
+  };
+  await assert.rejects(
+    () => dispatchAgentTool("tasks.create", input, {
+      workspaceId: "workspace-a",
+      agentId: "agent-a",
+      enabledTools: ["tasks.create"],
+      mode: "automatic",
+    }, { "tasks.create": adapter }),
+    /failed execution/,
+  );
+  await assert.rejects(
+    () => dispatchAgentTool("tasks.create", input, {
+      workspaceId: "workspace-a",
+      agentId: "agent-a",
+      enabledTools: ["tasks.create"],
+      mode: "live",
+      approval: {
+        approved: true,
+        approval_id: "approval-failed",
+        approved_by: "owner-a",
+        workspace_id: "workspace-a",
+        agent_id: "agent-a",
+        tool_key: "tasks.create",
+        input_hash: hashAgentToolInput(input),
+        expires_at: new Date(Date.now() + 60000).toISOString(),
+      },
+      consumeApproval: async () => true,
+    }, { "tasks.create": adapter }),
+    /failed execution/,
+  );
+});
