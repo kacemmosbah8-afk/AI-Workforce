@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { pool } from "@/lib/db";
 import { makeOrchestratedReply } from "@/lib/agent-orchestration-runtime";
+import { dispatchWhatsAppOutbox } from "@/lib/whatsapp-outbox";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -115,23 +116,35 @@ export async function GET(request: Request) {
         String(message.contact_id),
       );
 
+      await client.query("BEGIN");
       const result = await client.query(
         "select public.finish_agent_orchestration_job($1::uuid,$2::uuid,'completed','[]'::jsonb,NULL) as status",
         [job.job_id, job.lease_token],
       );
       if (result.rows[0]?.status !== "completed") {
+        await client.query("ROLLBACK");
         summary.skipped += 1;
         continue;
       }
-      if (reply) {
-        await client.query(
-          "insert into public.messages(workspace_id,conversation_id,direction,sender_type,content,status) values($1,$2,'outbound','agent',$3,'sent')",
+      let outboundMessageId: string | null = null;
+      if (reply && reply.trim()) {
+        const outbound = await client.query(
+          "insert into public.messages(workspace_id,conversation_id,direction,sender_type,content,status) values($1,$2,'outbound','agent',$3,'queued') returning id",
           [job.workspace_id, message.conversation_id, reply],
+        );
+        outboundMessageId = String(outbound.rows[0]?.id || "");
+        await client.query(
+          "insert into public.whatsapp_outbox(workspace_id,message_id,status) values($1,$2,'queued') on conflict(workspace_id,message_id) do nothing",
+          [job.workspace_id, outboundMessageId],
         );
         await client.query(
           "update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
           [job.workspace_id, message.conversation_id],
         );
+      }
+      await client.query("COMMIT");
+      if (outboundMessageId) {
+        await dispatchWhatsAppOutbox(1, outboundMessageId).catch(() => undefined);
       }
       summary.completed += 1;
     } catch {
