@@ -12,6 +12,8 @@ test("classifies clear English and Arabic business intents", () => {
   assert.equal(classifyAgentIntent("What is the price of this product?"), "sales");
   assert.equal(classifyAgentIntent("أريد حجز موعد غدا"), "appointments");
   assert.equal(classifyAgentIntent("I need a refund for my order"), "support");
+  assert.equal(classifyAgentIntent("أريد شراء هذا المنتج"), "sales");
+  assert.equal(classifyAgentIntent("لدي مشكلة في التوصيل"), "support");
   assert.equal(classifyAgentIntent("مرحبا"), null);
 });
 
