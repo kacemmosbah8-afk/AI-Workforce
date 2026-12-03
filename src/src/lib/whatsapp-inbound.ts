@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { AgentRuntimeError, makeReply } from "@/lib/agent-runtime";
+import { resolveWorkspaceAgent } from "@/lib/agent-router";
 import { PlanLimitError } from "@/lib/usage";
 import { dispatchWhatsAppOutbox } from "@/lib/whatsapp-outbox";
 import { storeInbound } from "@/lib/whatsapp-inbound-store";
@@ -27,10 +28,11 @@ export async function inbound(value: any, message: any) {
 
     let answer: string;
     try {
+      const selectedAgentId = await resolveWorkspaceAgent(client, account.workspace_id, account.agent_id, message.text.body);
       answer = await makeReply(
         client,
         account.workspace_id,
-        account.agent_id,
+        selectedAgentId,
         message.text.body,
         message.id,
         conversation.id,
