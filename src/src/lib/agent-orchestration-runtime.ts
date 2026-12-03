@@ -28,7 +28,8 @@ async function analyzeWithSpecialist(
   const base = process.env.NEON_AI_GATEWAY_BASE_URL;
   if (!token || !base) throw new Error("AI gateway is not configured.");
 
-  const estimatedTokens = Math.ceil((agent.system.length + message.length) / 4) + 450;
+  const sharedContextLength = priorNotes.reduce((total, note) => total + note.length, 0);
+  const estimatedTokens = Math.ceil((agent.system.length + message.length + sharedContextLength) / 4) + 450;
   await assertPlanLimit(client, workspaceId, "ai_requests_per_month", "ai_requests", 1);
   await assertPlanLimit(client, workspaceId, "ai_tokens_per_month", "ai_tokens", estimatedTokens);
 
