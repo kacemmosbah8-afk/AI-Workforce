@@ -58,7 +58,20 @@ export default function WhatsAppPage() {
       throw new Error(agentData.error || configData.error || integrationData.error || "Could not load channel settings.");
     }
     setAgents(agentData.agents || []);
-    setConfig(configData);
+    if (
+      typeof configData.configured !== "boolean" ||
+      !(configData.app_id === null || typeof configData.app_id === "string") ||
+      !(configData.config_id === null || typeof configData.config_id === "string") ||
+      typeof configData.graph_api_version !== "string"
+    ) {
+      throw new Error("WhatsApp setup returned an invalid configuration response.");
+    }
+    setConfig({
+      configured: configData.configured,
+      app_id: configData.app_id,
+      config_id: configData.config_id,
+      graph_api_version: configData.graph_api_version,
+    });
     setChannels((integrationData.channels || []).filter((channel: any) => channel.channel === "whatsapp"));
     setAgentId((current) => current || agentData.agents?.[0]?.id || "");
   }, []);
