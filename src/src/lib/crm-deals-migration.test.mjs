@@ -64,3 +64,18 @@ test("CRM deals enforce workspace isolation, valid pipeline stages and workspace
     await pool.end();
   }
 });
+
+
+test("CRM pipeline UI offers a responsive board and table with currency-safe stage totals", async () => {
+  const [page, styles] = await Promise.all([
+    readFile(new URL("../app/workforce/crm/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  ]);
+  assert.match(page, /crm-deal-board/);
+  assert.match(page, /aria-pressed=\{dealView === "board"\}/);
+  assert.match(page, /dealView === "table"/);
+  assert.match(page, /Array\.from\(new Set\(stageDeals\.map\(\(deal: any\) => deal\.currency\)\)\)/);
+  assert.match(page, /stageTotals\.join\(" · "\)/);
+  assert.match(styles, /\.crm-deal-board[\s\S]*overflow-x:auto/);
+  assert.match(styles, /\.crm-deal-card/);
+});
