@@ -26,17 +26,26 @@ test("duplicate provider usage events are idempotently ignored", async () => {
   }), false);
 });
 
-test("provider-reported cost requires amount, ISO currency and a known source", async () => {
-  const client = { async query() { return { rows: [{ id: "event-2" }] }; } };
-  await assert.rejects(() => recordProviderUsage(client, "workspace-a", {
+test("provider-reported cost requires a non-negative amount, ISO currency and known source", async () => {
+  let captured;
+  const client = { async query(sql, params) { captured = { sql: String(sql), params }; return { rows: [{ id: "event-2" }] }; } };
+  assert.equal(await recordProviderUsage(client, "workspace-a", {
     provider: "retell", service: "voice", metricKey: "call_minutes",
     quantity: 2, unit: "minute", idempotencyKey: "call-1",
-    providerCostAmount: 0.12, currencyCode: "USD",
-  }).then(() => { throw new Error("should reject invalid currency casing?"); }), /should reject/).catch(() => {});
+    providerCostAmount: 0.12, currencyCode: "usd",
+  }), true);
+  assert.equal(captured.params[10], 0.12);
+  assert.equal(captured.params[11], "USD");
+  assert.equal(captured.params[12], "provider_reported");
   await assert.rejects(() => recordProviderUsage(client, "workspace-a", {
     provider: "retell", service: "voice", metricKey: "call_minutes",
     quantity: 2, unit: "minute", idempotencyKey: "call-2",
     providerCostAmount: -1, currencyCode: "USD",
+  }), /valid amount/);
+  await assert.rejects(() => recordProviderUsage(client, "workspace-a", {
+    provider: "retell", service: "voice", metricKey: "call_minutes",
+    quantity: 2, unit: "minute", idempotencyKey: "call-3",
+    providerCostAmount: 0.12, currencyCode: "USD", costSource: "unverified",
   }), /valid amount/);
 });
 
