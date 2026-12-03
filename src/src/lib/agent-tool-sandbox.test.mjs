@@ -36,6 +36,7 @@ test("rejects unsupported tool keys, fields and malformed input", () => {
   assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", amount: -1 }), /non-negative/);
   assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", currency: "US" }), /three-letter/);
   assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", stage: "closed" }), /pipeline stage/);
+  assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", expected_close_date: "2027-02-30" }), /real YYYY-MM-DD/);
   assert.throws(() => validateSandboxInput("orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 0 }] }), /quantity/);
   assert.throws(() => validateSandboxInput("orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 1 }, { product_id: product, quantity: 2 }] }), /only once/);
   assert.throws(() => validateSandboxInput("appointments.book", { customer_name: "Ada", service_name: "Consultation", starts_at: "2027-01-01T10:00:00", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }), /explicit timezone/);
@@ -461,4 +462,15 @@ test("AI runtime turns a missing employee into a non-retryable handoff condition
       error.code === "AI_EMPLOYEE_NOT_FOUND" &&
       error.retryable === false,
   );
+});
+
+
+test("CRM deal creation is exposed as a strict, owner-configurable function schema", async () => {
+  const { getAgentFunctionTools, AGENT_TOOL_FUNCTION_KEYS } = await import("./agent-tool-schemas.ts");
+  assert.equal(AGENT_TOOL_FUNCTION_KEYS.crm_deal_create, "crm.deal.create");
+  const tools = getAgentFunctionTools(["crm.deal.create"]);
+  assert.equal(tools.length, 1);
+  assert.equal(tools[0].function.name, "crm_deal_create");
+  assert.equal(tools[0].function.parameters.additionalProperties, false);
+  assert.equal(tools[0].function.parameters.properties.expected_close_date.pattern, "^\\\\d{4}-\\\\d{2}-\\\\d{2}$");
 });
