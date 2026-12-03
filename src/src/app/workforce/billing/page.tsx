@@ -77,8 +77,9 @@ export default function BillingPage() {
     }
   }, [data?.paddle_client_token, data?.payment_environment, refresh]);
 
-  async function checkout(planKey: string) {
-    setBusy(planKey); setError(""); setNotice("");
+  async function checkout(planKey: string, interval: "month" | "year") {
+    const busyKey = planKey + ":" + interval;
+    setBusy(busyKey); setError(""); setNotice("");
     try {
       const response = await fetch("/api/billing/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -106,7 +107,8 @@ export default function BillingPage() {
   const currentPlan = data?.current_plan?.plan_key || "free";
   const currentSubscription = data?.subscription;
   const limits = currentSubscription?.limits || data?.current_plan?.limits || {};
-  const usage = data?.usage || {};\n  const hasPaidSubscription = currentSubscription && ["active", "trialing", "past_due", "paused"].includes(currentSubscription.status);
+  const usage = data?.usage || {};
+  const hasPaidSubscription = currentSubscription && ["active", "trialing", "past_due", "paused"].includes(currentSubscription.status);
 
   function money(price: any) {
     if (!price) return "Price not configured";
