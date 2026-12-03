@@ -120,6 +120,51 @@ test("compound requests use read-only specialists, share bounded context and syn
 });
 
 
+test("durable retries honor the validated delegation plan persisted at enqueue time", async () => {
+  const client = makeClient();
+  const originalFetch = globalThis.fetch;
+  const previousToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
+  const requests = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    const system = body.messages[0].content;
+    if (system.includes("read-only specialist consultant")) {
+      assert.match(system, /support aspect/);
+      return jsonResponse({ choices: [{ message: { content: "Stored support findings." } }], usage: { total_tokens: 20 } });
+    }
+    assert.match(system, /Stored support findings/);
+    return jsonResponse({ choices: [{ message: { content: "Persisted-plan supervisor reply." } }], usage: { total_tokens: 25 } });
+  };
+  const persistedPlan = {
+    version: 1,
+    status: "ready",
+    maxSteps: 3,
+    steps: [{ intent: "support", agentId: "support", sequence: 1 }],
+    fallbackAgentId: "supervisor",
+  };
+  try {
+    const reply = await makeOrchestratedReply(
+      client, workspaceId, "supervisor",
+      "I want to buy a product and also need help with a refund",
+      "message-persisted", "conversation-persisted", "contact-persisted",
+      persistedPlan,
+    );
+    assert.equal(reply, "Persisted-plan supervisor reply.");
+    assert.equal(requests.length, 2, "only the persisted support specialist and supervisor should run");
+    assert.equal(client.statements.some((item) => item.sql.includes("insert into public.agent_orchestration_runs")), true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN;
+    else process.env.NEON_AI_GATEWAY_TOKEN = previousToken;
+    if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL;
+    else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
+  }
+});
+
 test("a failed specialist is recorded as partial and the supervisor safely continues", async () => {
   const client = makeClient();
   const originalFetch = globalThis.fetch;
