@@ -17,7 +17,7 @@ export async function GET(_: Request, { params }: Context) {
     );
     if (!contact.rows[0]) return { missing: true as const };
 
-    const [conversations, orders] = await Promise.all([
+    const [conversations, orders, deals] = await Promise.all([
       client.query(
         `select co.id,co.status,co.created_at,co.last_message_at,
                 coalesce(ca.channel,ct.channel) channel,
@@ -36,6 +36,12 @@ export async function GET(_: Request, { params }: Context) {
            from public.orders where workspace_id=$1 and contact_id=$2
           order by created_at desc limit 100`,
         [workspaceId, id],
+      ),
+      client.query(
+        `select id,title,stage,amount,currency,created_at,updated_at
+           from public.crm_deals where workspace_id=$1 and contact_id=$2
+          order by updated_at desc limit 100`,
+        [workspaceId,id],
       ),
     ]);
 
@@ -56,6 +62,15 @@ export async function GET(_: Request, { params }: Context) {
         title: "Order",
         status: row.status,
         summary: null,
+        record_id: row.id,
+      })),
+      ...deals.rows.map((row: any) => ({
+        id: "deal:" + row.id,
+        type: "deal",
+        occurred_at: row.updated_at || row.created_at,
+        title: "Opportunity · " + row.title,
+        status: row.stage,
+        summary: Number(row.amount).toFixed(2) + " " + row.currency,
         record_id: row.id,
       })),
     ].sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime());
