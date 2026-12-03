@@ -162,3 +162,22 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await pool.end();
   }
 });
+
+
+test("CRM deal lifecycle triggers are exposed consistently and close dates use strict ISO validation", async () => {
+  const [api, builder, executor, migration] = await Promise.all([
+    readFile(new URL("../app/api/workflows/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/workforce/automations/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("./workflow-executor.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../migrations/20261230_crm_deal_workflow_events.sql", import.meta.url), "utf8"),
+  ]);
+  for (const eventType of ["deal.created", "deal.updated"]) {
+    assert.ok(api.includes(eventType), `Workflow API must accept ${eventType}`);
+    assert.ok(builder.includes(eventType), `Workflow builder must expose ${eventType}`);
+    assert.ok(migration.includes(eventType), `Database must enqueue ${eventType}`);
+  }
+  assert.match(migration, /SECURITY DEFINER[\s\S]*SET search_path=pg_catalog,public/);
+  assert.match(migration, /'deal',jsonb_build_object\([\s\S]*'title',NEW.title[\s\S]*'stage',NEW.stage/);
+  assert.match(api, /!\s*\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\//);
+  assert.match(executor, /!\s*\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\//);
+});
