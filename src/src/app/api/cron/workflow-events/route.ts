@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db";
 import { assertPlanFeature, assertPlanLimit, recordUsage } from "@/lib/usage";
-import { executeWorkflowSteps } from "@/lib/workflow-executor";
+import { executeWorkflowSteps, safeWorkflowError } from "@/lib/workflow-executor";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -105,7 +105,7 @@ export async function GET(request: Request) {
         } catch (error) {
           await client.query("ROLLBACK TO SAVEPOINT event_workflow_actions");
           await client.query("RELEASE SAVEPOINT event_workflow_actions");
-          const message = String(error instanceof Error ? error.message : "Event workflow failed").slice(0, 1000);
+          const message = safeWorkflowError(error);
           await client.query(
             "update public.workflow_runs set status='failed',error=$3,output='[]'::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
             [item.workspace_id, runId, message],
