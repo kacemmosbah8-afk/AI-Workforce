@@ -126,10 +126,10 @@ export async function makeOrchestratedReply(
     ? persistedPlan
     : planAgentDelegations(message, roster, fallbackAgentId, 3);
 
-  // Preserve the existing single-agent path and its routing behavior.
-  if (plan.steps.length < 2) {
-    const selected = plan.steps[0]?.agentId || fallbackAgentId;
-    return makeReply(client, workspaceId, selected, message, inboundMessageId, conversationId, contactId);
+  // The supervisor remains the sole customer-facing employee. A single
+  // specialist still contributes read-only analysis before supervisor synthesis.
+  if (plan.steps.length === 0) {
+    return makeReply(client, workspaceId, fallbackAgentId, message, inboundMessageId, conversationId, contactId);
   }
 
   const traceResult = await client.query(
