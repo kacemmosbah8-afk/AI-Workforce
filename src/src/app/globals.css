@@ -512,3 +512,17 @@ td b{color:#26372f}
 .team-role-badge{border-radius:20px;padding:5px 10px;background:#f0f2f4;color:#68747d;font-size:10px;font-weight:700;text-transform:capitalize}
 .team-role-badge.owner{background:#e8f2ee;color:#287a60}.team-role-badge.admin{background:#edf1f5;color:#315b70}
 @media(max-width:700px){.team-directory .section-head{align-items:stretch;flex-direction:column}.team-directory .section-head input{width:100%}.team-member-row{align-items:flex-start}}
+
+/* Workspace invitation management */
+.team-invite-form{display:flex;align-items:center;gap:10px;margin:14px 0 18px}
+.team-invite-form input,.invitation-link-row input{min-width:0;flex:1;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--ink);font:inherit;font-size:12px}
+.team-invite-form input:focus,.invitation-link-row input:focus{outline:2px solid rgba(49,91,112,.18);border-color:var(--accent)}
+.invitation-issued{padding:15px;border:1px solid var(--line);border-radius:10px;background:var(--surface-subtle,#f8fafb);margin:14px 0}
+.invitation-issued>strong{font-size:12px}
+.invitation-issued p{font-size:11px;line-height:1.55;color:var(--muted);margin:7px 0 11px}
+.invitation-issued>small{display:block;font-size:10px;color:var(--muted);margin-top:8px}
+.invitation-link-row{display:flex;gap:8px}
+.invitation-list-heading{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.invitation-list-heading h3{font-size:13px;margin:0}
+.invitation-actions{display:flex;align-items:center;gap:9px}
+@media(max-width:560px){.team-invite-form,.invitation-link-row{align-items:stretch;flex-direction:column}.team-invite-form button,.invitation-link-row button{width:100%}.invitation-actions{align-items:flex-end;flex-direction:column}}
