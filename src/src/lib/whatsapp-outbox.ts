@@ -127,8 +127,13 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
       );
       let delivery;
       try {
+        // sendText shares this transaction with the quota lock and usage write.
+        // Interactive Inbox sends already run inside tenant()'s transaction.
+        await client.query("BEGIN");
         delivery = await sendText(client, item.workspace_id, item.conversation_id, item.message_content);
+        await client.query("COMMIT");
       } catch {
+        await client.query("ROLLBACK").catch(() => undefined);
         await recordFailure(client, item, "unknown", "provider_outcome_unknown");
         summary.unknown += 1;
         continue;
