@@ -106,6 +106,9 @@ export async function GET(request: Request) {
         continue;
       }
 
+      // Keep the runtime's advisory transaction locks, SAVEPOINT-based rollback,
+      // business writes, job completion and outbound enqueue in one atomic unit.
+      await client.query("BEGIN");
       const reply = await makeOrchestratedReply(
         client,
         job.workspace_id,
@@ -116,7 +119,6 @@ export async function GET(request: Request) {
         String(message.contact_id),
       );
 
-      await client.query("BEGIN");
       const result = await client.query(
         "select public.finish_agent_orchestration_job($1::uuid,$2::uuid,'completed','[]'::jsonb,NULL) as status",
         [job.job_id, job.lease_token],
