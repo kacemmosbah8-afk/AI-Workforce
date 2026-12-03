@@ -1,29 +1,52 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { getPaddlePlanForPrice, getPaddlePriceId, verifyPaddleWebhook } from "./paddle.ts";
+import {
+  getPaddlePlanForPrice,
+  getPaddlePriceId,
+  isCardRequiredFreeTrialPrice,
+  verifyPaddleWebhook,
+} from "./paddle.ts";
 
-test("Paddle price mapping only accepts configured catalog price IDs", () => {
-  const previous = {
-    starter: process.env.PADDLE_PRICE_STARTER,
-    pro: process.env.PADDLE_PRICE_PRO,
-    business: process.env.PADDLE_PRICE_BUSINESS,
-  };
+test("Paddle price mapping separates monthly and annual price IDs", () => {
+  const keys = [
+    "PADDLE_PRICE_STARTER","PADDLE_PRICE_PRO","PADDLE_PRICE_BUSINESS",
+    "PADDLE_PRICE_STARTER_ANNUAL","PADDLE_PRICE_PRO_ANNUAL","PADDLE_PRICE_BUSINESS_ANNUAL",
+  ];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   try {
     process.env.PADDLE_PRICE_STARTER = "pri_12345678901234567890123456";
     process.env.PADDLE_PRICE_PRO = "pri_22345678901234567890123456";
+    process.env.PADDLE_PRICE_STARTER_ANNUAL = "pri_32345678901234567890123456";
     delete process.env.PADDLE_PRICE_BUSINESS;
-    assert.equal(getPaddlePriceId("starter"), process.env.PADDLE_PRICE_STARTER);
-    assert.equal(getPaddlePlanForPrice(process.env.PADDLE_PRICE_PRO), "pro");
+    delete process.env.PADDLE_PRICE_PRO_ANNUAL;
+    delete process.env.PADDLE_PRICE_BUSINESS_ANNUAL;
+    assert.equal(getPaddlePriceId("starter", "month"), process.env.PADDLE_PRICE_STARTER);
+    assert.equal(getPaddlePriceId("starter", "year"), process.env.PADDLE_PRICE_STARTER_ANNUAL);
+    assert.deepEqual(getPaddlePlanForPrice(process.env.PADDLE_PRICE_PRO), { planKey: "pro", billingInterval: "month" });
+    assert.deepEqual(getPaddlePlanForPrice(process.env.PADDLE_PRICE_STARTER_ANNUAL), { planKey: "starter", billingInterval: "year" });
     assert.equal(getPaddlePlanForPrice("pri_unknown"), null);
     assert.equal(getPaddlePriceId("business"), null);
   } finally {
     for (const [key, value] of Object.entries(previous)) {
-      const envKey = "PADDLE_PRICE_" + key.toUpperCase();
-      if (value === undefined) delete process.env[envKey];
-      else process.env[envKey] = value;
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
   }
+});
+
+test("checkout only accepts a recurring price with a seven-day card-required free trial", () => {
+  const base = {
+    interval: "month",
+    frequency: 1,
+    trial_period: { interval: "day", frequency: 7, requires_payment_method: true, has_unit_price: false },
+  };
+  assert.equal(isCardRequiredFreeTrialPrice(base, "month"), true);
+  assert.equal(isCardRequiredFreeTrialPrice({ ...base, trial_period: { ...base.trial_period, requires_payment_method: false } }, "month"), false);
+  assert.equal(isCardRequiredFreeTrialPrice({ ...base, trial_period: { ...base.trial_period, frequency: 14 } }, "month"), false);
+  assert.equal(isCardRequiredFreeTrialPrice({ ...base, trial_period: { ...base.trial_period, has_unit_price: true } }, "month"), false);
+  assert.equal(isCardRequiredFreeTrialPrice(base, "year"), false);
+  assert.equal(isCardRequiredFreeTrialPrice({ ...base, interval: "year" }, "year"), true);
 });
 
 test("Paddle webhook signature validates raw body and rejects tampering", () => {
