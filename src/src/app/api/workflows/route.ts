@@ -109,6 +109,49 @@ export async function POST(request: Request) {
       });
       continue;
     }
+    if (step.type === "condition") {
+      const field = typeof step.field === "string" ? step.field.trim() : "";
+      const operator = typeof step.operator === "string" ? step.operator : "";
+      const operators = new Set(["exists","not_exists","equals","not_equals","contains","not_contains","greater_than","greater_or_equal","less_than","less_or_equal"]);
+      const forbiddenPath = field.split(".").some((part) => ["__proto__","prototype","constructor"].includes(part));
+      const scalar = step.value === undefined || step.value === null ||
+        ["string","number","boolean"].includes(typeof step.value);
+      if (!field || field.length > 160 || !/^[a-zA-Z0-9_.]+$/.test(field) || forbiddenPath ||
+          !operators.has(operator) || !scalar ||
+          (typeof step.value === "string" && step.value.length > 2000) ||
+          (typeof step.value === "number" && !Number.isFinite(step.value))) {
+        return Response.json({ error: "Condition steps need a safe field path, supported operator and scalar value." }, { status: 400, headers });
+      }
+      const normalizeBranch = (branch: unknown) => {
+        if (branch === undefined) return [];
+        if (!Array.isArray(branch) || branch.length > 10) return null;
+        const result: any[] = [];
+        for (const action of branch) {
+          if (!action || typeof action !== "object" || Array.isArray(action) || action.type !== "create_task") return null;
+          const title = typeof action.title === "string" ? action.title.trim() : "";
+          const priority = action.priority || "normal";
+          if (!title || title.length > 160 || !priorities.has(priority)) return null;
+          result.push({
+            type: "create_task", title,
+            description: String(action.description || "").slice(0, 2000),
+            priority,
+            due_at: action.due_at || null,
+          });
+        }
+        return result;
+      };
+      const thenSteps = normalizeBranch(step.then_steps);
+      const elseSteps = normalizeBranch(step.else_steps);
+      if (thenSteps === null || elseSteps === null) {
+        return Response.json({ error: "Condition branches can contain up to 10 valid task actions." }, { status: 400, headers });
+      }
+      normalized.push({
+        type: "condition", field, operator,
+        ...(operator === "exists" || operator === "not_exists" ? {} : { value: step.value }),
+        then_steps: thenSteps, else_steps: elseSteps,
+      });
+      continue;
+    }
     if (step.type === "create_appointment") {
       const customerName = typeof step.customer_name === "string" ? step.customer_name.trim() : "";
       const serviceName = typeof step.service_name === "string" ? step.service_name.trim() : "";
