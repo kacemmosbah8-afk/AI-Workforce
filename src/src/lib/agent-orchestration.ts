@@ -15,6 +15,13 @@ export type DelegationPlan = {
 };
 
 const INTENT_ORDER = ["sales", "support", "appointments", "billing", "operations"] as const;
+const ROUTING_SIGNAL: Record<(typeof INTENT_ORDER)[number], string> = {
+  sales: "buy",
+  support: "help",
+  appointments: "booking",
+  billing: "invoice",
+  operations: "delivery",
+};
 const INTENT_TERMS: Record<(typeof INTENT_ORDER)[number], string[]> = {
   sales: ["buy", "purchase", "price", "pricing", "product", "order", "catalog", "shop", "sell", "شراء", "اشتري", "سعر", "أسعار", "ثمن", "منتج", "طلب", "اطلب", "كتالوج", "بيع"],
   support: ["help", "support", "problem", "issue", "broken", "return", "refund", "complaint", "cancel", "مساعدة", "دعم", "مشكلة", "عطل", "إرجاع", "استرجاع", "شكوى", "الغاء", "إلغاء"],
@@ -66,8 +73,10 @@ export function planAgentDelegations(
   const usedAgents = new Set<string>();
   for (const intent of intents) {
     if (steps.length >= safeLimit) break;
-    const scopedMessage = INTENT_TERMS[intent].find((term) => containsTerm(normalized, term)) || intent;
-    const agentId = routeToSpecialist(scopedMessage, agents, fallbackAgentId);
+    // Route by the already-classified intent, not the original compound text:
+    // the router intentionally gives support signals priority, which would
+    // otherwise swallow valid sales/billing delegations from the same request.
+    const agentId = routeToSpecialist(ROUTING_SIGNAL[intent], agents, fallbackAgentId);
     if (agentId === fallbackAgentId || usedAgents.has(agentId)) continue;
     usedAgents.add(agentId);
     steps.push({ intent, agentId, sequence: steps.length + 1 });
