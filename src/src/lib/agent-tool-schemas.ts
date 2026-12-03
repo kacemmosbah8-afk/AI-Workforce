@@ -43,7 +43,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
           currency: { type: "string", pattern: "^[A-Z]{3}$" },
           stage: { type: "string", enum: ["lead","qualified","proposal","negotiation","won","lost"] },
           probability: { type: "integer", minimum: 0, maximum: 100 },
-          expected_close_date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+          expected_close_date: { type: "string", pattern: "^\d{4}-\d{2}-\d{2}$" },
           source: { type: "string", maxLength: 120 },
           notes: { type: "string", maxLength: 5000 },
           owner_user_id: { type: "string", format: "uuid" },
