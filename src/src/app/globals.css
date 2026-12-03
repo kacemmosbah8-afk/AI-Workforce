@@ -574,3 +574,14 @@ td b{color:#26372f}
 .workflow-run-details>div{display:grid;gap:5px}.workflow-run-details b{font-size:10px;color:#415963}.workflow-run-details small{font-size:10px;line-height:1.5;color:#75868c;overflow-wrap:anywhere}
 .workflow-run-details ul{display:grid;gap:7px;margin:2px 0 0;padding:0;list-style:none}.workflow-run-details li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid #e8eeee;border-radius:6px;background:#fff}.workflow-run-details li strong{font-size:9px;color:#4a655e;text-transform:capitalize}.workflow-run-details li span{font-size:9px;color:#75868c;text-align:right;overflow-wrap:anywhere}
 .workflow-run-details .workflow-run-error{padding:10px;border:1px solid #f1ddd8;border-radius:7px;background:#fff7f5}.workflow-run-details .workflow-run-error b{color:#9b584d}.workflow-run-details .workflow-run-error small{color:#9b665e}
+
+
+.billing-interval-switch{display:inline-flex;gap:4px;padding:4px;margin:0 0 14px;border:1px solid var(--line);border-radius:9px;background:#edf2ee}
+.billing-interval-switch button{border:0;border-radius:6px;padding:9px 15px;background:transparent;color:#64756d;font-size:10px;font-weight:700;cursor:pointer}
+.billing-interval-switch button.selected{background:#fff;color:#1f5d4e;box-shadow:0 1px 3px #182a2018}
+.billing-interval-note{margin:-1px 0 8px;color:#287a60;font-size:9px;font-weight:700}
+.billing-trial-disclosure{margin:8px 0 2px;padding:10px;border:1px solid #dcebe2;border-radius:7px;background:#f5faf6}
+.billing-trial-disclosure b{font-size:9px;color:#28664f}
+.billing-trial-disclosure p{margin:4px 0 0;color:#64776e;font-size:8px;line-height:1.55}
+.billing-trial-disclosure.warning{border-color:#f0e3c9;background:#fffbf3}
+.billing-trial-disclosure.warning b{color:#8b6b32}
