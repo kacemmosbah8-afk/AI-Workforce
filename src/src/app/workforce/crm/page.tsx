@@ -4,7 +4,7 @@ import WorkspaceIdentity from "@/components/workspace-identity";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
-type Tab = "contacts" | "orders" | "tasks" | "appointments";
+type Tab = "contacts" | "deals" | "orders" | "tasks" | "appointments";
 const orderStatusTransitions: Record<string, string[]> = {
   new: ["confirmed", "processing", "cancelled"],
   confirmed: ["processing", "cancelled"],
@@ -21,7 +21,7 @@ const orderStatusLabels: Record<string, string> = {
 
 export default function CRMPage() {
   const [tab, setTab] = useState<Tab>("contacts");
-  const [data, setData] = useState<any>({ contacts: [], orders: [], tasks: [], appointments: [] });
+  const [data, setData] = useState<any>({ contacts: [], deals: [], orders: [], tasks: [], appointments: [] });
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -35,23 +35,33 @@ export default function CRMPage() {
   const [timeline, setTimeline] = useState<any[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [members, setMembers] = useState<any[]>([]);
+  const [showCreateDeal, setShowCreateDeal] = useState(false);
+  const [dealTitle, setDealTitle] = useState("");
+  const [dealContactId, setDealContactId] = useState("");
+  const [dealAmount, setDealAmount] = useState("0");
+  const [dealCurrency, setDealCurrency] = useState("USD");
+  const [dealStage, setDealStage] = useState("lead");
+  const [dealProbability, setDealProbability] = useState("10");
+  const [dealCloseDate, setDealCloseDate] = useState("");
+  const [dealOwnerId, setDealOwnerId] = useState("");
 
   const refresh = useCallback(async () => {
-    const [contacts, orders, tasks, appointments, team] = await Promise.all([
+    const [contacts, deals, orders, tasks, appointments, team] = await Promise.all([
       fetch("/api/contacts", { cache: "no-store" }),
+      fetch("/api/deals", { cache: "no-store" }),
       fetch("/api/orders", { cache: "no-store" }),
       fetch("/api/tasks", { cache: "no-store" }),
       fetch("/api/appointments", { cache: "no-store" }),
       fetch("/api/workspace/members", { cache: "no-store" }),
     ]);
-    if ([contacts, orders, tasks, appointments, team].some((response) => response.status === 401)) {
+    if ([contacts, deals, orders, tasks, appointments, team].some((response) => response.status === 401)) {
       window.location.href = "/auth/sign-in"; return;
     }
-    const [c, o, t, a, m] = await Promise.all([contacts.json(), orders.json(), tasks.json(), appointments.json(), team.json()]);
-    if ([contacts, orders, tasks, appointments, team].some((response) => !response.ok)) {
-      throw new Error(c.error || o.error || t.error || a.error || "Could not load CRM records.");
+    const [c, d, o, t, a, m] = await Promise.all([contacts.json(), deals.json(), orders.json(), tasks.json(), appointments.json(), team.json()]);
+    if ([contacts, deals, orders, tasks, appointments, team].some((response) => !response.ok)) {
+      throw new Error(c.error || d.error || o.error || t.error || a.error || "Could not load CRM records.");
     }
-    setData({ contacts: c.contacts || [], orders: o.orders || [], tasks: t.tasks || [], appointments: a.appointments || [] });
+    setData({ contacts: c.contacts || [], deals: d.deals || [], orders: o.orders || [], tasks: t.tasks || [], appointments: a.appointments || [] });
     setMembers(m.members || []);
   }, []);
 
@@ -94,6 +104,37 @@ export default function CRMPage() {
     setNotice("Customer record updated.");
   }
 
+  async function createDeal(event: FormEvent) {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/deals", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contact_id: dealContactId, title: dealTitle, amount: Number(dealAmount),
+          currency: dealCurrency, stage: dealStage, probability: Number(dealProbability),
+          expected_close_date: dealCloseDate || null, owner_user_id: dealOwnerId || null,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not create deal.");
+      setNotice("Opportunity added to your sales pipeline.");
+      setDealTitle(""); setDealAmount("0"); setDealCloseDate(""); setShowCreateDeal(false);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not create deal."); }
+    finally { setSaving(false); }
+  }
+
+  async function updateDeal(id: string, patch: Record<string, unknown>) {
+    setError(""); setNotice("");
+    const response = await fetch("/api/deals/" + encodeURIComponent(id), {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
+    });
+    const result = await response.json();
+    if (!response.ok) { setError(result.error || "Could not update opportunity."); return; }
+    setData((current: any) => ({ ...current, deals: current.deals.map((deal: any) => deal.id === id ? { ...deal, ...result.deal } : deal) }));
+    setNotice("Sales opportunity updated.");
+  }
+
   async function updateStatus(kind: "orders" | "tasks" | "appointments", id: string, status: string) {
     setError(""); setNotice("");
     const response = await fetch("/api/" + kind + "/" + encodeURIComponent(id), {
@@ -121,6 +162,7 @@ export default function CRMPage() {
 
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: "contacts", label: "Contacts", count: data.contacts.length },
+    { key: "deals", label: "Deals", count: data.deals.length },
     { key: "orders", label: "Orders", count: data.orders.length },
     { key: "tasks", label: "Tasks", count: data.tasks.length },
     { key: "appointments", label: "Appointments", count: data.appointments.length },
