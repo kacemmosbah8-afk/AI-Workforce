@@ -90,7 +90,7 @@ BEGIN
        AND m.direction='outbound'
        AND m.sender_type IN ('agent','human')
        AND m.status='queued'
-       AND c.status IN ('open','pending')
+       AND (c.status IN ('open','pending') OR (m.sender_type='human' AND c.status='handed_off'))
      ORDER BY o.created_at
      FOR UPDATE OF o SKIP LOCKED
      LIMIT greatest(1,least(coalesce(p_limit,20),100))
