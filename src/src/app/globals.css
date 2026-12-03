@@ -526,3 +526,20 @@ td b{color:#26372f}
 .invitation-list-heading h3{font-size:13px;margin:0}
 .invitation-actions{display:flex;align-items:center;gap:9px}
 @media(max-width:560px){.team-invite-form,.invitation-link-row{align-items:stretch;flex-direction:column}.team-invite-form button,.invitation-link-row button{width:100%}.invitation-actions{align-items:flex-end;flex-direction:column}}
+
+
+/* Workflow starter recipes — scannable, accessible, and mobile-first */
+.automation-template-section{margin:18px 0 20px;padding:15px;border:1px solid #e7eded;border-radius:10px;background:linear-gradient(135deg,#fbfdfc 0%,#f6f9f8 100%)}
+.automation-template-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.automation-template-heading>div{display:grid;gap:4px}
+.automation-template-heading b{font-size:11px;color:#3c525b}
+.automation-template-heading small{font-size:9px;color:#89979b}
+.automation-template-heading>span{font-size:8px;font-weight:800;letter-spacing:.12em;color:#71857d}
+.automation-template-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.automation-template-card{min-width:0;min-height:112px;display:grid;align-content:start;justify-items:start;gap:7px;padding:12px;border:1px solid #e2e9e6;border-radius:9px;background:#fff;text-align:left;cursor:pointer;transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.automation-template-card:hover{border-color:#9eb9aa;box-shadow:0 6px 18px rgba(33,75,57,.07);transform:translateY(-1px)}
+.automation-template-card:focus-visible{outline:3px solid rgba(49,91,112,.24);outline-offset:2px}
+.automation-template-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:8px;background:#edf5f0;color:#3e765b;font-size:14px;font-weight:800}
+.automation-template-card b{font-size:10px;color:#3c525b}
+.automation-template-card small{font-size:9px;line-height:1.5;color:#829197}
+@media(max-width:720px){.automation-template-grid{grid-template-columns:1fr}.automation-template-card{min-height:0;grid-template-columns:28px 1fr;align-items:center;column-gap:9px}.automation-template-card .automation-template-icon{grid-row:span 2}.automation-template-card b,.automation-template-card small{justify-self:start}.automation-template-section{padding:12px}}
