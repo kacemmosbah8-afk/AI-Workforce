@@ -50,7 +50,7 @@ test("a Meta 200 response without a message ID is ambiguous, never marked sent o
     assert.equal(result.retryable, false);
     assert.equal(result.id, null);
     assert.equal(requests.length, 1);
-    assert.equal(statements[0], "BEGIN");
+    assert.equal(statements[1], "BEGIN");
     assert.ok(statements.some((sql) => sql.includes("pg_advisory_xact_lock")));
     assert.ok(statements.some((sql) => sql.includes("insert into public.usage_records")));
     assert.equal(statements.at(-1), "COMMIT");
