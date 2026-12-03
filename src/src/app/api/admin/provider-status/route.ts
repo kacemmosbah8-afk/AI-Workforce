@@ -1,4 +1,4 @@
-import { tenant } from "@/lib/tenant";
+import { auth } from "@/lib/auth/server";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -74,28 +74,36 @@ const providers = [
 ] as const;
 
 export async function GET() {
-  const result = await tenant(async (client, workspaceId) => {
-    const member = await client.query(
-      "select role from public.workspace_members where workspace_id=$1 and user_id::text=current_setting('app.user_id',true) and status='active' limit 1",
-      [workspaceId],
+  const { data } = await auth.getSession();
+  const user = data?.user;
+  const ownerIds = (process.env.AIW_PLATFORM_OWNER_USER_IDS || "")
+    .split(",").map((value) => value.trim()).filter(Boolean);
+  const ownerEmails = (process.env.AIW_PLATFORM_OWNER_EMAILS || "")
+    .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
+  const isPlatformOwner = Boolean(user?.id && (
+    ownerIds.includes(user.id) ||
+    (user.email && ownerEmails.includes(user.email.toLowerCase()))
+  ));
+
+  if (!isPlatformOwner) {
+    return Response.json(
+      { error: "Platform owner access is required." },
+      { status: user?.id ? 403 : 401, headers },
     );
-    if (!["owner", "admin"].includes(member.rows[0]?.role)) return { forbidden: true as const };
-    return {
-      providers: providers.map((provider) => {
-        const missing = provider.env.filter((name) => !configured(name));
-        return {
-          key: provider.key,
-          name: provider.name,
-          configured: missing.length === 0,
-          missing,
-          note: provider.note,
-        };
-      }),
-      checked_at: new Date().toISOString(),
-      secrets_exposed: false,
-    };
-  });
-  if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
-  if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can view platform provider readiness." }, { status: 403, headers });
-  return Response.json(result, { headers });
+  }
+
+  return Response.json({
+    providers: providers.map((provider) => {
+      const missing = provider.env.filter((name) => !configured(name));
+      return {
+        key: provider.key,
+        name: provider.name,
+        configured: missing.length === 0,
+        missing,
+        note: provider.note,
+      };
+    }),
+    checked_at: new Date().toISOString(),
+    secrets_exposed: false,
+  }, { headers });
 }
