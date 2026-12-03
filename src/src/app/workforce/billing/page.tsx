@@ -17,7 +17,7 @@ declare global {
 const usageLabels: Record<string, { label: string; limitKey: string; unit: string }> = {
   ai_requests: { label: "AI requests", limitKey: "ai_requests_per_month", unit: "requests" },
   ai_tokens: { label: "AI tokens", limitKey: "ai_tokens_per_month", unit: "tokens" },
-  whatsapp_messages: { label: "WhatsApp messages", limitKey: "whatsapp_messages_per_month", unit: "messages" },
+  outbound_messages: { label: "Outbound messages (all channels)", limitKey: "outbound_messages_per_month", unit: "messages" },
   workflow_runs: { label: "Workflow runs", limitKey: "workflow_runs_per_month", unit: "runs" },
   voice_minutes: { label: "Voice minutes", limitKey: "voice_minutes_per_month", unit: "minutes" },
 };
@@ -182,7 +182,7 @@ export default function BillingPage() {
             </div>
 
             <section className="billing-usage-card">
-              <div className="billing-section-heading"><div><h2>Monthly usage</h2><p>Usage resets at the start of each billing month.</p></div></div>
+              <div className="billing-section-heading"><div><h2>Monthly usage</h2><p>Usage resets at the start of each billing month. WhatsApp: {Number(usage.whatsapp_messages || 0).toLocaleString()} · Instagram: {Number(usage.instagram_messages || 0).toLocaleString()} · Email: {Number(usage.email_messages || 0).toLocaleString()}</p></div></div>
               <div className="billing-usage-grid">
                 {Object.entries(usageLabels).map(([metric, item]) => {
                   const used = Number(usage[metric] || 0);
