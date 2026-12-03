@@ -8,6 +8,7 @@ const conversation = "123e4567-e89b-42d3-a456-426614174002";
 
 const validInputs = [
   ["crm.contact.update", { contact_id: contact, name: "Ada", email: "ada@example.com" }],
+  ["crm.deal.create", { contact_id: contact, title: "Annual subscription", amount: 1250.5, currency: "USD", stage: "qualified", probability: 45, expected_close_date: "2027-02-15", source: "website" }],
   ["orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 2 }] }],
   ["appointments.book", { customer_name: "Ada", contact_id: contact, service_name: "Consultation", starts_at: "2027-01-01T10:00:00+01:00", ends_at: "2027-01-01T11:00:00+01:00", timezone: "Africa/Algiers" }],
   ["tasks.create", { title: "Call customer", due_at: "2027-01-01T10:00:00Z" }],
@@ -32,6 +33,9 @@ test("rejects unsupported tool keys, fields and malformed input", () => {
   assert.throws(() => validateSandboxInput("payments.refund", {}), /not supported/);
   assert.throws(() => validateSandboxInput("tasks.create", { title: "Call", admin: true }), /Unsupported field/);
   assert.throws(() => validateSandboxInput("crm.contact.update", { contact_id: "not-a-uuid", name: "Ada" }), /valid UUID/);
+  assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", amount: -1 }), /non-negative/);
+  assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", currency: "US" }), /three-letter/);
+  assert.throws(() => validateSandboxInput("crm.deal.create", { contact_id: contact, title: "Deal", stage: "closed" }), /pipeline stage/);
   assert.throws(() => validateSandboxInput("orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 0 }] }), /quantity/);
   assert.throws(() => validateSandboxInput("orders.create", { contact_id: contact, items: [{ product_id: product, quantity: 1 }, { product_id: product, quantity: 2 }] }), /only once/);
   assert.throws(() => validateSandboxInput("appointments.book", { customer_name: "Ada", service_name: "Consultation", starts_at: "2027-01-01T10:00:00", ends_at: "2027-01-01T11:00:00Z", timezone: "Africa/Algiers" }), /explicit timezone/);
@@ -184,6 +188,39 @@ test("database adapters scope every operation to the workspace and calculate ord
   assert.ok(calls.every((call) => call.values[0] === workspaceId), "every SQL statement must carry the trusted workspace scope");
   assert.ok(calls.some((call) => call.sql.includes("pg_advisory_xact_lock")));
   assert.ok(calls.some((call) => call.sql.includes("update public.conversations")));
+});
+
+test("CRM deal adapter validates workspace contact and owner before inserting a pipeline opportunity", async () => {
+  const { createDatabaseAgentToolAdapters } = await import("./agent-tool-db-adapters.ts");
+  const workspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const agentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const actorId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const contactId = "123e4567-e89b-42d3-a456-426614174000";
+  const ownerId = "123e4567-e89b-42d3-a456-426614174003";
+  const statements = [];
+  const client = {
+    async query(sql, values = []) {
+      const statement = String(sql);
+      statements.push({ statement, values });
+      if (statement.includes("from public.contacts")) return { rows: [{ id: contactId }] };
+      if (statement.includes("from public.workspace_members")) return { rows: [{ ok: 1 }] };
+      if (statement.includes("insert into public.crm_deals")) return { rows: [{ id: "deal-1", title: "Annual subscription", stage: "qualified" }] };
+      return { rows: [] };
+    },
+  };
+  const adapters = createDatabaseAgentToolAdapters(client, workspaceId, agentId, actorId);
+  const result = await adapters["crm.deal.create"].execute({
+    contact_id: contactId, title: "Annual subscription", amount: 1250.5, currency: "USD",
+    stage: "qualified", probability: 45, owner_user_id: ownerId,
+  });
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.data.id, "deal-1");
+  const insert = statements.find((item) => item.statement.includes("insert into public.crm_deals"));
+  assert.ok(insert);
+  assert.equal(insert.values[0], workspaceId);
+  assert.equal(insert.values[1], contactId);
+  assert.equal(insert.values[10], ownerId);
+  assert.equal(insert.values[11], actorId);
 });
 
 test("database adapters reject missing or conflicting workspace records before writing", async () => {
