@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth/server";
+import { isPlatformOwner } from "@/lib/platform-owner";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -76,16 +77,7 @@ const providers = [
 export async function GET() {
   const { data } = await auth.getSession();
   const user = data?.user;
-  const ownerIds = (process.env.AIW_PLATFORM_OWNER_USER_IDS || "")
-    .split(",").map((value) => value.trim()).filter(Boolean);
-  const ownerEmails = (process.env.AIW_PLATFORM_OWNER_EMAILS || "")
-    .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
-  const isPlatformOwner = Boolean(user?.id && (
-    ownerIds.includes(user.id) ||
-    (user.email && ownerEmails.includes(user.email.toLowerCase()))
-  ));
-
-  if (!isPlatformOwner) {
+  if (!isPlatformOwner(user)) {
     return Response.json(
       { error: "Platform owner access is required." },
       { status: user?.id ? 403 : 401, headers },
