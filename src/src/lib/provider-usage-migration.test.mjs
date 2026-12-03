@@ -38,6 +38,18 @@ test("provider usage ledger enforces workspace membership and append-only access
          status text NOT NULL,
          PRIMARY KEY(workspace_id,user_id)
        );
+       CREATE TABLE public.voice_calls(
+         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+         workspace_id uuid NOT NULL REFERENCES public.workspaces(id),
+         agent_id uuid,
+         provider text NOT NULL,
+         provider_call_id text,
+         status text NOT NULL,
+         duration_seconds integer NOT NULL DEFAULT 0,
+         provider_cost_cents bigint,
+         ended_at timestamptz,
+         last_event_at timestamptz
+       );
        GRANT USAGE ON SCHEMA public TO aiw_app;
        GRANT SELECT ON public.workspace_members TO aiw_app;`
     );
@@ -49,6 +61,22 @@ test("provider usage ledger enforces workspace membership and append-only access
     const u1="20000000-0000-4000-8000-000000000001";
     await client.query("INSERT INTO public.workspaces(id) VALUES($1),($2)",[w1,w2]);
     await client.query("INSERT INTO public.workspace_members(workspace_id,user_id,status) VALUES($1,$2,'active')",[w1,u1]);
+    await client.query(
+      `INSERT INTO public.voice_calls
+        (workspace_id,provider,provider_call_id,status,duration_seconds,provider_cost_cents,ended_at,last_event_at)
+       VALUES($1,'retell','retell-call-1','completed',75,12,now(),now())`,
+      [w1],
+    );
+    await client.query(
+      "UPDATE public.voice_calls SET last_event_at=now() WHERE provider='retell' AND provider_call_id='retell-call-1'",
+    );
+    const voiceUsage = await client.query(
+      "SELECT metric_key,quantity,provider_cost_amount FROM public.provider_usage_events WHERE workspace_id=$1 ORDER BY metric_key",
+      [w1],
+    );
+    assert.equal(voiceUsage.rowCount,2);
+    assert.equal(voiceUsage.rows.find((row) => row.metric_key === "call_minutes")?.quantity, "2.000000");
+    assert.equal(voiceUsage.rows.find((row) => row.metric_key === "provider_call_cost")?.provider_cost_amount, "0.12000000");
 
     await client.query("SET ROLE aiw_app");
     await client.query("SELECT set_config('app.workspace_id',$1,false),set_config('app.user_id',$2,false)",[w1,u1]);
@@ -60,7 +88,7 @@ test("provider usage ledger enforces workspace membership and append-only access
       [w1],
     );
     assert.ok(inserted.rows[0]?.id);
-    assert.equal((await client.query("SELECT id FROM public.provider_usage_events")).rowCount,1);
+    assert.equal((await client.query("SELECT id FROM public.provider_usage_events")).rowCount,3);
 
     await assert.rejects(
       client.query(
