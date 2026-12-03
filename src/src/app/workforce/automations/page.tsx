@@ -6,12 +6,19 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 type WorkflowStepDraft = {
   id: number;
-  type: "create_task" | "create_appointment" | "condition";
+  type: "create_task" | "create_appointment" | "create_deal" | "condition";
   title: string;
   priority: string;
   customer_name: string;
   customer_phone: string;
   service_name: string;
+  contact_id: string;
+  deal_title: string;
+  deal_amount: string;
+  deal_currency: string;
+  deal_stage: string;
+  deal_probability: string;
+  deal_close_date: string;
   starts_at: string;
   ends_at: string;
   timezone: string;
@@ -24,6 +31,8 @@ type WorkflowStepDraft = {
 
 const emptyStep = (id: number, type: WorkflowStepDraft["type"], timezone = "UTC"): WorkflowStepDraft => ({
   id, type, title: "", priority: "normal", customer_name: "", customer_phone: "",
+  contact_id: "", deal_title: "", deal_amount: "0", deal_currency: "USD",
+  deal_stage: "lead", deal_probability: "10", deal_close_date: "",
   service_name: "", starts_at: "", ends_at: "", timezone,
   condition_field: "payload.stock_quantity", condition_operator: "less_or_equal",
   condition_value: "5", then_title: "", else_title: "",
@@ -74,6 +83,7 @@ export default function AutomationsPage() {
           definition: { steps: actionSteps.map((step) => {
             if (step.type === "create_task") return { type: "create_task", title: step.title, priority: step.priority };
             if (step.type === "create_appointment") return { type: "create_appointment", customer_name: step.customer_name, customer_phone: step.customer_phone, service_name: step.service_name, starts_at: new Date(step.starts_at).toISOString(), ends_at: new Date(step.ends_at).toISOString(), timezone: step.timezone };
+            if (step.type === "create_deal") return { type: "create_deal", contact_id: step.contact_id, title: step.deal_title, amount: Number(step.deal_amount), currency: step.deal_currency, stage: step.deal_stage, probability: Number(step.deal_probability), expected_close_date: step.deal_close_date || null };
             const numeric = ["greater_than", "greater_or_equal", "less_than", "less_or_equal"].includes(step.condition_operator);
             return {
               type: "condition", field: step.condition_field, operator: step.condition_operator,
@@ -164,11 +174,20 @@ export default function AutomationsPage() {
               {actionSteps.map((step, index) => <div className="automation-action-group" key={step.id}>
                 <span className="automation-connector">↓</span>
                 <div className="automation-node action">
-                  <span>{step.type === "condition" ? "CONDITION" : "ACTION"} {String(index + 1).padStart(2, "0")}</span><b>{step.type === "create_task" ? "Create a task" : step.type === "create_appointment" ? "Book an appointment" : "If / otherwise"}</b>
+                  <span>{step.type === "condition" ? "CONDITION" : "ACTION"} {String(index + 1).padStart(2, "0")}</span><b>{step.type === "create_task" ? "Create a task" : step.type === "create_appointment" ? "Book an appointment" : step.type === "create_deal" ? "Create CRM opportunity" : "If / otherwise"}</b>
                   {step.type === "create_task" ? <>
                     <input aria-label={`Task ${index + 1} title`} value={step.title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, title: event.target.value } : item))} maxLength={160} required/>
                     <select aria-label={`Task ${index + 1} priority`} value={step.priority} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, priority: event.target.value } : item))}><option value="low">Low priority</option><option value="normal">Normal priority</option><option value="high">High priority</option><option value="urgent">Urgent</option></select>
-                  </> : step.type === "create_appointment" ? <div className="automation-schedule-fields">
+                  </> : step.type === "create_deal" ? <div className="automation-schedule-fields">
+                    <input aria-label="Customer contact ID" placeholder="Existing CRM contact ID (UUID)" value={step.contact_id} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, contact_id: event.target.value } : item))} required/>
+                    <input aria-label="Opportunity title" placeholder="Opportunity name" value={step.deal_title} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_title: event.target.value } : item))} maxLength={200} required/>
+                    <input aria-label="Expected deal amount" type="number" min="0" step="0.01" value={step.deal_amount} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_amount: event.target.value } : item))}/>
+                    <select aria-label="Deal currency" value={step.deal_currency} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_currency: event.target.value } : item))}><option value="USD">USD</option><option value="EUR">EUR</option><option value="DZD">DZD</option><option value="SAR">SAR</option><option value="GBP">GBP</option></select>
+                    <select aria-label="Pipeline stage" value={step.deal_stage} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_stage: event.target.value } : item))}><option value="lead">Lead</option><option value="qualified">Qualified</option><option value="proposal">Proposal</option><option value="negotiation">Negotiation</option><option value="won">Won</option><option value="lost">Lost</option></select>
+                    <input aria-label="Win probability" type="number" min="0" max="100" step="1" value={step.deal_probability} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_probability: event.target.value } : item))}/>
+                    <label>Expected close date<input aria-label="Expected close date" type="date" value={step.deal_close_date} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, deal_close_date: event.target.value } : item))}/></label>
+                    <small>Customer must already exist in this workspace CRM.</small>
+                  </div> : step.type === "create_appointment" ? <div className="automation-schedule-fields">
                     <input aria-label="Customer name" placeholder="Customer name" value={step.customer_name} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, customer_name: event.target.value } : item))} maxLength={120} required/>
                     <input aria-label="Customer phone" placeholder="Customer phone (optional)" value={step.customer_phone} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, customer_phone: event.target.value } : item))} maxLength={24}/>
                     <input aria-label="Service name" placeholder="Service name" value={step.service_name} onChange={(event) => setActionSteps((current) => current.map((item) => item.id === step.id ? { ...item, service_name: event.target.value } : item))} maxLength={160} required/>
@@ -185,7 +204,7 @@ export default function AutomationsPage() {
                   {actionSteps.length > 1 && <button type="button" className="cancel-button" onClick={() => setActionSteps((current) => current.filter((item) => item.id !== step.id))}>Remove action</button>}
                 </div>
               </div>)}
-              <div className="automation-builder-actions"><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_task", scheduleTimezone)])}>＋ Add task</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_appointment", scheduleTimezone)])}>＋ Add appointment</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "condition", scheduleTimezone)])}>＋ Add condition</button><small>{actionSteps.length}/10 steps</small></div>
+              <div className="automation-builder-actions"><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_task", scheduleTimezone)])}>＋ Add task</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_appointment", scheduleTimezone)])}>＋ Add appointment</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "create_deal", scheduleTimezone)])}>＋ Add CRM deal</button><button type="button" className="secondary-button" disabled={actionSteps.length >= 10} onClick={() => setActionSteps((current) => [...current, emptyStep(nextActionId, "condition", scheduleTimezone)])}>＋ Add condition</button><small>{actionSteps.length}/10 steps</small></div>
             </div>
             <label className="automation-enable"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)}/> Enable workflow after saving</label>
             <div className="automation-builder-actions"><button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save workflow"}</button><button type="button" className="cancel-button" onClick={() => setShowBuilder(false)}>Cancel</button></div>
