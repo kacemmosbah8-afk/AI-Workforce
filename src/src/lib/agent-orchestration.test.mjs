@@ -19,7 +19,7 @@ test("plans bounded multi-specialist delegation for compound English requests", 
 
 test("plans bilingual multi-specialist delegation", () => {
   const plan = planAgentDelegations("أريد معرفة السعر وأيضا لدي مشكلة في الفاتورة", agents, "supervisor");
-  assert.deepEqual(plan.steps.map((step) => step.intent), ["sales", "support", "billing"].filter((intent) => plan.steps.some((step) => step.intent === intent)));
+  assert.deepEqual(plan.steps.map((step) => step.intent), ["sales", "support", "billing"]);
   assert.ok(plan.steps.some((step) => step.agentId === "sales"));
   assert.ok(plan.steps.some((step) => step.agentId === "billing"));
 });
