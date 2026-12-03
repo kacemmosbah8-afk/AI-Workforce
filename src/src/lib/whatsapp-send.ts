@@ -99,7 +99,8 @@ export async function sendText(client: any, workspaceId: string, conversationId:
   const metric = account.channel === "whatsapp" ? "whatsapp_messages" :
     account.channel === "instagram" ? "instagram_messages" : "email_messages";
   await recordUsage(client, workspaceId, account.agent_id, metric, 1, "message");
-  const providerMessageId = account.channel === "email" ? data?.id : data?.messages?.[0]?.id;
+  const providerMessageId = account.channel === "email" ? data?.id :
+    account.channel === "instagram" ? (data?.message_id || data?.messages?.[0]?.id) : data?.messages?.[0]?.id;
   if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
     return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
   }
