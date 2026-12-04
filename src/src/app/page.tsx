@@ -14,7 +14,7 @@ export default function HomePage() {
     <main className="marketing-page">
       <nav className="marketing-nav" aria-label="Main navigation">
         <Link className="brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></Link>
-        <div><Link href="/ai-employee-platform">Platform</Link><Link href="/ai-customer-service">Customer service</Link><Link href="/ai-ecommerce">Ecommerce</Link><Link href="/auth/sign-in">Sign in</Link><Link className="primary-button" href="/auth/sign-up">Get started</Link></div>
+        <div><Link href="/ai-employee-platform">Platform</Link><Link href="/ai-customer-service">Customer service</Link><Link href="/ai-ecommerce">Ecommerce</Link><Link href="/resources">Resources</Link><Link href="/auth/sign-in">Sign in</Link><Link className="primary-button" href="/auth/sign-up">Get started</Link></div>
       </nav>
       <header className="marketing-hero">
         <div className="eyebrow">THE AI WORKFORCE PLATFORM</div>
@@ -37,7 +37,7 @@ export default function HomePage() {
         <article><h3>Do customers need to configure APIs?</h3><p>The product is designed so customers can sign up and use guided onboarding. Some channels still require authorization of the customer’s business account through the provider.</p></article>
         <article><h3>Can a person take over a conversation?</h3><p>Yes. Human handoff is a core product principle, and important actions can be routed for approval rather than executed automatically.</p></article>
       </section>
-      <footer className="seo-footer"><Link className="brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></Link><div><Link href="/ai-employee-platform">AI employee platform</Link><Link href="/ai-customer-service">AI customer service</Link><Link href="/ai-ecommerce">AI for ecommerce</Link><Link href="/ai-sales-automation">AI sales automation</Link><Link href="/ai-phone-agent">AI phone agents</Link></div><small>AI Workforce — one workspace for a coordinated AI team.</small></footer>
+      <footer className="seo-footer"><Link className="brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></Link><div><Link href="/ai-employee-platform">AI employee platform</Link><Link href="/ai-customer-service">AI customer service</Link><Link href="/ai-ecommerce">AI for ecommerce</Link><Link href="/ai-sales-automation">AI sales automation</Link><Link href="/ai-phone-agent">AI phone agents</Link><Link href="/resources">Guides & resources</Link></div><small>AI Workforce — one workspace for a coordinated AI team.</small></footer>
     </main>
   );
 }
