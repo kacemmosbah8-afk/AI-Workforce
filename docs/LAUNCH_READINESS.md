@@ -124,8 +124,8 @@ Do not declare AI Workforce launch-ready until:
 
 ## Isolated Preview database evidence (2026-12-04)
 - The Preview branch was bootstrapped from a schema-only catalog snapshot of the production database. No production rows, customer records, credentials, or message contents were copied.
-- All 36 repository migrations through `20270103_workspace_invitation_acceptance.sql`, plus `20270104_workflow_event_queue_rls.sql`, were applied to the isolated Preview branch.
-- Catalog verification reports 60 public tables, 60 RLS policies, and RLS enabled on 59 tables.
+- All 36 repository migrations through `20270103_workspace_invitation_acceptance.sql`, plus `20270104_workflow_event_queue_rls.sql` and `20270105_billing_lifecycle_notifications.sql`, were applied to the isolated Preview branch.
+- Catalog verification after the billing-notices migration reports 61 public tables, 61 RLS policies, and RLS enabled on 60 tables. The new billing-notifications table is FORCE RLS, exposes read-only tenant-scoped access to `aiw_app`, and its materialization function is executable by the app role.
 - `voice_call_events` is intentionally not directly accessible to the application role; its ledger is accessed through restricted security-definer functions. The Preview runtime role has explicit privileges revoked on that table.
 - The Preview runtime connection uses a dedicated `aiw_runtime` role scoped to the `public` schema, inherits `aiw_app` tenant policies, and has `BYPASSRLS=false`. Its `DATABASE_URL` is branch-scoped to `work/durable-orchestration-worker` in the separate Vercel Preview project.
 - This proves schema bootstrap and role configuration only. It does not prove full browser E2E, every tenant-isolation scenario, external provider delivery, scheduled worker cadence, or production readiness.
@@ -133,3 +133,5 @@ Do not declare AI Workforce launch-ready until:
 - A controlled Preview build ran the complete Node test-file suite, including database-backed migration tests sequentially against a separate empty `aiw_migration_test` database on the disposable `migration-tests` Neon branch; all test files passed, followed by a successful Next.js build and TypeScript check.
 - The temporary `MIGRATION_TEST_DATABASE_URL` Preview variable was blanked immediately after this one-off run so privileged test-branch credentials are not left available to application runtime. Future DB migration test runs require a deliberate re-enable for a controlled build.
 
+
+- The new billing-notifications migration was applied only to the isolated Preview branch. Verification found zero workspaces/notifications in this schema-only environment, confirmed FORCE RLS and the single tenant-membership SELECT policy, confirmed the runtime app role cannot INSERT or UPDATE the table directly, and confirmed it can execute the idempotent materialization function. No customer rows were created.
