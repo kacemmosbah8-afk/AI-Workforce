@@ -2,6 +2,8 @@
 
 > Product contract and implementation north star. This document describes the intended complete product, not a claim that every capability is already implemented.
 
+> Owner-only technical prerequisites and release gates: see [docs/LAUNCH_READINESS.md](docs/LAUNCH_READINESS.md). This separates platform engineering work from external accounts, approvals and credentials that the platform owner must supply.
+
 ## Launch decisions (owner-approved)
 
 These are the approved commercial defaults for the first public launch:
