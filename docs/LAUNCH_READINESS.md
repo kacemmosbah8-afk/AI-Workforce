@@ -120,3 +120,13 @@ Do not declare AI Workforce launch-ready until:
 - Acceptance is atomic, tenant-bound, expires after seven days, cannot be used by another identity after acceptance, and cannot reactivate a suspended member.
 - The Preview Neon Auth branch is configured to require email verification using OTP and to send verification codes on sign-up and sign-in. Configure equivalent verification and a verified production SMTP sender before launch.
 - If `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are configured, the invitation API sends a one-time acceptance link through Resend with an idempotency key. If either setting is missing or delivery fails, the admin can copy/share the link manually. Delivery remains unverified until a real recipient inbox test passes.
+
+
+## Isolated Preview database evidence (2026-12-04)
+- The Preview branch was bootstrapped from a schema-only catalog snapshot of the production database. No production rows, customer records, credentials, or message contents were copied.
+- All 36 repository migrations through `20270103_workspace_invitation_acceptance.sql`, plus `20270104_workflow_event_queue_rls.sql`, were applied to the isolated Preview branch.
+- Catalog verification reports 60 public tables, 60 RLS policies, and RLS enabled on 59 tables.
+- `voice_call_events` is intentionally not directly accessible to the application role; its ledger is accessed through restricted security-definer functions. The Preview runtime role has explicit privileges revoked on that table.
+- The Preview runtime connection uses a dedicated `aiw_runtime` role scoped to the `public` schema, inherits `aiw_app` tenant policies, and has `BYPASSRLS=false`. Its `DATABASE_URL` is branch-scoped to `work/durable-orchestration-worker` in the separate Vercel Preview project.
+- This proves schema bootstrap and role configuration only. It does not prove full browser E2E, every tenant-isolation scenario, external provider delivery, scheduled worker cadence, or production readiness.
+- Production database, Production Vercel environment, and the live customer dataset were not modified.
