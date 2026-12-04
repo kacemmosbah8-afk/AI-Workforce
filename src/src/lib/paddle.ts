@@ -148,7 +148,7 @@ export function verifyPaddleWebhook(rawBody: string, signatureHeader: string, se
   const signatures = parts.filter((part) => part.startsWith("h1=")).map((part) => part.slice(3));
   if (!timestamp || !/^\d{10}$/.test(timestamp) || !signatures.length) return false;
   const timestampSeconds = Number(timestamp);
-  if (!Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 5) return false;
+  if (!Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) return false;
   const expected = createHmac("sha256", secret).update(timestamp + ":" + rawBody, "utf8").digest("hex");
   const expectedBuffer = Buffer.from(expected, "hex");
   return signatures.some((signature) => {
