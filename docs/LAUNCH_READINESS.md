@@ -154,3 +154,9 @@ Do not declare AI Workforce launch-ready until:
 - Expanded `cron-dispatch-migration.test.mjs` to assert authentication occurs before fan-out, all seven worker names and route paths are registered exactly once, concurrent fan-out and aggregate 200/503 behavior are present, responses are non-cacheable, and internal exception details are not returned.
 - Added this worker list to the operational scheduler contract: the owner-operated external scheduler must call the dispatcher every minute with `Authorization: Bearer CRON_SECRET`. This is implementation coverage only; no external scheduler has been provisioned or cadence-tested yet.
 - Latest code commits for this follow-up: `316a19630c1345fb7e061e101d3cf589ecefcc53` (dispatcher regression coverage) and `24839ae9d134d1d3e283a2279f544cde9ec28f80` (Paddle assertion correction). A fresh build is still blocked by Vercel's 100-deployments/day quota; no build-success claim is made.
+
+## Paddle transaction event ordering hardening (2026-12-04)
+- Transaction upsert now exposes its affected-row count. Checkout attempts are changed to paid/failed only when the transaction ledger accepted the incoming event; stale events rejected by the ledger are still audit-logged but cannot regress checkout state.
+- Subscription `last_payment_at` now uses a monotonic `GREATEST` update so an older successful payment event cannot move the recorded last-payment time backwards.
+- Added regression assertions to `paddle-webhook-route.test.mjs` for both protections. Commit: `ddacabf806261b47b4de46224513ecbc9406627c` (test), preceded by implementation commit `5bd461e328b16df29cc37e8e95da8fe0ea3efb04`.
+- These are source-level regression tests and code changes; they remain unverified by a fresh full build until the Preview deployment quota is available again.
