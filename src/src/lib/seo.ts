@@ -31,6 +31,7 @@ export function pageMetadata(input: {
       ...(siteUrl ? { url: new URL(input.path, siteUrl).toString() } : {}),
       siteName: "AI Workforce",
     },
+    robots: { index: true, follow: true },
     twitter: {
       card: "summary_large_image",
       title: input.title,
