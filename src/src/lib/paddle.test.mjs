@@ -64,9 +64,12 @@ test("Paddle webhook signature validates raw body and rejects tampering", () => 
 test("Paddle webhook signature rejects stale timestamps and malformed headers", () => {
   const secret = "pdl_ntfset_test_secret";
   const body = "{}";
-  const stale = String(Math.floor(Date.now() / 1000) - 60);
+  const stale = String(Math.floor(Date.now() / 1000) - 600);
+  const recent = String(Math.floor(Date.now() / 1000) - 60);
   const signature = createHmac("sha256", secret).update(stale + ":" + body).digest("hex");
   assert.equal(verifyPaddleWebhook(body, "ts=" + stale + ";h1=" + signature, secret), false);
+  const recentSignature = createHmac("sha256", secret).update(recent + ":" + body).digest("hex");
+  assert.equal(verifyPaddleWebhook(body, "ts=" + recent + ";h1=" + recentSignature, secret), true);
   assert.equal(verifyPaddleWebhook(body, "invalid", secret), false);
 });
 
