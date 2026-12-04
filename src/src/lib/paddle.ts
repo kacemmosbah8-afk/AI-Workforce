@@ -4,6 +4,26 @@ export type PaddlePlanKey = "starter" | "pro" | "business";
 export type PaddleBillingInterval = "month" | "year";
 export type PaddleEnvironment = "sandbox" | "production";
 
+export type PaddleSubscriptionStatus = "active" | "trialing" | "past_due" | "paused" | "cancelled" | "expired";
+
+export function mapPaddleSubscriptionStatus(eventType: string, status: unknown): PaddleSubscriptionStatus | null {
+  if (eventType === "subscription.canceled") return "cancelled";
+  if (eventType === "subscription.expired") return "expired";
+  if (eventType === "subscription.paused") return "paused";
+  if (eventType === "subscription.resumed" || eventType === "subscription.activated") return "active";
+  if (eventType === "subscription.past_due") return "past_due";
+  if (eventType === "subscription.trialing") return "trialing";
+  if (status === "active" || status === "trialing" || status === "past_due" || status === "paused") return status;
+  if (status === "canceled" || status === "cancelled") return "cancelled";
+  if (status === "expired") return "expired";
+  return null;
+}
+
+export function subscriptionStatusKeepsPaidPlan(status: PaddleSubscriptionStatus): boolean {
+  return status !== "cancelled" && status !== "expired";
+}
+
+
 export function getPaddleConfig() {
   const apiKey = process.env.PADDLE_API_KEY?.trim() || "";
   const clientToken = process.env.PADDLE_CLIENT_TOKEN?.trim() || "";
