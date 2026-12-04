@@ -13,6 +13,11 @@ This is a search-intent map, not a claim about verified monthly search volume or
 | /ai-sales-automation | AI sales automation software | AI sales assistant, AI sales agent | Commercial |
 | /ai-phone-agent | AI phone agent | AI voice agent for business, AI receptionist software | Commercial |
 
+| /resources | AI business automation guides | AI employee guides, AI customer support resources | Informational hub |
+| /resources/ai-employees-for-small-business | what are AI employees | AI employees for small business, AI employee software | Informational |
+| /resources/customer-support-automation | customer support automation | AI customer support, automate customer service | Informational |
+| /resources/ai-agents-vs-ai-employees | AI agents vs AI employees | AI chatbot vs AI agent, business AI automation | Informational |
+
 ## Technical implementation
 
 - Public marketing pages are server-rendered and crawlable.
