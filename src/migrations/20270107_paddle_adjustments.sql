@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.billing_adjustments (
   provider_transaction_id text NOT NULL,
   provider_subscription_id text,
   provider_customer_id text,
-  action text NOT NULL CHECK (action IN ('credit','refund','chargeback','chargeback_reverse','chargeback_warning','chargeback_warning_reverse')),
+  action text NOT NULL CHECK (action IN ('credit','credit_reverse','refund','chargeback','chargeback_reverse','chargeback_warning','chargeback_warning_reverse')),
   status text NOT NULL CHECK (status IN ('pending_approval','approved','rejected','reversed')),
   reason text,
   currency_code char(3),
