@@ -11,6 +11,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/ai-ecommerce",
     "/ai-sales-automation",
     "/ai-phone-agent",
+    "/resources",
+    "/resources/ai-employees-for-small-business",
+    "/resources/customer-support-automation",
+    "/resources/ai-agents-vs-ai-employees",
   ];
   return paths.map((path) => ({
     url: new URL(path, siteUrl).toString(),
