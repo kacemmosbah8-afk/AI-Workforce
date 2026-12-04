@@ -107,6 +107,10 @@ export default function IntegrationsPage() {
               {providerStatus.providers.map((provider: any) => <article className="provider-readiness-card" key={provider.key}>
                 <div className="provider-readiness-heading"><b>{provider.name}</b><span className={provider.configured ? "integration-status connected" : "integration-status"}>{provider.configured ? "Configured" : "Needs setup"}</span></div>
                 <p>{provider.note}</p>
+                {!!provider.external_requirements?.length && <div className="provider-missing-list">
+                  <small>External verification before production</small>
+                  <ul>{provider.external_requirements.map((requirement: string) => <li key={requirement}>{requirement}</li>)}</ul>
+                </div>}
                 {!!provider.missing.length && <div className="provider-missing-list"><small>Missing environment variables</small><div>{provider.missing.map((name: string) => <code key={name}>{name}</code>)}</div></div>}
               </article>)}
             </div>
