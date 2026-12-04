@@ -51,7 +51,7 @@ export function mapPaddleSubscriptionStatus(eventType: string, status: unknown):
 }
 
 export function subscriptionStatusKeepsPaidPlan(status: PaddleSubscriptionStatus): boolean {
-  return status !== "cancelled" && status !== "expired";
+  return status !== "cancelled" && status !== "expired" && status !== "paused";
 }
 
 
