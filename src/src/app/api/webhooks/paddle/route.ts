@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, mapPaddleSubscriptionStatus, mapPaddleTransactionStatus, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
+import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, mapPaddleSubscriptionStatus, mapPaddleTransactionStatus, mapPaddleAdjustmentStatus, isPaddleAdjustmentAction, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -27,7 +27,10 @@ function summarizePaddleEvent(event: any) {
       ? data.items.map((item: any) => item?.price?.id || item?.price_id).filter((value: unknown) => typeof value === "string").slice(0, 10)
       : [],
     currency_code: data.currency_code || null,
-    totals: data.details?.totals || null,
+    totals: data.totals || data.details?.totals || null,
+    action: data.action || null,
+    reason: data.reason || null,
+    transaction_id: data.transaction_id || null,
     invoice_number: data.invoice_number || null,
   };
 }
@@ -186,6 +189,105 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
   }
 }
 
+
+async function processAdjustmentEvent(event: any, eventId: string, eventType: string, data: any) {
+  const adjustmentId = typeof data.id === "string" ? data.id : "";
+  const transactionId = typeof data.transaction_id === "string" ? data.transaction_id : "";
+  const subscriptionId = typeof data.subscription_id === "string" ? data.subscription_id : "";
+  const customerId = typeof data.customer_id === "string" ? data.customer_id : "";
+  const action = data.action;
+  const status = mapPaddleAdjustmentStatus(data.status);
+  if (!adjustmentId.startsWith("adj_") || !transactionId.startsWith("txn_") ||
+      !isPaddleAdjustmentAction(action) || !status) {
+    return Response.json({ received: true, ignored: true, reason: "invalid_adjustment_payload" }, { headers });
+  }
+
+  const resolved = await pool.query(
+    "select workspace_id,owner_user_id from public.resolve_paddle_adjustment_workspace($1,$2)",
+    [transactionId, subscriptionId || null],
+  );
+  const workspaceId = String(resolved.rows[0]?.workspace_id || "");
+  const ownerUserId = String(resolved.rows[0]?.owner_user_id || "");
+  if (!uuid.test(workspaceId) || !uuid.test(ownerUserId)) {
+    return Response.json({ received: true, ignored: true, reason: "missing_adjustment_workspace" }, { headers });
+  }
+
+  const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
+  const totals = data.totals && typeof data.totals === "object" ? data.totals : {};
+  const totalValue = typeof totals.total === "string" || typeof totals.total === "number" ? Number(totals.total) : null;
+  const totalAmount = totalValue !== null && Number.isFinite(totalValue) ? totalValue : null;
+  const items = Array.isArray(data.items) ? data.items.slice(0, 50).map((item: any) => ({
+    type: typeof item?.type === "string" ? item.type : null,
+    amount: typeof item?.amount === "string" || typeof item?.amount === "number" ? String(item.amount) : null,
+    item_id: typeof item?.item_id === "string" ? item.item_id : null,
+  })) : [];
+
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      "select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",
+      [workspaceId, ownerUserId],
+    );
+    const workspace = await client.query(
+      "select id,owner_user_id from public.workspaces where id=$1 and deleted_at is null limit 1",
+      [workspaceId],
+    );
+    if (!workspace.rows[0] || String(workspace.rows[0].owner_user_id) !== ownerUserId) {
+      await client.query("rollback");
+      return Response.json({ received: true, ignored: true, reason: "workspace_context_mismatch" }, { headers });
+    }
+
+    const logged = await client.query(
+      `insert into public.billing_events(workspace_id,provider,provider_event_id,event_type,payload,status)
+       values($1,'paddle',$2,$3,$4::jsonb,'received')
+       on conflict(provider,provider_event_id) do nothing
+       returning id`,
+      [workspaceId,eventId,eventType,JSON.stringify(summarizePaddleEvent(event))],
+    );
+    if (!logged.rows[0]) {
+      await client.query("commit");
+      return Response.json({ received: true, duplicate: true }, { headers });
+    }
+
+    await client.query(
+      `insert into public.billing_adjustments
+        (workspace_id,provider,provider_adjustment_id,provider_transaction_id,provider_subscription_id,
+         provider_customer_id,action,status,reason,currency_code,total_amount,totals,items,
+         provider_event_occurred_at,provider_event_id,updated_at)
+       values($1,'paddle',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13,$14,now())
+       on conflict(provider,provider_adjustment_id) do update set
+         provider_transaction_id=excluded.provider_transaction_id,
+         provider_subscription_id=excluded.provider_subscription_id,
+         provider_customer_id=excluded.provider_customer_id,
+         action=excluded.action,status=excluded.status,reason=excluded.reason,
+         currency_code=excluded.currency_code,total_amount=excluded.total_amount,
+         totals=excluded.totals,items=excluded.items,
+         provider_event_occurred_at=excluded.provider_event_occurred_at,
+         provider_event_id=excluded.provider_event_id,updated_at=now()
+       where public.billing_adjustments.provider_event_occurred_at is null
+          or public.billing_adjustments.provider_event_occurred_at<=excluded.provider_event_occurred_at`,
+      [
+        workspaceId,adjustmentId,transactionId,subscriptionId || null,customerId || null,
+        action,status,typeof data.reason === "string" ? data.reason.slice(0,500) : null,
+        typeof data.currency_code === "string" && /^[A-Z]{3}$/.test(data.currency_code) ? data.currency_code : null,
+        totalAmount,JSON.stringify(totals),JSON.stringify(items),occurredAt,eventId,
+      ],
+    );
+    await client.query(
+      "update public.billing_events set status='processed',processed_at=now() where id=$1",
+      [logged.rows[0].id],
+    );
+    await client.query("commit");
+    return Response.json({ received: true, processed: true }, { headers });
+  } catch {
+    await client.query("rollback").catch(() => undefined);
+    return Response.json({ error: "Billing adjustment event processing failed." }, { status: 500, headers });
+  } finally {
+    client.release();
+  }
+}
+
 export async function POST(request: Request) {
   const config = getPaddleConfig();
   if (!config.webhookSecret) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers });
@@ -226,16 +328,19 @@ export async function POST(request: Request) {
     "transaction.completed",
     "transaction.payment_failed",
     "transaction.past_due",
-    "transaction.refunded",
-    "transaction.reversed",
     "transaction.canceled",
     "transaction.updated",
+    "adjustment.created",
+    "adjustment.updated",
   ]);
   if (!eventId || eventId.length > 120 || !supported.has(eventType)) {
     return Response.json({ received: true, ignored: true }, { headers });
   }
   if (eventType.startsWith("transaction.")) {
     return processTransactionEvent(event, eventId, eventType, data);
+  }
+  if (eventType.startsWith("adjustment.")) {
+    return processAdjustmentEvent(event, eventId, eventType, data);
   }
 
   const subscriptionId = typeof data.id === "string" ? data.id : "";
