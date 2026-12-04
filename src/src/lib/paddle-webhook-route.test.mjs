@@ -21,3 +21,10 @@ test("subscription events remain ordered and duplicate-safe", () => {
   assert.match(route, /on conflict\(provider,provider_event_id\) do nothing/i);
   assert.match(route, /provider_event_occurred_at<=excluded\.provider_event_occurred_at/);
 });
+
+
+test("webhook route explicitly accepts refund and reversal event types", () => {
+  assert.match(route, /"transaction\.refunded"/);
+  assert.match(route, /"transaction\.reversed"/);
+  assert.match(route, /mapPaddleTransactionStatus\(eventType, data\.status\)/);
+});
