@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, mapPaddleSubscriptionStatus, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
+import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, mapPaddleSubscriptionStatus, mapPaddleTransactionStatus, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -32,20 +32,6 @@ function summarizePaddleEvent(event: any) {
   };
 }
 
-function mapTransactionStatus(eventType: string, status: unknown) {
-  if (eventType === "transaction.payment_failed") return "failed";
-  if (eventType === "transaction.past_due") return "past_due";
-  if (eventType === "transaction.canceled") return "cancelled";
-  if (eventType === "transaction.completed") return "completed";
-  if (eventType === "transaction.paid") return "paid";
-  if (eventType === "transaction.billed") return "billed";
-  if (eventType === "transaction.ready") return "ready";
-  if (eventType === "transaction.created") return "draft";
-  if (["draft","ready","billed","paid","completed","failed","past_due","refunded","reversed"].includes(String(status))) return status as string;
-  if (status === "canceled" || status === "cancelled") return "cancelled";
-  return null;
-}
-
 async function processTransactionEvent(event: any, eventId: string, eventType: string, data: any) {
   const transactionId = typeof data.id === "string" ? data.id : "";
   const customerId = typeof data.customer_id === "string" ? data.customer_id : "";
@@ -69,7 +55,7 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
     return Response.json({ received: true, ignored: true, reason: "missing_workspace_context" }, { headers });
   }
 
-  const status = mapTransactionStatus(eventType, data.status);
+  const status = mapPaddleTransactionStatus(eventType, data.status);
   if (!status) return Response.json({ received: true, ignored: true, reason: "unsupported_transaction_status" }, { headers });
   const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
   const totals = data.details?.totals || {};
@@ -240,6 +226,8 @@ export async function POST(request: Request) {
     "transaction.completed",
     "transaction.payment_failed",
     "transaction.past_due",
+    "transaction.refunded",
+    "transaction.reversed",
     "transaction.canceled",
     "transaction.updated",
   ]);
