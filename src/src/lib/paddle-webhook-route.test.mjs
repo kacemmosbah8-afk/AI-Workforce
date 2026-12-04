@@ -51,3 +51,7 @@ test("provider transaction and adjustment conflicts cannot cross workspace bound
   assert.match(route, /billing_transactions\.provider_event_occurred_at<=excluded\.provider_event_occurred_at/);
   assert.match(route, /billing_adjustments\.provider_event_occurred_at<=excluded\.provider_event_occurred_at/);
 });
+
+test("stale failed transaction events cannot move a subscription into past_due", () => {
+  assert.match(route, /else if \(\(transactionWrite\.rowCount \|\| 0\) > 0 && subscriptionId\.startsWith\("sub_"\) && \["failed","past_due"\]/);
+});
