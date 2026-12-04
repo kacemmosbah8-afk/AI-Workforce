@@ -52,8 +52,9 @@ Provider credentials being present is not proof that the provider has approved t
 6. Provision Retell and a phone number; test inbound/outbound voice and webhook delivery.
 7. Complete Paddle merchant onboarding and payout eligibility. Do not activate checkout before approval.
 8. Configure the production scheduler/queue and verify workers at the required cadence.
-9. Run the full synthetic-data staging acceptance suite, security checks, backup restore and billing lifecycle tests.
-10. Enable production gradually with tenant-level limits, alerts, kill switches and rollback readiness.
+9. Configure the external scheduler for `GET /api/cron/dispatch` every minute, using the `CRON_SECRET` bearer header; verify worker results and alerting.
+10. Run the full synthetic-data staging acceptance suite, security checks, backup restore and billing lifecycle tests.
+11. Enable production gradually with tenant-level limits, alerts, kill switches and rollback readiness.
 
 ## 4. Payment and commercial launch gates
 
