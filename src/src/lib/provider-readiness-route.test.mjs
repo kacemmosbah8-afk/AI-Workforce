@@ -17,6 +17,11 @@ test("owner diagnostics inspect schema metadata only and never return secret val
   assert.match(route, /to_regclass\('public\.agent_orchestration_jobs'\)/);
   assert.match(route, /to_regclass\('public\.whatsapp_outbox'\)/);
   assert.match(route, /to_regclass\('public\.provider_usage_events'\)/);
+  assert.match(route, /current_user as database_role/);
+  assert.match(route, /rolbypassrls/);
+  assert.match(route, /row_security_active/);
+  assert.match(route, /workflow_event_queue/);
+  assert.match(route, /voice_event_ledger_access/);
   assert.match(route, /secrets_exposed:\s*false/);
   assert.match(route, /scope:\s*"schema_and_connectivity_only"/);
   assert.match(route, /key: "worker_cadence"[\s\S]*?status: "warning"/);
