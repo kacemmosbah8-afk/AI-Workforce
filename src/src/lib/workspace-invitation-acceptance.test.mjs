@@ -32,3 +32,15 @@ test("authentication UI supports OTP verification and a safe post-auth return pa
   assert.match(authPage, /startsWith\("\/\/"/);
   assert.match(authPage, /safeNextPath/);
 });
+
+test("invitation delivery uses the verified sender when configured and keeps a manual-link fallback", () => {
+  const route = readFileSync(new URL("../app/api/workspace/invitations/route.ts", import.meta.url), "utf8");
+  const teamPage = readFileSync(new URL("../app/workforce/team/page.tsx", import.meta.url), "utf8");
+  assert.match(route, /RESEND_API_KEY/);
+  assert.match(route, /RESEND_FROM_EMAIL/);
+  assert.match(route, /Idempotency-Key/);
+  assert.match(route, /manual_link_required/);
+  assert.match(route, /invitation_url/);
+  assert.match(teamPage, /data\.email_delivery === "sent"/);
+  assert.match(teamPage, /issued\.url/);
+});
