@@ -7,7 +7,7 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
   const result = await tenant(async (client, workspaceId) => {
-    const [plans, subscription, usage, workspace, resources, transactions] = await Promise.all([
+    const [plans, subscription, usage, workspace, resources, transactions, notifications] = await Promise.all([
       client.query(
         "select id,plan_key,name,description,price_minor,currency,billing_interval,limits,features,is_active,sort_order from public.plans where is_active=true order by sort_order",
       ),
@@ -55,11 +55,20 @@ export async function GET() {
           limit 30`,
         [workspaceId],
       ),
+      client.query(
+        `select id,notice_type,title,body,scheduled_for,created_at
+           from public.billing_notifications
+          where workspace_id=$1
+          order by created_at desc
+          limit 10`,
+        [workspaceId],
+      ),
     ]);
 
     return {
       plans: plans.rows,
       transactions: transactions.rows,
+      notifications: notifications.rows,
       subscription: subscription.rows[0] || null,
       usage: {
         ...Object.fromEntries(usage.rows.map((row: any) => [row.metric_key, Number(row.used)])),
