@@ -43,3 +43,11 @@ test("stale transaction events cannot regress checkout attempts or last-payment 
   assert.match(route, /\(transactionWrite\.rowCount \|\| 0\) > 0 && \["failed","cancelled"\]/);
   assert.match(route, /last_payment_at=GREATEST\(COALESCE\(last_payment_at,'-infinity'::timestamptz\),\$1::timestamptz\)/);
 });
+
+
+test("provider transaction and adjustment conflicts cannot cross workspace boundaries", () => {
+  assert.match(route, /billing_transactions\.workspace_id=excluded\.workspace_id/);
+  assert.match(route, /billing_adjustments\.workspace_id=excluded\.workspace_id/);
+  assert.match(route, /billing_transactions\.provider_event_occurred_at<=excluded\.provider_event_occurred_at/);
+  assert.match(route, /billing_adjustments\.provider_event_occurred_at<=excluded\.provider_event_occurred_at/);
+});
