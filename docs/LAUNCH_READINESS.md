@@ -35,7 +35,7 @@ Only the platform owner supplies these. Customers should not be asked to create 
 
 Outbound voice now reserves 15 plan minutes atomically before requesting a Retell call and releases that reservation after the analyzed-call webhook records actual minutes. This protects concurrent starts against the reserved budget, but it is **not yet a provider-enforced maximum call duration**; before launch, configure and verify a provider-side call-duration cap and test over-limit behavior. Calls whose final analysis webhook never arrives remain reserved for investigation rather than silently freeing potentially consumed minutes.
 | Knowledge storage | Private S3-compatible bucket credentials, endpoint and region | Private access, encryption, lifecycle/retention, upload/download/delete test |
-| Payments | Paddle API key, client token, webhook secret and six recurring monthly/annual price IDs | Merchant approval and payout eligibility, sandbox checkout, card-required 7-day trial, renewal, cancellation, failed payment and replay tests |
+| Payments (initial) | Paddle API key, client token, webhook secret and six recurring monthly/annual price IDs | Merchant approval and payout eligibility, sandbox checkout, card-required 7-day trial, renewal, cancellation, failed payment and replay tests |\n| Payments (future provider) | Stripe adapter is planned behind the same internal billing contract; no Stripe credentials or checkout are active yet | Add only after the owner's genuine legal entity and payout country are eligible, Stripe onboarding is approved, and sandbox/live webhook and lifecycle tests pass |
 | Public application | Production domain and canonical app URL | HTTPS, DNS, callback URLs, email links and domain ownership |
 | Background processing | CRON_SECRET and reliable scheduler/queue trigger | Authenticated worker invocation, retries, concurrency, alerting and recovery |
 | Operations | Owner/admin identity and support contact | MFA, recovery route, incident contact and access review |
@@ -60,7 +60,7 @@ Provider credentials being present is not proof that the provider has approved t
 
 - Proposed plans and prices in the product blueprint are planning values, not live checkout prices.
 - Keep paid checkout disabled until the merchant account is approved and all configured prices are verified from Paddle.
-- Do not represent Stripe as directly available to an Algerian legal entity unless Stripe's current country eligibility and the owner's actual legal setup support it.
+- Do not represent Stripe as directly available to an Algerian legal entity unless Stripe's current country eligibility and the owner's actual legal setup support it. Stripe remains a future provider until eligibility, merchant onboarding and payout capability are verified.
 - Do not use an invented foreign address, entity or bank account to bypass provider eligibility.
 - Show the trial end date, first charge date, renewal amount, billing cadence and cancellation route before a customer confirms checkout.
 - Meter platform usage and provider pass-through costs separately. Never promise unlimited costly AI, voice or messaging on a fixed subscription.
