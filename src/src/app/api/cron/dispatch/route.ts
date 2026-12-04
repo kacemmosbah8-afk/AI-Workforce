@@ -3,6 +3,7 @@ import { GET as runWorkflowEvents } from "@/app/api/cron/workflow-events/route";
 import { GET as runScheduledWorkflows } from "@/app/api/cron/workflows/route";
 import { GET as runWebchatReplies } from "@/app/api/cron/webchat-replies/route";
 import { GET as runAgentOrchestration } from "@/app/api/cron/agent-orchestration/route";
+import { GET as runBillingNotifications } from "@/app/api/cron/billing-notifications/route";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,6 +17,7 @@ const workers = [
   { name: "scheduled_workflows", path: "/api/cron/workflows", run: runScheduledWorkflows },
   { name: "webchat_replies", path: "/api/cron/webchat-replies", run: runWebchatReplies },
   { name: "agent_orchestration", path: "/api/cron/agent-orchestration", run: runAgentOrchestration },
+  { name: "billing_notifications", path: "/api/cron/billing-notifications", run: runBillingNotifications },
 ] as const;
 
 export async function GET(request: Request) {
