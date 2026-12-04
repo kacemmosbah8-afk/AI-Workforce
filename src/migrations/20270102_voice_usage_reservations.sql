@@ -61,7 +61,9 @@ DECLARE
   v_period_start timestamptz := date_trunc('month',clock_timestamp());
   v_reservation_id uuid;
 BEGIN
-  IF p_workspace_id IS NULL OR p_agent_id IS NULL
+  IF p_workspace_id IS NULL
+     OR p_workspace_id::text IS DISTINCT FROM current_setting('app.workspace_id',true)
+     OR p_agent_id IS NULL
      OR p_idempotency_key IS NULL
      OR length(p_idempotency_key) NOT BETWEEN 5 AND 255
      OR p_reserved_minutes IS NULL OR p_reserved_minutes NOT BETWEEN 1 AND 60 THEN
@@ -137,7 +139,9 @@ AS $attach$
 DECLARE
   v_rows integer;
 BEGIN
-  IF p_workspace_id IS NULL OR p_idempotency_key IS NULL
+  IF p_workspace_id IS NULL
+     OR p_workspace_id::text IS DISTINCT FROM current_setting('app.workspace_id',true)
+     OR p_idempotency_key IS NULL
      OR p_provider_call_id IS NULL OR length(p_provider_call_id) NOT BETWEEN 1 AND 256 THEN
     RAISE EXCEPTION 'Invalid voice reservation attachment';
   END IF;
