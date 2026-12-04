@@ -1,0 +1,49 @@
+import { readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { Pool } from "pg";
+
+const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
+const testDirectory = "src/lib";
+const testFiles = readdirSync(testDirectory)
+  .filter((file) => file.endsWith(".test.mjs"))
+  .sort()
+  .filter((file) => process.argv.includes("--migrations-only") ? file.endsWith("-migration.test.mjs") : true);
+
+let pool;
+if (databaseUrl) {
+  pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 8000 });
+  const client = await pool.connect();
+  try {
+    const identity = await client.query("select current_database() as database_name,current_user as role_name");
+    const row = identity.rows[0];
+    if (row.database_name !== "aiw_migration_test" || row.role_name !== "aiw_preview") {
+      throw new Error("Refusing destructive migration tests outside the dedicated aiw_migration_test database and aiw_preview role.");
+    }
+    await client.query("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='postgres') THEN CREATE ROLE postgres NOLOGIN; END IF; END $$;");
+    await client.query("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_app') THEN CREATE ROLE aiw_app NOLOGIN; END IF; END $$;");
+    await client.query("GRANT aiw_app TO aiw_preview");
+  } finally {
+    client.release();
+  }
+}
+
+try {
+  for (const file of testFiles) {
+    if (pool && file.endsWith("-migration.test.mjs")) {
+      const client = await pool.connect();
+      try {
+        await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
+      } finally {
+        client.release();
+      }
+    }
+    process.stdout.write("\n=== " + file + " ===\n");
+    const result = spawnSync(process.execPath, [
+      "--experimental-strip-types", "--test", "--test-concurrency=1", testDirectory + "/" + file,
+    ], { stdio: "inherit", env: process.env });
+    if (result.error) throw result.error;
+    if (result.status !== 0) process.exit(result.status || 1);
+  }
+} finally {
+  if (pool) await pool.end();
+}
