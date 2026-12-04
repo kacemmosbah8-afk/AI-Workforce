@@ -33,6 +33,14 @@ export class WorkspaceSubscriptionPausedError extends PlanLimitError {
   }
 }
 
+async function assertWorkspaceNotPaused(client: any, workspaceId: string) {
+  const result = await client.query(
+    "select status from public.subscriptions where workspace_id=$1 limit 1",
+    [workspaceId],
+  );
+  if (result.rows[0]?.status === "paused") throw new WorkspaceSubscriptionPausedError();
+}
+
 export async function assertPlanLimit(
   client: any,
   workspaceId: string,
