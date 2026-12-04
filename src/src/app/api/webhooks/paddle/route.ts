@@ -325,8 +325,8 @@ export async function POST(request: Request) {
     if (!plan.rows[0] || !freePlan.rows[0]) throw new Error("Billing plan catalog is incomplete.");
 
     const targetPlanId = subscriptionStatusKeepsPaidPlan(status)
-      ? freePlan.rows[0].id
-      : plan.rows[0].id;
+      ? plan.rows[0].id
+      : freePlan.rows[0].id;
     const currentPeriod = data.current_billing_period || {};
     const scheduledChange = data.scheduled_change || {};
     const nextBilledAt = isoOrNull(data.next_billed_at);
