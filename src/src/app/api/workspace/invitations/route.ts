@@ -102,7 +102,9 @@ export async function POST(request: Request) {
   if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can invite members." }, { status: 403, headers });
   if ("conflict" in result) return Response.json({ error: result.conflict }, { status: 409, headers });
 
-  const requestOrigin = new URL(request.url).origin;\n  const configuredBaseUrl = process.env.APP_BASE_URL?.trim();\n  const baseUrl = process.env.VERCEL_ENV === "production" && configuredBaseUrl ? configuredBaseUrl : requestOrigin;
+  const requestOrigin = new URL(request.url).origin;
+  const configuredBaseUrl = process.env.APP_BASE_URL?.trim();
+  const baseUrl = process.env.VERCEL_ENV === "production" && configuredBaseUrl ? configuredBaseUrl : requestOrigin;
   const invitationUrl = new URL("/invite/accept?token=" + encodeURIComponent(result.token), baseUrl).toString();
   let emailDelivery: "sent" | "manual_link_required" = "manual_link_required";
   const resendKey = process.env.RESEND_API_KEY?.trim();
