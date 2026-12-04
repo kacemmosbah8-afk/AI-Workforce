@@ -134,7 +134,13 @@ export async function GET() {
         to_regclass('public.messages')::text as messages,
         to_regclass('public.agent_orchestration_jobs')::text as orchestration_jobs,
         to_regclass('public.whatsapp_outbox')::text as messaging_outbox,
-        to_regclass('public.provider_usage_events')::text as provider_usage_events
+        to_regclass('public.provider_usage_events')::text as provider_usage_events,
+        to_regclass('public.workflow_event_queue')::text as workflow_event_queue,
+        current_user as database_role,
+        coalesce((select rolbypassrls from pg_roles where rolname=current_user),false) as bypass_rls,
+        case when to_regclass('public.workspaces') is not null then row_security_active('public.workspaces'::regclass) else false end as workspace_rls_active,
+        case when to_regclass('public.workflow_event_queue') is not null then row_security_active('public.workflow_event_queue'::regclass) else false end as workflow_queue_rls_active,
+        case when to_regclass('public.voice_call_events') is not null then has_table_privilege(current_user,'public.voice_call_events','SELECT') else false end as voice_event_ledger_access
     `);
     const row = result.rows[0] || {};
     const required = [
@@ -146,9 +152,16 @@ export async function GET() {
       ["orchestration_jobs", "Durable orchestration queue"],
       ["messaging_outbox", "Outbound message queue"],
       ["provider_usage_events", "Provider usage ledger"],
+      ["workflow_event_queue", "Workflow event queue"],
     ] as const;
     systemChecks = [
       { key: "database", name: "Database connectivity", status: "ok", detail: "A live database query succeeded." },
+      {
+        key: "tenant_rls",
+        name: "Runtime tenant isolation",
+        status: !row.bypass_rls && row.workspace_rls_active && row.workflow_queue_rls_active && !row.voice_event_ledger_access ? "ok" : "warning",
+        detail: "Database role " + String(row.database_role || "unknown") + (row.bypass_rls ? " can bypass row-level security." : " cannot bypass row-level security.") + (row.workspace_rls_active ? " Workspace RLS is active." : " Workspace RLS is not active.") + (row.workflow_queue_rls_active ? " Workflow queue RLS is active." : " Workflow queue RLS is not active.") + (row.voice_event_ledger_access ? " Direct voice event ledger access is unexpectedly granted." : " Direct voice event ledger access is denied."),
+      },
       ...required.map(([key, name]) => ({
         key, name, status: row[key] ? "present" : "missing",
         detail: row[key] ? "Required database object is present." : "Required database object is missing; apply and verify the reviewed migration in the isolated environment.",
