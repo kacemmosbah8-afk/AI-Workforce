@@ -118,7 +118,6 @@ export async function recordUsage(
   quantity: number,
   unit: string,
 ) {
-  await assertWorkspaceNotPaused(client, workspaceId);
   if (!Number.isFinite(quantity) || quantity < 0) throw new Error("Invalid usage quantity.");
   await client.query(
     `insert into public.usage_records
