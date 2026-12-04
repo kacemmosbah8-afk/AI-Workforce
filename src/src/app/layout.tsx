@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   },
   description: "Create and coordinate AI employees for customer support, sales follow-up and business operations in one connected workspace.",
   applicationName: "AI Workforce",
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
