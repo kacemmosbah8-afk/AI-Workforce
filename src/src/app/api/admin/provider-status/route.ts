@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth/server";
 import { isPlatformOwner } from "@/lib/platform-owner";
+import { pool } from "@/lib/db";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -122,7 +123,56 @@ export async function GET() {
     );
   }
 
+  let systemChecks: Array<{ key: string; name: string; status: string; detail: string }> = [];
+  try {
+    const result = await pool.query(`
+      select
+        to_regclass('public.workspaces')::text as workspaces,
+        to_regclass('public.workspace_members')::text as workspace_members,
+        to_regclass('public.agents')::text as agents,
+        to_regclass('public.conversations')::text as conversations,
+        to_regclass('public.messages')::text as messages,
+        to_regclass('public.agent_orchestration_jobs')::text as orchestration_jobs,
+        to_regclass('public.whatsapp_outbox')::text as messaging_outbox,
+        to_regclass('public.provider_usage_events')::text as provider_usage_events
+    `);
+    const row = result.rows[0] || {};
+    const required = [
+      ["workspaces", "Workspace database"],
+      ["workspace_members", "Workspace membership"],
+      ["agents", "AI employee records"],
+      ["conversations", "Conversation storage"],
+      ["messages", "Message storage"],
+      ["orchestration_jobs", "Durable orchestration queue"],
+      ["messaging_outbox", "Outbound message queue"],
+      ["provider_usage_events", "Provider usage ledger"],
+    ] as const;
+    systemChecks = [
+      { key: "database", name: "Database connectivity", status: "ok", detail: "A live database query succeeded." },
+      ...required.map(([key, name]) => ({
+        key, name, status: row[key] ? "present" : "missing",
+        detail: row[key] ? "Required database object is present." : "Required database object is missing; apply and verify the reviewed migration in the isolated environment.",
+      })),
+      {
+        key: "worker_secret", name: "Worker authentication secret",
+        status: configured("CRON_SECRET") ? "present" : "missing",
+        detail: configured("CRON_SECRET") ? "Worker secret exists; external scheduler execution is not verified by this check." : "CRON_SECRET is missing.",
+      },
+    ];
+  } catch {
+    systemChecks = [{
+      key: "database", name: "Database connectivity", status: "unavailable",
+      detail: "The owner diagnostic query failed. Check database connectivity and server logs.",
+    }];
+  }
+
   return Response.json({
+    system: {
+      checks: systemChecks,
+      ready_for_staging: systemChecks.every((check) => ["ok", "present"].includes(check.status)),
+      checked_at: new Date().toISOString(),
+      scope: "schema_and_connectivity_only",
+    },
     providers: providers.map((provider) => {
       const missing = provider.env.filter((name) => !configured(name));
       return {
