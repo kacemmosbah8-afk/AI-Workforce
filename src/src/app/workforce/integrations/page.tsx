@@ -102,7 +102,7 @@ export default function IntegrationsPage() {
             </article>
           </div>}
           {providerStatus?.system && <section className="provider-readiness-panel">
-            <div className="section-head"><div><div className="eyebrow">LIVE PLATFORM DIAGNOSTICS</div><h2>Core system checks</h2><p>Owner-only checks for database connectivity, required schema objects and worker authentication setup.</p></div><span className={providerStatus.system.ready_for_staging ? "integration-status connected" : "integration-status"}>{providerStatus.system.ready_for_staging ? "Schema checks passed" : "Action required"}</span></div>
+            <div className="section-head"><div><div className="eyebrow">LIVE PLATFORM DIAGNOSTICS</div><h2>Core system checks</h2><p>Owner-only checks for database connectivity, required schema objects and worker authentication setup.</p></div><span className={providerStatus.system.ready_for_staging ? "integration-status connected" : "integration-status"}>{providerStatus.system.ready_for_staging ? "Core checks passed" : "Action required"}</span></div>
             <div className="provider-readiness-grid">
               {providerStatus.system.checks.map((check: any) => <article className="provider-readiness-card" key={check.key}>
                 <div className="provider-readiness-heading"><b>{check.name}</b><span className={["ok", "present"].includes(check.status) ? "integration-status connected" : "integration-status"}>{check.status.replaceAll("_", " ")}</span></div>
