@@ -103,6 +103,7 @@ test("Paddle refund and reversal events are recorded as terminal transaction sta
 
 
 test("Paddle adjustment actions and approval states are normalized", () => {
+  assert.equal(isPaddleAdjustmentAction("credit_reverse"), true);
   assert.equal(isPaddleAdjustmentAction("refund"), true);
   assert.equal(isPaddleAdjustmentAction("chargeback"), true);
   assert.equal(isPaddleAdjustmentAction("chargeback_reverse"), true);
