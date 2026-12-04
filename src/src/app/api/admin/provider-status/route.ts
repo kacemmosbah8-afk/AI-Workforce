@@ -17,6 +17,38 @@ function configured(name: string) {
   return true;
 }
 
+
+const externalRequirements: Record<string, string[]> = {
+  meta: [
+    "Complete Meta Business verification and required app review.",
+    "Obtain production WhatsApp and Instagram messaging permissions.",
+    "Verify Embedded Signup, webhook subscriptions and a real customer-owned test number/account.",
+  ],
+  email: [
+    "Verify the production sending domain and configure inbound receiving.",
+    "Send and receive a signed webhook test using a real mailbox.",
+  ],
+  voice: [
+    "Confirm Retell account approval, funded balance and outbound/inbound calling permissions.",
+    "Provision and test an eligible phone number and verify signed webhook delivery.",
+  ],
+  billing: [
+    "Complete Paddle merchant onboarding and confirm payouts for the legal entity.",
+    "Create and verify all six monthly/annual recurring prices with a seven-day card-required trial.",
+    "Run sandbox checkout, trial conversion, cancellation, failed-payment and webhook-replay tests.",
+  ],
+  ai_runtime: [
+    "Confirm the AI Gateway account is funded and a real staging inference request succeeds.",
+    "Set provider spend limits and verify model availability for the selected regions.",
+  ],
+  storage: [
+    "Verify the private bucket exists, encryption and lifecycle policies are enabled, and upload/download work.",
+  ],
+  scheduled_jobs: [
+    "Configure a production scheduler and verify authenticated worker execution and retry behavior.",
+  ],
+};
+
 const providers = [
   {
     key: "ai_runtime",
@@ -97,7 +129,9 @@ export async function GET() {
         key: provider.key,
         name: provider.name,
         configured: missing.length === 0,
+        readiness: missing.length ? "credentials_missing" : "credentials_present_external_verification_required",
         missing,
+        external_requirements: externalRequirements[provider.key] || [],
         note: provider.note,
       };
     }),
