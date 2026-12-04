@@ -26,7 +26,7 @@ Only the platform owner supplies these. Customers should not be asked to create 
 
 | Capability | Owner needs to provide | External verification before launch |
 |---|---|---|
-| AI runtime | AI Gateway credentials and funded account (or selected model-provider credentials) | Successful staging inference, enabled models, spend caps and rate limits |
+| Authentication email | Neon Auth email/password sign-in with required email verification, OTP delivery, and a production sender domain | Sign-up, sign-in verification, resend, and verified-email invitation acceptance pass in staging and production |\n| AI runtime | AI Gateway credentials and funded account (or selected model-provider credentials) | Successful staging inference, enabled models, spend caps and rate limits |
 | Secret encryption | Strong application encryption key | Rotation/recovery procedure and encrypted-secret round-trip test |
 | WhatsApp | Meta Business/app, app secret, verify token, Embedded Signup configuration | Business verification, app review, messaging permissions, approved test number, webhook verification |
 | Instagram | Meta app and authorized professional Instagram account | Messaging permission approval, account authorization and inbound/outbound test |
@@ -112,3 +112,11 @@ Do not declare AI Workforce launch-ready until:
 - The owner explicitly approves the Production release.
 
 **Current state:** this checklist is a launch control document, not evidence that external accounts, approvals, secrets, production delivery or end-to-end tests have already been completed.
+
+
+## Workspace invitation security
+- Invitation links contain a cryptographically random bearer token; only its SHA-256 hash is stored.
+- Redemption requires an authenticated account whose email matches the invitation and whose email has been verified by Neon Auth.
+- Acceptance is atomic, tenant-bound, expires after seven days, cannot be used by another identity after acceptance, and cannot reactivate a suspended member.
+- The Preview Neon Auth branch is configured to require email verification using OTP and to send verification codes on sign-up and sign-in. Configure equivalent verification and a verified production SMTP sender before launch.
+- Invitation email delivery is not yet automated: workspace admins can copy and share the one-time acceptance link. Do not describe automatic invitation emails as available until a verified sender and delivery flow are implemented and tested.
