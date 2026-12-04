@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-const migration = readFileSync(new URL("../migrations/20270103_workspace_invitation_acceptance.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../migrations/20270103_workspace_invitation_acceptance.sql", import.meta.url), "utf8");
 test("invitation acceptance binds the hashed token to the verified identity and one transaction", () => {
   assert.match(migration, /accepted_by uuid REFERENCES public\.profiles\(id\)/);
   assert.match(migration, /p_token_hash !~ '\^\[a-f0-9\]\{64\}\$'/);
