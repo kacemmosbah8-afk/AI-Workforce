@@ -1215,6 +1215,7 @@ END $function$
 ;
 
 GRANT USAGE ON SCHEMA public TO aiw_app;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO aiw_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."activity_events" TO aiw_app;
 
@@ -1282,14 +1283,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."workspace_members" TO aiw_
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."workspaces" TO aiw_app;
 
-GRANT EXECUTE ON FUNCTION public."bootstrap_workspace"(p_user_id uuid, p_email text, p_full_name text) TO aiw_app;
 
-GRANT EXECUTE ON FUNCTION public."get_whatsapp_channel_context"(p_phone_number_id text) TO aiw_app;
 
-GRANT EXECUTE ON FUNCTION public."get_whatsapp_channel_secret"(p_phone_number_id text) TO aiw_app;
 
-GRANT EXECUTE ON FUNCTION public."ingest_retell_call_event"(p_event jsonb) TO aiw_app;
 
-GRANT EXECUTE ON FUNCTION public."ingest_whatsapp_webhook"(p_phone_number_id text, p_event_id text, p_event_type text, p_payload jsonb) TO aiw_app;
 
-GRANT EXECUTE ON FUNCTION public."run_due_reports"() TO aiw_app;
