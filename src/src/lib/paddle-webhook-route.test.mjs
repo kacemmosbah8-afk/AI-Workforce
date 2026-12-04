@@ -28,3 +28,9 @@ test("webhook route explicitly accepts refund and reversal event types", () => {
   assert.match(route, /"transaction\.reversed"/);
   assert.match(route, /mapPaddleTransactionStatus\(eventType, data\.status\)/);
 });
+
+
+test("billing event audit stores a minimized Paddle event summary, not the raw payload", () => {
+  assert.match(route, /JSON\.stringify\(summarizePaddleEvent\(event\)\)/);
+  assert.doesNotMatch(route, /JSON\.stringify\(event\)/);
+});
