@@ -130,3 +130,6 @@ Do not declare AI Workforce launch-ready until:
 - The Preview runtime connection uses a dedicated `aiw_runtime` role scoped to the `public` schema, inherits `aiw_app` tenant policies, and has `BYPASSRLS=false`. Its `DATABASE_URL` is branch-scoped to `work/durable-orchestration-worker` in the separate Vercel Preview project.
 - This proves schema bootstrap and role configuration only. It does not prove full browser E2E, every tenant-isolation scenario, external provider delivery, scheduled worker cadence, or production readiness.
 - Production database, Production Vercel environment, and the live customer dataset were not modified.
+- A controlled Preview build ran the complete Node test-file suite, including database-backed migration tests sequentially against a separate empty `aiw_migration_test` database on the disposable `migration-tests` Neon branch; all test files passed, followed by a successful Next.js build and TypeScript check.
+- The temporary `MIGRATION_TEST_DATABASE_URL` Preview variable was blanked immediately after this one-off run so privileged test-branch credentials are not left available to application runtime. Future DB migration test runs require a deliberate re-enable for a controlled build.
+
