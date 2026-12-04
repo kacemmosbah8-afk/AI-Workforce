@@ -36,7 +36,7 @@ export default function AuthPage({ params }: { params: Promise<{ mode: string }>
         : await authClient.signIn.email({ email, password });
       if (result.error) {
         const code = String(result.error.code || "").toUpperCase();
-        if (!signup && (code.includes("EMAIL_NOT_VERIFIED") || result.error.status === 403)) {
+        if (!signup && (code.includes("EMAIL_NOT_VERIFIED") || /email.*(not verified|verify)/i.test(result.error.message || ""))) {
           setVerificationEmail(email);
           setVerificationPending(true);
           setNotice("Verify your email with the code sent to your inbox, then continue.");
