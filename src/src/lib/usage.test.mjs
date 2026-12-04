@@ -8,6 +8,7 @@ import {
   assertKnowledgeStorageLimit,
   assertChannelLimit,
   PlanLimitError,
+  WorkspaceSubscriptionPausedError,
 } from "./usage.ts";
 
 test("usage limits allow actions below the monthly allowance", async () => {
@@ -96,7 +97,6 @@ test("monthly quota checks acquire a workspace-and-metric transaction lock befor
   const client = { async query(sql, params) {
     calls.push({ sql: String(sql), params });
     if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
-    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 5 } }] };
     if (String(sql).includes("sum(quantity)")) return { rows: [{ used: "2" }] };
@@ -136,4 +136,18 @@ test("plan feature gates reject disabled features and allow enabled features", a
   );
   const enabled = { async query() { return { rows: [{ enabled: true }] }; } };
   await assert.doesNotReject(() => assertPlanFeature(enabled, "workspace-a", "voice"));
+});
+
+
+test("paused subscriptions reject quota-backed writes with a stable read-only error", async () => {
+  const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "paused" }] };
+    throw new Error("No quota query should run for a paused subscription.");
+  } };
+  await assert.rejects(
+    () => assertPlanLimit(client, "workspace-a", "ai_requests_per_month", "ai_requests", 1),
+    (error) => error instanceof WorkspaceSubscriptionPausedError &&
+      error.code === "WORKSPACE_SUBSCRIPTION_PAUSED" &&
+      /Resume billing/.test(error.message),
+  );
 });
