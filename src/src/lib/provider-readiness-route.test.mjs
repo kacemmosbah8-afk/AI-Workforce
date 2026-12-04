@@ -19,6 +19,7 @@ test("owner diagnostics inspect schema metadata only and never return secret val
   assert.match(route, /to_regclass\('public\.provider_usage_events'\)/);
   assert.match(route, /secrets_exposed:\s*false/);
   assert.match(route, /scope:\s*"schema_and_connectivity_only"/);
+  assert.match(route, /key: "worker_cadence"[\s\S]*?status: "warning"/);
   assert.doesNotMatch(route, /process\.env\[[^\]]+\]\s*[,}]|secret_value\s*:/i);
 });
 
