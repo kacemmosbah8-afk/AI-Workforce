@@ -74,6 +74,12 @@ export async function POST(request: Request) {
       const contact = contactResult.rows[0] || null;
       const businessName = workspaceResult.rows[0]?.name || "our team";
 
+      const reservation = await client.query(
+        "select * from public.reserve_voice_call_minutes($1,$2,$3,$4)",
+        [workspaceId, agentId, idempotencyKey, 15],
+      );
+      if (!reservation.rows[0]?.reservation_id) throw new Error("Voice usage could not be reserved.");
+
       const { Retell } = await import("retell-sdk");
       const retell = new Retell({ apiKey: process.env.RETELL_API_KEY });
       const call: any = await retell.call.createPhoneCall({
@@ -95,6 +101,10 @@ export async function POST(request: Request) {
       if (typeof call?.call_id !== "string" || !call.call_id.trim()) {
         throw new Error("Retell did not return a call ID; retry with the same idempotency key.");
       }
+      await client.query(
+        "select public.attach_voice_call_reservation($1,$2,$3)",
+        [workspaceId, idempotencyKey, call.call_id],
+      );
       const saved = await client.query(
         `insert into public.voice_calls
           (workspace_id,agent_id,contact_id,provider,provider_call_id,direction,from_number,to_number,status,metadata)
