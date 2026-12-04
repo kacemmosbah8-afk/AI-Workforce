@@ -164,3 +164,11 @@ Do not declare AI Workforce launch-ready until:
 - Subscription `last_payment_at` now uses a monotonic `GREATEST` update so an older successful payment event cannot move the recorded last-payment time backwards.
 - Added regression assertions to `paddle-webhook-route.test.mjs` for both protections. Commit: `ddacabf806261b47b4de46224513ecbc9406627c` (test), preceded by implementation commit `5bd461e328b16df29cc37e8e95da8fe0ea3efb04`.
 - These are source-level regression tests and code changes; they remain unverified by a fresh full build until the Preview deployment quota is available again.
+
+
+## Billing webhook tenant and stale-event isolation (2026-12-05)
+- Paddle transaction and adjustment upserts now require the existing provider ledger row to belong to the same workspace as the incoming signed event before applying an update. A provider-ID conflict across workspaces is therefore rejected instead of mutating another tenant's financial record.
+- A failed/past-due transaction event can move the subscription into recovery state only when the transaction ledger accepted that event under its own event-ordering guard. Stale transaction failures remain audit-visible but cannot independently regress subscription state.
+- Added source-level regression assertions for workspace-bound transaction/adjustment conflicts and stale failed-transaction handling in `paddle-webhook-route.test.mjs`.
+- Commits: `849992139247eaefc3e748fbad58eef4250b1712` and `81da6bf82ce2f2639b5ca187cc14181cde71643e` (implementation); `4b705d0b9abf71a7293db29b8e78cdee43da847d` and `72bd253165acc3b7910e7cfbf80678f2aa22ee89` (tests); `47aea08e18a23b5bfe34402e3b96d1046be2cd1c` (payment-provider documentation).
+- Latest source-level checks confirm the guards and test assertions are present. No successful CI or Preview build has yet been observed for these latest commits; do not treat them as build-verified.
