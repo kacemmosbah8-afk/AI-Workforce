@@ -294,7 +294,7 @@ export async function POST(request: Request) {
        values($1,'paddle',$2,$3,$4::jsonb,'received')
        on conflict(provider,provider_event_id) do nothing
        returning id`,
-      [workspaceId, eventId, eventType, JSON.stringify(event)],
+      [workspaceId, eventId, eventType, JSON.stringify(summarizePaddleEvent(event))],
     );
     if (!logged.rows[0]) {
       await client.query("commit");
