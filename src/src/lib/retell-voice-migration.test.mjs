@@ -47,6 +47,7 @@ test("Retell lifecycle migration stores idempotent call events and meters analyz
     `);
 
     const migration = await readFile(new URL("../../migrations/20261212_retell_voice_lifecycle.sql", import.meta.url), "utf8");
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.ingest_retell_call_event\(p_event jsonb\)/);
     await setup.query(migration);
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
