@@ -9,7 +9,7 @@ const webhookRoute = await readFile(new URL("../app/api/webhooks/retell/route.ts
 test("voice usage reservation serializes quota checks and counts active reservations", () => {
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /voice_minutes_per_month/);
-  assert.match(migration, /sum\\((?:r\\.)?reserved_minutes\\)/);
+  assert.match(migration, /sum\((?:r\.)?reserved_minutes\)/);
   assert.match(migration, /status='active'/);
   assert.match(migration, /UNIQUE\(workspace_id,idempotency_key\)/);
 });
