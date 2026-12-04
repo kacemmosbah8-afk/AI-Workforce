@@ -36,3 +36,10 @@ test("billing event audit stores a minimized Paddle event summary, not the raw p
   assert.match(route, /JSON\.stringify\(summarizePaddleEvent\(event\)\)/);
   assert.doesNotMatch(route, /JSON\.stringify\(event\)/);
 });
+
+test("stale transaction events cannot regress checkout attempts or last-payment timestamps", () => {
+  assert.match(route, /const transactionWrite = await client\.query\(/);
+  assert.match(route, /\(transactionWrite\.rowCount \|\| 0\) > 0 && \["completed","paid"\]/);
+  assert.match(route, /\(transactionWrite\.rowCount \|\| 0\) > 0 && \["failed","cancelled"\]/);
+  assert.match(route, /last_payment_at=GREATEST\(COALESCE\(last_payment_at,'-infinity'::timestamptz\),\$1::timestamptz\)/);
+});
