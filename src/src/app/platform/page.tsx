@@ -30,7 +30,8 @@ export default function PlatformPage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const credentialCount = data?.providers.filter((provider) => provider.configured).length ?? 0;\n  const systemChecks = data?.system?.checks || [];
+  const credentialCount = data?.providers.filter((provider) => provider.configured).length ?? 0;
+  const systemChecks = data?.system?.checks || [];
 
   return (
     <main className="app-shell">
