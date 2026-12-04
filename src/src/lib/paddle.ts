@@ -5,22 +5,34 @@ export type PaddleBillingInterval = "month" | "year";
 export type PaddleEnvironment = "sandbox" | "production";
 
 
-export type PaddleTransactionStatus = "draft" | "ready" | "billed" | "paid" | "completed" | "failed" | "past_due" | "cancelled" | "refunded" | "reversed";
+export type PaddleTransactionStatus = "draft" | "ready" | "billed" | "paid" | "completed" | "failed" | "past_due" | "cancelled";
 
 export function mapPaddleTransactionStatus(eventType: string, status: unknown): PaddleTransactionStatus | null {
   if (eventType === "transaction.payment_failed") return "failed";
   if (eventType === "transaction.past_due") return "past_due";
   if (eventType === "transaction.canceled") return "cancelled";
-  if (eventType === "transaction.refunded") return "refunded";
-  if (eventType === "transaction.reversed") return "reversed";
   if (eventType === "transaction.completed") return "completed";
   if (eventType === "transaction.paid") return "paid";
   if (eventType === "transaction.billed") return "billed";
   if (eventType === "transaction.ready") return "ready";
   if (eventType === "transaction.created") return "draft";
-  if (["draft","ready","billed","paid","completed","failed","past_due","refunded","reversed"].includes(String(status))) return status as PaddleTransactionStatus;
+  if (["draft","ready","billed","paid","completed","failed","past_due"].includes(String(status))) return status as PaddleTransactionStatus;
   if (status === "canceled" || status === "cancelled") return "cancelled";
   return null;
+}
+
+
+export type PaddleAdjustmentAction = "credit" | "refund" | "chargeback" | "chargeback_reverse" | "chargeback_warning" | "chargeback_warning_reverse";
+export type PaddleAdjustmentStatus = "pending_approval" | "approved" | "rejected" | "reversed";
+
+export function mapPaddleAdjustmentStatus(status: unknown): PaddleAdjustmentStatus | null {
+  if (status === "pending_approval" || status === "approved" || status === "rejected" || status === "reversed") return status;
+  return null;
+}
+
+export function isPaddleAdjustmentAction(action: unknown): action is PaddleAdjustmentAction {
+  return action === "credit" || action === "refund" || action === "chargeback" ||
+    action === "chargeback_reverse" || action === "chargeback_warning" || action === "chargeback_warning_reverse";
 }
 
 export type PaddleSubscriptionStatus = "active" | "trialing" | "past_due" | "paused" | "cancelled" | "expired";
