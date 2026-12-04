@@ -145,7 +145,17 @@ export default function BillingPage() {
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {loading ? <p className="loading-line">Loading plans and usage…</p> : <>
             <section className="billing-current-card">
-              <div><span className="eyebrow">CURRENT WORKSPACE PLAN</span><h2>{data?.current_plan?.plan_name || "Free"}</h2><p>{currentSubscription ? "Subscription status: " + currentSubscription.status + (currentSubscription.trial_ends_at ? " · Trial ends " + new Date(currentSubscription.trial_ends_at).toLocaleDateString() : "") : "No paid subscription is active for this workspace."}</p></div>
+              <div><span className="eyebrow">CURRENT WORKSPACE PLAN</span><h2>{data?.current_plan?.plan_name || "Free"}</h2><p>{currentSubscription ? [
+                  "Subscription status: " + currentSubscription.status,
+                  currentSubscription.trial_ends_at && currentSubscription.status === "trialing"
+                    ? "Trial ends " + new Date(currentSubscription.trial_ends_at).toLocaleDateString()
+                    : null,
+                  currentSubscription.cancel_at_period_end
+                    ? "Cancellation scheduled for " + (currentSubscription.current_period_end ? new Date(currentSubscription.current_period_end).toLocaleDateString() : "the end of the current billing period")
+                    : currentSubscription.next_billed_at
+                      ? "Next billing date " + new Date(currentSubscription.next_billed_at).toLocaleDateString()
+                      : null,
+                ].filter(Boolean).join(" · ") : "No paid subscription is active for this workspace."}</p></div>
               <div className="billing-current-actions">{currentSubscription?.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Manage subscription ↗"}</button>}<span className={"billing-status " + (currentSubscription?.status === "active" ? "active" : "")}>{currentSubscription?.status || "Free plan"}</span></div>
             </section>
 
