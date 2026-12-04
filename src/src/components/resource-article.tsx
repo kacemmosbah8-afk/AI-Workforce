@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 export type ResourceSection = {
   heading: string;
@@ -16,8 +17,8 @@ type ResourceArticleProps = {
 };
 
 function renderParagraph(value: string) {
-  const pattern = /<a href='([^']+)'>(.*?)<\\/a>/g;
-  const nodes: React.ReactNode[] = [];
+  const pattern = /<a href='([^']+)'>(.*?)<\/a>/g;
+  const nodes: ReactNode[] = [];
   let cursor = 0;
   for (const match of value.matchAll(pattern)) {
     const index = match.index ?? 0;
