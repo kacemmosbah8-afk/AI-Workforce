@@ -114,6 +114,7 @@ export async function GET() {
   return Response.json({
     plans,
     transactions: result.transactions,
+    notifications: result.notifications,
     subscription: result.subscription,
     current_plan: result.current_plan,
     usage: result.usage,
