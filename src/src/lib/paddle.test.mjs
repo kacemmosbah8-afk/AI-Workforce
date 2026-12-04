@@ -6,6 +6,8 @@ import {
   getPaddlePriceId,
   isCardRequiredFreeTrialPrice,
   mapPaddleSubscriptionStatus,
+  mapPaddleAdjustmentStatus,
+  isPaddleAdjustmentAction,
   mapPaddleTransactionStatus,
   subscriptionStatusKeepsPaidPlan,
   verifyPaddleWebhook,
@@ -100,4 +102,16 @@ test("Paddle refund and reversal events are recorded as terminal transaction sta
   assert.equal(mapPaddleTransactionStatus("transaction.payment_failed", "failed"), "failed");
   assert.equal(mapPaddleTransactionStatus("transaction.updated", "refunded"), "refunded");
   assert.equal(mapPaddleTransactionStatus("transaction.updated", "unknown"), null);
+});
+
+
+test("Paddle adjustment actions and approval states are normalized", () => {
+  assert.equal(isPaddleAdjustmentAction("refund"), true);
+  assert.equal(isPaddleAdjustmentAction("chargeback"), true);
+  assert.equal(isPaddleAdjustmentAction("chargeback_reverse"), true);
+  assert.equal(isPaddleAdjustmentAction("unknown"), false);
+  assert.equal(mapPaddleAdjustmentStatus("pending_approval"), "pending_approval");
+  assert.equal(mapPaddleAdjustmentStatus("approved"), "approved");
+  assert.equal(mapPaddleAdjustmentStatus("rejected"), "rejected");
+  assert.equal(mapPaddleAdjustmentStatus("unknown"), null);
 });
