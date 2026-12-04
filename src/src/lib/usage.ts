@@ -8,6 +8,23 @@ async function lockQuota(client: any, workspaceId: string, quotaKey: string) {
   );
 }
 
+
+export class WorkspaceSubscriptionPausedError extends Error {
+  readonly code = "WORKSPACE_SUBSCRIPTION_PAUSED";
+  constructor() {
+    super("This workspace subscription is paused. Resume billing to continue making changes.");
+    this.name = "WorkspaceSubscriptionPausedError";
+  }
+}
+
+async function assertWorkspaceNotPaused(client: any, workspaceId: string) {
+  const result = await client.query(
+    "select status from public.subscriptions where workspace_id=$1 limit 1",
+    [workspaceId],
+  );
+  if (result.rows[0]?.status === "paused") throw new WorkspaceSubscriptionPausedError();
+}
+
 export class PlanLimitError extends Error {
   readonly code = "PLAN_LIMIT_REACHED";
   readonly limitKey: string;
@@ -30,6 +47,7 @@ export async function assertPlanLimit(
   metricKey: string,
   increment = 1,
 ) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   if (!Number.isFinite(increment) || increment < 0) throw new Error("Invalid usage reservation.");
   await lockQuota(client, workspaceId, metricKey);
   const plan = await client.query(
@@ -61,6 +79,7 @@ export async function assertPlanLimit(
 }
 
 export async function assertActiveAgentLimit(client: any, workspaceId: string) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   await lockQuota(client, workspaceId, "active_agents");
   const plan = await client.query(
     `select p.limits->>'active_agents' as limit_value
@@ -82,6 +101,7 @@ export async function assertActiveAgentLimit(client: any, workspaceId: string) {
 }
 
 export async function assertPlanFeature(client: any, workspaceId: string, featureKey: string) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   const result = await client.query(
     `select coalesce((p.features->>$2)::boolean,false) as enabled
        from public.workspaces w
@@ -105,6 +125,7 @@ export async function recordUsage(
   quantity: number,
   unit: string,
 ) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   if (!Number.isFinite(quantity) || quantity < 0) throw new Error("Invalid usage quantity.");
   await client.query(
     `insert into public.usage_records
@@ -115,6 +136,7 @@ export async function recordUsage(
 }
 
 export async function assertWorkflowCountLimit(client: any, workspaceId: string) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   await lockQuota(client, workspaceId, "max_workflows");
   const plan = await client.query(
     `select p.limits->>'max_workflows' as limit_value
@@ -136,6 +158,7 @@ export async function assertWorkflowCountLimit(client: any, workspaceId: string)
 }
 
 export async function assertKnowledgeStorageLimit(client: any, workspaceId: string, incomingBytes: number) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   if (!Number.isSafeInteger(incomingBytes) || incomingBytes < 0) throw new Error("Invalid knowledge file size.");
   await lockQuota(client, workspaceId, "knowledge_storage_bytes");
   const plan = await client.query(
@@ -166,6 +189,7 @@ export async function assertChannelLimit(
   channel: string,
   externalAccountId: string,
 ) {
+  await assertWorkspaceNotPaused(client, workspaceId);
   await lockQuota(client, workspaceId, "channels");
   const plan = await client.query(
     `select p.limits->>'channels' as limit_value
