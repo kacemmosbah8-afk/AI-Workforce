@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, type PaddleBillingInterval } from "@/lib/paddle";
+import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, mapPaddleSubscriptionStatus, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -31,19 +31,6 @@ function summarizePaddleEvent(event: any) {
     invoice_number: data.invoice_number || null,
   };
 }
-
-function mapSubscriptionStatus(eventType: string, status: unknown) {
-  if (eventType === "subscription.canceled") return "cancelled";
-  if (eventType === "subscription.expired") return "expired";
-  if (eventType === "subscription.paused") return "paused";
-  if (eventType === "subscription.resumed" || eventType === "subscription.activated") return "active";
-  if (eventType === "subscription.past_due") return "past_due";
-  if (eventType === "subscription.trialing") return "trialing";
-  if (status === "active" || status === "trialing" || status === "past_due" || status === "paused") return status;
-  if (status === "canceled" || status === "cancelled") return "cancelled";
-  return null;
-}
-
 
 function mapTransactionStatus(eventType: string, status: unknown) {
   if (eventType === "transaction.payment_failed") return "failed";
@@ -294,7 +281,7 @@ export async function POST(request: Request) {
     ? String(customData.billing_interval) as PaddleBillingInterval
     : "month";
   const billingInterval = mappedPrice?.billingInterval || customInterval;
-  const status = mapSubscriptionStatus(eventType, data.status);
+  const status = mapPaddleSubscriptionStatus(eventType, data.status);
   if (!status) return Response.json({ received: true, ignored: true, reason: "unsupported_subscription_status" }, { headers });
   const occurredAt = isoOrNull(event.occurred_at) || new Date().toISOString();
 
@@ -337,7 +324,7 @@ export async function POST(request: Request) {
     );
     if (!plan.rows[0] || !freePlan.rows[0]) throw new Error("Billing plan catalog is incomplete.");
 
-    const targetPlanId = ["cancelled", "expired"].includes(status)
+    const targetPlanId = subscriptionStatusKeepsPaidPlan(status)
       ? freePlan.rows[0].id
       : plan.rows[0].id;
     const currentPeriod = data.current_billing_period || {};
@@ -393,7 +380,7 @@ export async function POST(request: Request) {
     if (subscriptionSaved.rows.length > 0) {
       await client.query(
         "update public.workspaces set plan_key=$1,updated_at=now() where id=$2",
-        [["cancelled", "expired"].includes(status) ? "free" : planKey, workspaceId],
+        [subscriptionStatusKeepsPaidPlan(status) ? planKey : "free", workspaceId],
       );
     }
     await client.query(
