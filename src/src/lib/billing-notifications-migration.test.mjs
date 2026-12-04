@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const migration = readFileSync(new URL("../../../migrations/20270105_billing_lifecycle_notifications.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../migrations/20270105_billing_lifecycle_notifications.sql", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../app/api/cron/billing-notifications/route.ts", import.meta.url), "utf8");
 const dispatcher = readFileSync(new URL("../app/api/cron/dispatch/route.ts", import.meta.url), "utf8");
 const billingApi = readFileSync(new URL("../app/api/billing/route.ts", import.meta.url), "utf8");
