@@ -119,4 +119,4 @@ Do not declare AI Workforce launch-ready until:
 - Redemption requires an authenticated account whose email matches the invitation and whose email has been verified by Neon Auth.
 - Acceptance is atomic, tenant-bound, expires after seven days, cannot be used by another identity after acceptance, and cannot reactivate a suspended member.
 - The Preview Neon Auth branch is configured to require email verification using OTP and to send verification codes on sign-up and sign-in. Configure equivalent verification and a verified production SMTP sender before launch.
-- Invitation email delivery is not yet automated: workspace admins can copy and share the one-time acceptance link. Do not describe automatic invitation emails as available until a verified sender and delivery flow are implemented and tested.
+- If `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are configured, the invitation API sends a one-time acceptance link through Resend with an idempotency key. If either setting is missing or delivery fails, the admin can copy/share the link manually. Delivery remains unverified until a real recipient inbox test passes.
