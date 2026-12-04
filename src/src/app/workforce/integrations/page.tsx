@@ -90,7 +90,7 @@ export default function IntegrationsPage() {
               <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
             </article>
             <article className="integration-card">
-              <div className="integration-card-head"><div className="integration-logo voice-logo">◖</div><span className={retellConfigured ? "integration-status connected" : "integration-status"}>{retellConfigured ? "Platform key ready" : "Platform key missing"}</span></div>
+              <div className="integration-card-head"><div className="integration-logo voice-logo">◖</div><span className={retellConfigured ? "integration-status connected" : "integration-status"}>{retellConfigured ? "Platform key present" : "Platform key missing"}</span></div>
               <span className="eyebrow">VOICE AUTOMATION</span><h2>Retell AI</h2><p>Link a Retell voice agent and platform-owned phone number to an AI employee. Customers never enter provider API keys.</p>
               {!retellConfigured && <div className="integration-warning">The platform owner must add RETELL_API_KEY in Vercel before voice can be enabled.</div>}
               <div className="integration-details">
@@ -105,7 +105,7 @@ export default function IntegrationsPage() {
             <div className="section-head"><div><div className="eyebrow">OWNER CONSOLE</div><h2>Platform provider readiness</h2><p>Environment readiness only. Secret values are never returned to the browser.</p></div><span className="provider-check-time">Checked {new Date(providerStatus.checked_at).toLocaleTimeString()}</span></div>
             <div className="provider-readiness-grid">
               {providerStatus.providers.map((provider: any) => <article className="provider-readiness-card" key={provider.key}>
-                <div className="provider-readiness-heading"><b>{provider.name}</b><span className={provider.configured ? "integration-status connected" : "integration-status"}>{provider.configured ? "Configured" : "Needs setup"}</span></div>
+                <div className="provider-readiness-heading"><b>{provider.name}</b><span className={provider.configured ? "integration-status connected" : "integration-status"}>{provider.configured ? "Credentials present" : "Needs setup"}</span></div>
                 <p>{provider.note}</p>
                 {!!provider.external_requirements?.length && <div className="provider-missing-list">
                   <small>External verification before production</small>
