@@ -22,7 +22,7 @@ export function mapPaddleTransactionStatus(eventType: string, status: unknown): 
 }
 
 
-export type PaddleAdjustmentAction = "credit" | "refund" | "chargeback" | "chargeback_reverse" | "chargeback_warning" | "chargeback_warning_reverse";
+export type PaddleAdjustmentAction = "credit" | "credit_reverse" | "refund" | "chargeback" | "chargeback_reverse" | "chargeback_warning" | "chargeback_warning_reverse";
 export type PaddleAdjustmentStatus = "pending_approval" | "approved" | "rejected" | "reversed";
 
 export function mapPaddleAdjustmentStatus(status: unknown): PaddleAdjustmentStatus | null {
@@ -31,7 +31,7 @@ export function mapPaddleAdjustmentStatus(status: unknown): PaddleAdjustmentStat
 }
 
 export function isPaddleAdjustmentAction(action: unknown): action is PaddleAdjustmentAction {
-  return action === "credit" || action === "refund" || action === "chargeback" ||
+  return action === "credit" || action === "credit_reverse" || action === "refund" || action === "chargeback" ||
     action === "chargeback_reverse" || action === "chargeback_warning" || action === "chargeback_warning_reverse";
 }
 
