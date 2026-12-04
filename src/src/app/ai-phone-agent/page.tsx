@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = pageMetadata({
   title: "AI Phone Agent for Business Calls | AI Workforce",
   description: "Explore AI voice-agent workflows for business calls, call summaries and supervised customer follow-up with AI Workforce.",
-  path: "/ai-phone-agent/page.tsx",
+  path: "/ai-phone-agent",
   keywords: ["AI phone agent","AI voice agent for business","AI phone answering service","AI receptionist software"],
 });
 
