@@ -119,8 +119,9 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
          provider_event_id=excluded.provider_event_id,
          payload=excluded.payload,
          updated_at=now()
-       where public.billing_transactions.provider_event_occurred_at is null
-          or public.billing_transactions.provider_event_occurred_at<=excluded.provider_event_occurred_at`,
+       where public.billing_transactions.workspace_id=excluded.workspace_id
+          and (public.billing_transactions.provider_event_occurred_at is null
+            or public.billing_transactions.provider_event_occurred_at<=excluded.provider_event_occurred_at)`,
       [
         workspaceId,
         transactionId,
@@ -267,8 +268,9 @@ async function processAdjustmentEvent(event: any, eventId: string, eventType: st
          totals=excluded.totals,items=excluded.items,
          provider_event_occurred_at=excluded.provider_event_occurred_at,
          provider_event_id=excluded.provider_event_id,updated_at=now()
-       where public.billing_adjustments.provider_event_occurred_at is null
-          or public.billing_adjustments.provider_event_occurred_at<=excluded.provider_event_occurred_at`,
+       where public.billing_adjustments.workspace_id=excluded.workspace_id
+          and (public.billing_adjustments.provider_event_occurred_at is null
+            or public.billing_adjustments.provider_event_occurred_at<=excluded.provider_event_occurred_at)`,
       [
         workspaceId,adjustmentId,transactionId,subscriptionId || null,customerId || null,
         action,status,typeof data.reason === "string" ? data.reason.slice(0,500) : null,
