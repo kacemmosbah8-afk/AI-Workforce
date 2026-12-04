@@ -158,6 +158,11 @@ export async function GET() {
         status: configured("CRON_SECRET") ? "present" : "missing",
         detail: configured("CRON_SECRET") ? "Worker secret exists; external scheduler execution is not verified by this check." : "CRON_SECRET is missing.",
       },
+      {
+        key: "worker_cadence", name: "Background worker cadence",
+        status: "warning",
+        detail: "The repository currently schedules workers once daily between 07:00 and 07:25 UTC. This is a low-frequency fallback, not near-real-time processing. Configure and verify a supported external scheduler or higher-frequency production queue before launch.",
+      },
     ];
   } catch {
     systemChecks = [{
