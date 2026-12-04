@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = pageMetadata({
   title: "AI Employee Platform for Business | AI Workforce",
   description: "Create and coordinate AI employees for customer support, sales follow-up and business operations in one workspace.",
-  path: "/ai-employee-platform/page.tsx",
+  path: "/ai-employee-platform",
   keywords: ["AI employee platform","AI employees for business","AI workforce software","AI agents for business"],
 });
 
