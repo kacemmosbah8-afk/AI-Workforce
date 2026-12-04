@@ -36,30 +36,8 @@ CREATE POLICY billing_notifications_workspace_read ON public.billing_notificatio
     )
   );
 
-DROP POLICY IF EXISTS billing_notifications_workspace_mark_read ON public.billing_notifications;
-CREATE POLICY billing_notifications_workspace_mark_read ON public.billing_notifications
-  FOR UPDATE
-  USING (
-    workspace_id::text=current_setting('app.workspace_id',true)
-    AND EXISTS (
-      SELECT 1 FROM public.workspace_members m
-       WHERE m.workspace_id=billing_notifications.workspace_id
-         AND m.user_id::text=current_setting('app.user_id',true)
-         AND m.status='active'
-    )
-  )
-  WITH CHECK (
-    workspace_id::text=current_setting('app.workspace_id',true)
-    AND EXISTS (
-      SELECT 1 FROM public.workspace_members m
-       WHERE m.workspace_id=billing_notifications.workspace_id
-         AND m.user_id::text=current_setting('app.user_id',true)
-         AND m.status='active'
-    )
-  );
-
-GRANT SELECT,UPDATE ON public.billing_notifications TO aiw_app;
-REVOKE INSERT,DELETE,TRUNCATE ON public.billing_notifications FROM aiw_app;
+GRANT SELECT ON public.billing_notifications TO aiw_app;
+REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON public.billing_notifications FROM aiw_app;
 
 CREATE OR REPLACE FUNCTION public.materialize_billing_notifications()
 RETURNS integer
