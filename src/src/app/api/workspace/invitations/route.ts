@@ -108,9 +108,10 @@ export async function POST(request: Request) {
   const resendKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail = process.env.RESEND_FROM_EMAIL?.trim();
   if (resendKey && fromEmail) {
-    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+    const htmlEntities: Record<string, string> = {
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[character] || character);
+    };
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => htmlEntities[character] || character);
     try {
       const delivery = await fetch("https://api.resend.com/emails", {
         method: "POST",
