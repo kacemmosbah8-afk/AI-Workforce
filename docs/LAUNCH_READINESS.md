@@ -79,7 +79,28 @@ Customers must not need to:
 
 Where a customer must authorize their own business channel/account (for example, their WhatsApp or Instagram business identity), provide a guided OAuth/Embedded Signup flow with clear permissions and health checks. That is business authorization, not technical setup.
 
-## 6. Release decision
+## 6. Exact owner environment variable names
+
+Configure these in the Vercel project environment settings (Preview and Production separately). Never put secret values in source control, screenshots, support tickets or customer-visible settings.
+
+| Purpose | Variable names |
+|---|---|
+| Platform owner allowlist | `AIW_PLATFORM_OWNER_USER_IDS` or verified `AIW_PLATFORM_OWNER_EMAILS` |
+| AI Gateway | `NEON_AI_GATEWAY_TOKEN`, `NEON_AI_GATEWAY_BASE_URL`, `NEON_AI_GATEWAY_CREDITS_READY`, `AI_GATEWAY_BILLING_READY` |
+| Secret encryption | `APP_ENCRYPTION_KEY` (64 hexadecimal characters) |
+| Meta / WhatsApp / Instagram | `META_APP_ID`, `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID` |
+| Private S3-compatible storage | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, optional `AIW_KNOWLEDGE_BUCKET` |
+| Email | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` |
+| Retell voice | `RETELL_API_KEY` |
+| Paddle billing | `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENVIRONMENT`, `PADDLE_PRICE_STARTER`, `PADDLE_PRICE_PRO`, `PADDLE_PRICE_BUSINESS`, `PADDLE_PRICE_STARTER_ANNUAL`, `PADDLE_PRICE_PRO_ANNUAL`, `PADDLE_PRICE_BUSINESS_ANNUAL` |
+| Worker authentication | `CRON_SECRET` |
+| Canonical public URL | `APP_BASE_URL` |
+
+Use separate credentials for Preview and Production. Preview must point only to its isolated Neon Preview database and sandbox provider accounts. The application must never receive Production database credentials in Preview.
+
+The owner diagnostics endpoint checks whether these required values are present and checks selected schema objects. It does not return their values. Setting a variable to a placeholder is not a valid configuration; provider handshakes and external approvals still have to pass.
+
+## 7. Release decision
 
 Do not declare AI Workforce launch-ready until:
 - Every product-engineering item in section 1 is either complete or explicitly excluded from the launch scope.
