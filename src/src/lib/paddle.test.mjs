@@ -6,6 +6,7 @@ import {
   getPaddlePriceId,
   isCardRequiredFreeTrialPrice,
   mapPaddleSubscriptionStatus,
+  mapPaddleTransactionStatus,
   subscriptionStatusKeepsPaidPlan,
   verifyPaddleWebhook,
 } from "./paddle.ts";
@@ -90,4 +91,13 @@ test("only confirmed cancellation or expiry returns a workspace to the free plan
   assert.equal(subscriptionStatusKeepsPaidPlan("cancelled"), false);
   assert.equal(subscriptionStatusKeepsPaidPlan("expired"), false);
   assert.equal(mapPaddleSubscriptionStatus("subscription.updated", "unknown"), null);
+});
+
+
+test("Paddle refund and reversal events are recorded as terminal transaction states", () => {
+  assert.equal(mapPaddleTransactionStatus("transaction.refunded", "completed"), "refunded");
+  assert.equal(mapPaddleTransactionStatus("transaction.reversed", "completed"), "reversed");
+  assert.equal(mapPaddleTransactionStatus("transaction.payment_failed", "failed"), "failed");
+  assert.equal(mapPaddleTransactionStatus("transaction.updated", "refunded"), "refunded");
+  assert.equal(mapPaddleTransactionStatus("transaction.updated", "unknown"), null);
 });
