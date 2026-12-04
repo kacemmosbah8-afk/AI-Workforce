@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 test("unified cron dispatcher authenticates and fans out to every durable worker", async () => {
-  const source = await readFile(new URL("../../app/api/cron/dispatch/route.ts", import.meta.url), "utf8");
+  const source = await readFile(new URL("../app/api/cron/dispatch/route.ts", import.meta.url), "utf8");
   for (const worker of [
     "whatsapp_outbox",
     "workflow_events",
