@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = pageMetadata({
-  title: "AI Workforce | AI Employees for Business",
+  title: "AI Employees for Business",
   description: "Create and coordinate AI employees for customer support, sales follow-up and business operations in one connected workspace.",
   path: "/",
   keywords: ["AI workforce platform", "AI employees for business", "AI agents for business", "AI employee software"],
