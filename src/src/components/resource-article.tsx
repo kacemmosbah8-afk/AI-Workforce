@@ -15,6 +15,20 @@ type ResourceArticleProps = {
   related: { title: string; href: string }[];
 };
 
+function renderParagraph(value: string) {
+  const pattern = /<a href='([^']+)'>(.*?)<\\/a>/g;
+  const nodes: React.ReactNode[] = [];
+  let cursor = 0;
+  for (const match of value.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > cursor) nodes.push(value.slice(cursor, index));
+    nodes.push(<Link key={index} href={match[1]}>{match[2]}</Link>);
+    cursor = index + match[0].length;
+  }
+  if (cursor < value.length) nodes.push(value.slice(cursor));
+  return nodes.length ? nodes : value;
+}
+
 export function ResourceArticle({ category, title, summary, readingTime, sections, related }: ResourceArticleProps) {
   return (
     <main className="marketing-page resource-page">
@@ -32,7 +46,7 @@ export function ResourceArticle({ category, title, summary, readingTime, section
         {sections.map((section) => (
           <section key={section.heading}>
             <h2>{section.heading}</h2>
-            {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {section.paragraphs.map((paragraph) => <p key={paragraph}>{renderParagraph(paragraph)}</p>)}
             {section.bullets?.length ? <ul>{section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul> : null}
           </section>
         ))}
