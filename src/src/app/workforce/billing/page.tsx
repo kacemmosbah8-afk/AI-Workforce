@@ -166,6 +166,17 @@ export default function BillingPage() {
               <div className="billing-current-actions">{currentSubscription?.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Manage subscription ↗"}</button>}<span className={"billing-status " + (currentSubscription?.status === "active" ? "active" : "")}>{currentSubscription?.status || "Free plan"}</span></div>
             </section>
 
+            {data?.notifications?.length > 0 && <section className="billing-history-card" aria-label="Billing notices">
+              <div className="billing-section-heading"><div><h2>Account notices</h2><p>Important trial and payment updates for this workspace.</p></div></div>
+              <div className="billing-notice-list">
+                {data.notifications.map((notice: any) => <article className={notice.notice_type === "payment_past_due" ? "billing-setup-note" : "billing-trial-disclosure"} key={notice.id}>
+                  <b>{notice.title}</b>
+                  <p>{notice.body}</p>
+                  <small>{new Date(notice.created_at).toLocaleString()}</small>
+                </article>)}
+              </div>
+            </section>}
+
             {currentSubscription?.status === "past_due" && <section className="billing-setup-note" role="alert"><b>Payment needs attention.</b><p>Paddle has reported an overdue payment for this subscription. Update your payment method in the billing portal to avoid an interruption to your AI workforce.</p><button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Update payment method ↗"}</button></section>}
             {currentSubscription?.status === "trialing" && trialEnd && <section className="billing-trial-disclosure" role="status"><b>{trialDaysRemaining !== null && trialDaysRemaining <= 1 ? "Your free trial ends soon" : "Your free trial is active"}</b><p>{trialDaysRemaining !== null && trialDaysRemaining < 0 ? "The recorded trial end date has passed. Subscription status is being confirmed by the billing provider." : "Your trial ends " + trialEnd.toLocaleString() + "."}{currentPrice ? " The configured renewal price is " + money(currentPrice) + " per " + currentBillingInterval + " after the trial." : ""} You can manage or cancel your subscription through the billing portal.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Manage trial ↗</button>}</section>}
             {currentSubscription?.cancel_at_period_end && <section className="billing-trial-disclosure" role="status"><b>Cancellation is scheduled</b><p>Your paid access is expected to continue until {currentSubscription.current_period_end ? new Date(currentSubscription.current_period_end).toLocaleString() : "the end of the current billing period"}. The billing provider remains the source of truth for the final cancellation date.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Review cancellation ↗</button>}</section>}
