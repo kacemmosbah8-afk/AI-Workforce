@@ -24,11 +24,11 @@ test("subscription events remain ordered and duplicate-safe", () => {
 
 
 test("webhook route accepts Paddle adjustment events and persists tenant-scoped financial adjustments", () => {
-  assert.match(route, /"adjustment\\.created"/);
-  assert.match(route, /"adjustment\\.updated"/);
-  assert.match(route, /processAdjustmentEvent\\(event, eventId, eventType, data\\)/);
-  assert.match(route, /public\\.billing_adjustments/);
-  assert.match(route, /resolve_paddle_adjustment_workspace/);
+  assert.ok(route.includes('"adjustment.created"'));
+  assert.ok(route.includes('"adjustment.updated"'));
+  assert.ok(route.includes('processAdjustmentEvent(event, eventId, eventType, data)'));
+  assert.ok(route.includes('public.billing_adjustments'));
+  assert.ok(route.includes('resolve_paddle_adjustment_workspace'));
 });
 
 
