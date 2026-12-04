@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type Provider = { key: string; name: string; configured: boolean; missing: string[]; note: string };
-type Readiness = { providers: Provider[]; checked_at: string; secrets_exposed: false };
+type Provider = { key: string; name: string; configured: boolean; readiness: string; missing: string[]; external_requirements: string[]; note: string };
+type SystemCheck = { key: string; name: string; status: string; detail: string };
+type Readiness = { providers: Provider[]; system?: { checks: SystemCheck[]; checked_at: string; scope: string; ready_for_staging: boolean }; checked_at: string; secrets_exposed: false };
 
 export default function PlatformPage() {
   const [data, setData] = useState<Readiness | null>(null);
