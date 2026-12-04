@@ -313,20 +313,15 @@ export async function POST(request: Request) {
       return Response.json({ received: true, duplicate: true }, { headers });
     }
 
-    if (!planKey) throw new Error("Paddle price ID is not mapped to an active plan.");
-
+    const keepsPaidPlan = subscriptionStatusKeepsPaidPlan(status);
+    if (keepsPaidPlan && !planKey) throw new Error("Paddle price ID is not mapped to an active plan.");
+    const effectivePlanKey = keepsPaidPlan ? planKey : "free";
     const plan = await client.query(
       "select id,plan_key from public.plans where plan_key=$1 and is_active=true limit 1",
-      [planKey],
+      [effectivePlanKey],
     );
-    const freePlan = await client.query(
-      "select id from public.plans where plan_key='free' and is_active=true limit 1",
-    );
-    if (!plan.rows[0] || !freePlan.rows[0]) throw new Error("Billing plan catalog is incomplete.");
-
-    const targetPlanId = subscriptionStatusKeepsPaidPlan(status)
-      ? plan.rows[0].id
-      : freePlan.rows[0].id;
+    if (!plan.rows[0]) throw new Error("Billing plan catalog is incomplete.");
+    const targetPlanId = plan.rows[0].id;
     const currentPeriod = data.current_billing_period || {};
     const scheduledChange = data.scheduled_change || {};
     const nextBilledAt = isoOrNull(data.next_billed_at);
