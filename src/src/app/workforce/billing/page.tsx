@@ -109,6 +109,13 @@ export default function BillingPage() {
   const limits = currentSubscription?.limits || data?.current_plan?.limits || {};
   const usage = data?.usage || {};
   const hasPaidSubscription = currentSubscription && ["active", "trialing", "past_due", "paused"].includes(currentSubscription.status);
+  const currentBillingInterval = currentSubscription?.billing_interval === "year" ? "year" : "month";
+  const currentPlanDetails = (data?.plans || []).find((plan: any) => plan.plan_key === currentPlan);
+  const currentPrice = currentPlanDetails?.prices?.[currentBillingInterval] || null;
+  const trialEnd = currentSubscription?.trial_ends_at ? new Date(currentSubscription.trial_ends_at) : null;
+  const trialDaysRemaining = trialEnd && Number.isFinite(trialEnd.getTime())
+    ? Math.ceil((trialEnd.getTime() - Date.now()) / 86400000)
+    : null;
 
   function money(price: any) {
     if (!price) return "Price not configured";
@@ -158,6 +165,11 @@ export default function BillingPage() {
                 ].filter(Boolean).join(" · ") : "No paid subscription is active for this workspace."}</p></div>
               <div className="billing-current-actions">{currentSubscription?.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Manage subscription ↗"}</button>}<span className={"billing-status " + (currentSubscription?.status === "active" ? "active" : "")}>{currentSubscription?.status || "Free plan"}</span></div>
             </section>
+
+            {currentSubscription?.status === "past_due" && <section className="billing-setup-note" role="alert"><b>Payment needs attention.</b><p>Paddle has reported an overdue payment for this subscription. Update your payment method in the billing portal to avoid an interruption to your AI workforce.</p><button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Update payment method ↗"}</button></section>}
+            {currentSubscription?.status === "trialing" && trialEnd && <section className="billing-trial-disclosure" role="status"><b>{trialDaysRemaining !== null && trialDaysRemaining <= 1 ? "Your free trial ends soon" : "Your free trial is active"}</b><p>{trialDaysRemaining !== null && trialDaysRemaining < 0 ? "The recorded trial end date has passed. Subscription status is being confirmed by the billing provider." : "Your trial ends " + trialEnd.toLocaleString() + "."}{currentPrice ? " The configured renewal price is " + money(currentPrice) + " per " + currentBillingInterval + " after the trial." : ""} You can manage or cancel your subscription through the billing portal.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Manage trial ↗</button>}</section>}
+            {currentSubscription?.cancel_at_period_end && <section className="billing-trial-disclosure" role="status"><b>Cancellation is scheduled</b><p>Your paid access is expected to continue until {currentSubscription.current_period_end ? new Date(currentSubscription.current_period_end).toLocaleString() : "the end of the current billing period"}. The billing provider remains the source of truth for the final cancellation date.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Review cancellation ↗</button>}</section>}
+            {currentSubscription?.status === "paused" && <section className="billing-setup-note" role="status"><b>This subscription is paused.</b><p>Paid features may be unavailable while the provider reports this status. Review your subscription in the billing portal.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Review subscription ↗</button>}</section>}
 
             <div className="billing-section-heading"><div><h2>Choose your plan</h2><p>Every paid plan starts with a seven-day free trial and requires a payment method at signup.</p></div><span className="billing-provider-label">SECURE CHECKOUT BY PADDLE</span></div>
             <div className="billing-interval-switch" role="group" aria-label="Billing interval">
