@@ -6,7 +6,7 @@ on:
       - '**.md'
       - 'docs/**'
   pull_request:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 permissions:
   contents: read
