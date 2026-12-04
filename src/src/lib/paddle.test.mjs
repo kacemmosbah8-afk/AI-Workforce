@@ -77,13 +77,13 @@ test("Paddle webhook signature rejects stale timestamps and malformed headers", 
 });
 
 
-test("subscription lifecycle preserves paid access during recovery and pause", () => {
+test("subscription lifecycle preserves access during payment recovery but gates paused subscriptions", () => {
   assert.equal(mapPaddleSubscriptionStatus("subscription.past_due", "past_due"), "past_due");
   assert.equal(mapPaddleSubscriptionStatus("subscription.paused", "paused"), "paused");
   assert.equal(mapPaddleSubscriptionStatus("subscription.resumed", "active"), "active");
   assert.equal(mapPaddleSubscriptionStatus("subscription.trialing", "trialing"), "trialing");
   assert.equal(subscriptionStatusKeepsPaidPlan("past_due"), true);
-  assert.equal(subscriptionStatusKeepsPaidPlan("paused"), true);
+  assert.equal(subscriptionStatusKeepsPaidPlan("paused"), false);
   assert.equal(subscriptionStatusKeepsPaidPlan("trialing"), true);
 });
 
