@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = pageMetadata({
   title: "AI for Ecommerce Customer Support and Operations | AI Workforce",
   description: "Explore AI-assisted ecommerce workflows for customer questions, order support, sales follow-up and team operations.",
-  path: "/ai-ecommerce/page.tsx",
+  path: "/ai-ecommerce",
   keywords: ["AI for ecommerce","AI customer service for ecommerce","ecommerce automation software","AI sales agent for online stores"],
 });
 
