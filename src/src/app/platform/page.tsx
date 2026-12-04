@@ -29,7 +29,7 @@ export default function PlatformPage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const readyCount = data?.providers.filter((provider) => provider.configured).length ?? 0;
+  const credentialCount = data?.providers.filter((provider) => provider.configured).length ?? 0;\n  const systemChecks = data?.system?.checks || [];
 
   return (
     <main className="app-shell">
@@ -50,17 +50,27 @@ export default function PlatformPage() {
           {loading && <div className="loading-line">Checking platform services…</div>}
           {data && <>
             <div className="stats-grid">
-              <article className="stat-card"><span>Configured services</span><strong>{readyCount} / {data.providers.length}</strong><small>Environment checks only</small></article>
-              <article className="stat-card"><span>Needs attention</span><strong>{data.providers.length - readyCount}</strong><small>Missing or unverified configuration</small></article>
+              <article className="stat-card"><span>Credentials present</span><strong>{credentialCount} / {data.providers.length}</strong><small>Presence checks only — not production verification</small></article>
+              <article className="stat-card"><span>Missing credentials</span><strong>{data.providers.length - credentialCount}</strong><small>External approvals are tracked separately</small></article>
               <article className="stat-card"><span>Last checked</span><strong>{new Date(data.checked_at).toLocaleTimeString()}</strong><small>Secrets are never exposed</small></article>
             </div>
             <section className="panel-card">
-              <div className="section-head"><div><h2>Platform services</h2><p>Presence and format checks; not live provider verification.</p></div></div>
+              <div className="section-head"><div><h2>Core system checks</h2><p>Database schema and connectivity only. These checks do not prove worker execution or end-to-end behavior.</p></div><span className="integration-status">{data.system?.scope || "not checked"}</span></div>
+              <div className="provider-readiness-grid">
+                {systemChecks.map((check) => <article className="provider-readiness-card" key={check.key}>
+                  <div className="provider-readiness-heading"><b>{check.name}</b><span className={"integration-status " + (["ok","present"].includes(check.status) ? "connected" : "")}>{check.status.replace(/_/g," ")}</span></div>
+                  <p>{check.detail}</p>
+                </article>)}
+              </div>
+            </section>
+            <section className="panel-card">
+              <div className="section-head"><div><h2>Platform services</h2><p>Credential presence and external verification are deliberately separate states.</p></div></div>
               <div className="provider-readiness-grid">
                 {data.providers.map((provider) => <article className="provider-readiness-card" key={provider.key}>
-                  <div className="provider-readiness-heading"><b>{provider.name}</b><span className={provider.configured ? "integration-status connected" : "integration-status"}>{provider.configured ? "Configured" : "Needs setup"}</span></div>
+                  <div className="provider-readiness-heading"><b>{provider.name}</b><span className={provider.configured ? "integration-status connected" : "integration-status"}>{provider.configured ? "Credentials present" : "Missing credentials"}</span></div>
                   <p>{provider.note}</p>
                   {!!provider.missing.length && <div className="provider-missing-list"><small>Required configuration missing</small><div>{provider.missing.map((name) => <code key={name}>{name}</code>)}</div></div>}
+                  {!!provider.external_requirements?.length && <div className="provider-missing-list"><small>External verification still required</small><ul>{provider.external_requirements.map((item) => <li key={item}>{item}</li>)}</ul></div>}
                 </article>)}
               </div>
             </section>
