@@ -585,3 +585,16 @@ td b{color:#26372f}
 .billing-trial-disclosure p{margin:4px 0 0;color:#64776e;font-size:8px;line-height:1.55}
 .billing-trial-disclosure.warning{border-color:#f0e3c9;background:#fffbf3}
 .billing-trial-disclosure.warning b{color:#8b6b32}
+
+/* Search landing pages */
+.seo-content-section,.seo-faq{max-width:1060px;margin:90px auto 0;padding:34px 0;border-top:1px solid #dfe6e9}
+.seo-content-section h2,.seo-faq h2{font:700 clamp(25px,4vw,38px) Manrope;letter-spacing:-1.2px;margin:12px 0 22px}
+.seo-content-section ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 30px;padding-left:20px;color:#61717a;font-size:13px;line-height:1.8}
+.seo-faq article{padding:17px 0;border-top:1px solid #e8edef}
+.seo-faq h3{font:700 14px Manrope;margin:0 0 7px}
+.seo-faq p{font-size:12px;line-height:1.7;color:#71808a;margin:0}
+.seo-footer{max-width:1060px;margin:85px auto 0;padding:25px 0 10px;border-top:1px solid #dfe6e9;display:grid;gap:17px}
+.seo-footer>div{display:flex;flex-wrap:wrap;gap:18px;font-size:11px;color:#5e727a}
+.seo-footer>small{font-size:10px;color:#89979d}
+.marketing-nav>div a{white-space:nowrap}
+@media(max-width:680px){.marketing-nav>div{gap:10px;flex-wrap:wrap;justify-content:flex-end}.marketing-nav>div a{font-size:10px}.seo-content-section ul{grid-template-columns:1fr}.seo-content-section,.seo-faq{margin-top:55px}}
