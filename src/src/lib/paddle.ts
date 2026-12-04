@@ -4,6 +4,25 @@ export type PaddlePlanKey = "starter" | "pro" | "business";
 export type PaddleBillingInterval = "month" | "year";
 export type PaddleEnvironment = "sandbox" | "production";
 
+
+export type PaddleTransactionStatus = "draft" | "ready" | "billed" | "paid" | "completed" | "failed" | "past_due" | "cancelled" | "refunded" | "reversed";
+
+export function mapPaddleTransactionStatus(eventType: string, status: unknown): PaddleTransactionStatus | null {
+  if (eventType === "transaction.payment_failed") return "failed";
+  if (eventType === "transaction.past_due") return "past_due";
+  if (eventType === "transaction.canceled") return "cancelled";
+  if (eventType === "transaction.refunded") return "refunded";
+  if (eventType === "transaction.reversed") return "reversed";
+  if (eventType === "transaction.completed") return "completed";
+  if (eventType === "transaction.paid") return "paid";
+  if (eventType === "transaction.billed") return "billed";
+  if (eventType === "transaction.ready") return "ready";
+  if (eventType === "transaction.created") return "draft";
+  if (["draft","ready","billed","paid","completed","failed","past_due","refunded","reversed"].includes(String(status))) return status as PaddleTransactionStatus;
+  if (status === "canceled" || status === "cancelled") return "cancelled";
+  return null;
+}
+
 export type PaddleSubscriptionStatus = "active" | "trialing" | "past_due" | "paused" | "cancelled" | "expired";
 
 export function mapPaddleSubscriptionStatus(eventType: string, status: unknown): PaddleSubscriptionStatus | null {
