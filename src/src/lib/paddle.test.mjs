@@ -96,7 +96,7 @@ test("only confirmed cancellation or expiry returns a workspace to the free plan
 });
 
 
-test("Paddle refund and reversal events are recorded as terminal transaction states", () => {
+test("Paddle transaction event types map to supported transaction states", () => {
   assert.equal(mapPaddleTransactionStatus("transaction.payment_failed", "failed"), "failed");
   assert.equal(mapPaddleTransactionStatus("transaction.updated", "unknown"), null);
 });
