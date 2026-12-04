@@ -101,6 +101,16 @@ export default function IntegrationsPage() {
               <a className="secondary-button" href="/workforce/voice">View call history ↗</a>
             </article>
           </div>}
+          {providerStatus?.system && <section className="provider-readiness-panel">
+            <div className="section-head"><div><div className="eyebrow">LIVE PLATFORM DIAGNOSTICS</div><h2>Core system checks</h2><p>Owner-only checks for database connectivity, required schema objects and worker authentication setup.</p></div><span className={providerStatus.system.ready_for_staging ? "integration-status connected" : "integration-status"}>{providerStatus.system.ready_for_staging ? "Schema checks passed" : "Action required"}</span></div>
+            <div className="provider-readiness-grid">
+              {providerStatus.system.checks.map((check: any) => <article className="provider-readiness-card" key={check.key}>
+                <div className="provider-readiness-heading"><b>{check.name}</b><span className={["ok", "present"].includes(check.status) ? "integration-status connected" : "integration-status"}>{check.status.replaceAll("_", " ")}</span></div>
+                <p>{check.detail}</p>
+              </article>)}
+            </div>
+            <p className="provider-readiness-footnote">These checks confirm database reachability and schema-object presence only. They do not execute queue jobs, verify a scheduler, validate provider credentials, or prove end-to-end customer workflows. A passed schema check is not production approval.</p>
+          </section>}
           {providerStatus && <section className="provider-readiness-panel">
             <div className="section-head"><div><div className="eyebrow">OWNER CONSOLE</div><h2>Platform provider readiness</h2><p>Environment readiness only. Secret values are never returned to the browser.</p></div><span className="provider-check-time">Checked {new Date(providerStatus.checked_at).toLocaleTimeString()}</span></div>
             <div className="provider-readiness-grid">
