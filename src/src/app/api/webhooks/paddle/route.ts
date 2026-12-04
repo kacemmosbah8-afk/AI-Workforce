@@ -96,7 +96,7 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
       return Response.json({ received: true, duplicate: true }, { headers });
     }
 
-    await client.query(
+    const transactionWrite = await client.query(
       `insert into public.billing_transactions
         (workspace_id,provider,provider_transaction_id,provider_subscription_id,provider_customer_id,
          status,currency_code,subtotal_amount,tax_amount,total_amount,invoice_number,invoice_url,receipt_url,
@@ -142,14 +142,16 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
       ],
     );
 
-    if (["completed","paid"].includes(status)) {
+    // A stale event can be logged for audit, but it must not mutate checkout state
+    // when the transaction ledger rejected it due to event ordering.
+    if ((transactionWrite.rowCount || 0) > 0 && ["completed","paid"].includes(status)) {
       await client.query(
         `update public.billing_checkout_attempts
             set status='paid',updated_at=now()
           where workspace_id=$1 and provider_transaction_id=$2 and status in ('creating','ready')`,
         [workspaceId, transactionId],
       );
-    } else if (["failed","cancelled"].includes(status)) {
+    } else if ((transactionWrite.rowCount || 0) > 0 && ["failed","cancelled"].includes(status)) {
       await client.query(
         `update public.billing_checkout_attempts
             set status='failed',updated_at=now()
@@ -160,7 +162,7 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
 
     if (subscriptionId.startsWith("sub_") && ["completed","paid"].includes(status)) {
       await client.query(
-        "update public.subscriptions set last_payment_at=$1,updated_at=now() where workspace_id=$2 and provider='paddle' and provider_subscription_id=$3",
+        "update public.subscriptions set last_payment_at=GREATEST(COALESCE(last_payment_at,'-infinity'::timestamptz),$1::timestamptz),updated_at=now() where workspace_id=$2 and provider='paddle' and provider_subscription_id=$3",
         [isoOrNull(data.completed_at) || occurredAt, workspaceId, subscriptionId],
       );
     } else if (subscriptionId.startsWith("sub_") && ["failed","past_due"].includes(status)) {
