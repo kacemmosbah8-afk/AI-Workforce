@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = pageMetadata({
   title: "AI Sales Automation Software and AI Sales Agents | AI Workforce",
   description: "Coordinate AI-assisted lead follow-up, CRM deal tracking and sales workflows in one business workspace.",
-  path: "/ai-sales-automation/page.tsx",
+  path: "/ai-sales-automation",
   keywords: ["AI sales automation software","AI sales assistant","AI sales agent","sales workflow automation"],
 });
 
