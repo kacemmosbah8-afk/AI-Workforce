@@ -628,3 +628,5 @@ td b{color:#26372f}
 .resource-index-cta{max-width:1060px;margin:65px auto 0}
 .resource-index-cta .primary-button{margin-top:8px}
 @media(max-width:760px){.resource-cards{grid-template-columns:1fr}.resource-cards article p{min-height:0}.resource-related>div{grid-template-columns:1fr}.resource-hero{margin:65px auto 42px}.resource-body p{font-size:14px}.resource-body h2{font-size:22px}.resource-cta,.resource-index-cta{padding:22px}}
+
+.marketing-grid h2{font:700 16px/1.4 Manrope,sans-serif;letter-spacing:-.3px;margin:18px 0 8px}.marketing-grid h3{font:700 16px/1.4 Manrope,sans-serif;letter-spacing:-.3px;margin:18px 0 8px}
