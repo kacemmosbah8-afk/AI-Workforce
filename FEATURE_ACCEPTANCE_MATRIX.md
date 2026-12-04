@@ -46,7 +46,7 @@ Never promote PARTIAL/BLOCKED/NOT STARTED to DONE based only on schema presence,
 - [x] Tenant-scoped invitation persistence with normalized email, member-only role, unique pending invite per workspace/email, 7-day expiry, hashed one-time token storage, and revocation timestamps.
 - [x] Owner/admin-only invitation listing, creation, and revocation API; cross-origin mutation requests rejected; raw token returned once and never persisted.
 - [x] Workspace team UI now lists open invitations, creates member-only invitations, shows the raw token once, and supports revocation.
-- [ ] Invitation email delivery, signed-in verified-email token acceptance, member activation, resend flow, and end-to-end tests remain release gates. The current API/UI is an invitation-management foundation, not a complete invitation journey; the token is not yet redeemable.
+- [x] One-time invitation redemption page and API; token SHA-256 hash is matched to the signed-in, verified email identity. Acceptance is atomic, idempotent for the same user, expiry/revocation aware, and refuses suspended members. Auth UI supports OTP verification and safe return paths. Preview Neon Auth is configured to require email OTP verification.\n- [ ] Automatic invitation email delivery, resend workflow, and end-to-end verification on an isolated database remain release gates. Admins currently copy/share the one-time acceptance link manually; do not claim automatic email delivery.
 - [ ] Migration must be applied and tested on an isolated Neon branch before any production rollout.
 
 
