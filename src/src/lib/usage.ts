@@ -9,24 +9,8 @@ async function lockQuota(client: any, workspaceId: string, quotaKey: string) {
 }
 
 
-export class WorkspaceSubscriptionPausedError extends Error {
-  readonly code = "WORKSPACE_SUBSCRIPTION_PAUSED";
-  constructor() {
-    super("This workspace subscription is paused. Resume billing to continue making changes.");
-    this.name = "WorkspaceSubscriptionPausedError";
-  }
-}
-
-async function assertWorkspaceNotPaused(client: any, workspaceId: string) {
-  const result = await client.query(
-    "select status from public.subscriptions where workspace_id=$1 limit 1",
-    [workspaceId],
-  );
-  if (result.rows[0]?.status === "paused") throw new WorkspaceSubscriptionPausedError();
-}
-
 export class PlanLimitError extends Error {
-  readonly code = "PLAN_LIMIT_REACHED";
+  readonly code: string = "PLAN_LIMIT_REACHED";
   readonly limitKey: string;
   readonly limit: number;
   readonly used: number;
@@ -37,6 +21,15 @@ export class PlanLimitError extends Error {
     this.limitKey = limitKey;
     this.limit = limit;
     this.used = used;
+  }
+}
+
+export class WorkspaceSubscriptionPausedError extends PlanLimitError {
+  override readonly code = "WORKSPACE_SUBSCRIPTION_PAUSED";
+  constructor() {
+    super("subscription_paused", 0, 0);
+    this.name = "WorkspaceSubscriptionPausedError";
+    this.message = "This workspace subscription is paused. Resume billing to continue making changes.";
   }
 }
 
