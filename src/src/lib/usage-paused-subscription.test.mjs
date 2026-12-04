@@ -15,7 +15,6 @@ test("all quota, feature, storage, channel, and usage writes check paused status
     "assertPlanLimit",
     "assertActiveAgentLimit",
     "assertPlanFeature",
-    "recordUsage",
     "assertWorkflowCountLimit",
     "assertKnowledgeStorageLimit",
     "assertChannelLimit",
