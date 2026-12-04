@@ -5,6 +5,8 @@ import {
   getPaddlePlanForPrice,
   getPaddlePriceId,
   isCardRequiredFreeTrialPrice,
+  mapPaddleSubscriptionStatus,
+  subscriptionStatusKeepsPaidPlan,
   verifyPaddleWebhook,
 } from "./paddle.ts";
 
@@ -66,4 +68,23 @@ test("Paddle webhook signature rejects stale timestamps and malformed headers", 
   const signature = createHmac("sha256", secret).update(stale + ":" + body).digest("hex");
   assert.equal(verifyPaddleWebhook(body, "ts=" + stale + ";h1=" + signature, secret), false);
   assert.equal(verifyPaddleWebhook(body, "invalid", secret), false);
+});
+
+
+test("subscription lifecycle preserves paid access during recovery and pause", () => {
+  assert.equal(mapPaddleSubscriptionStatus("subscription.past_due", "past_due"), "past_due");
+  assert.equal(mapPaddleSubscriptionStatus("subscription.paused", "paused"), "paused");
+  assert.equal(mapPaddleSubscriptionStatus("subscription.resumed", "active"), "active");
+  assert.equal(mapPaddleSubscriptionStatus("subscription.trialing", "trialing"), "trialing");
+  assert.equal(subscriptionStatusKeepsPaidPlan("past_due"), true);
+  assert.equal(subscriptionStatusKeepsPaidPlan("paused"), true);
+  assert.equal(subscriptionStatusKeepsPaidPlan("trialing"), true);
+});
+
+test("only confirmed cancellation or expiry returns a workspace to the free plan", () => {
+  assert.equal(mapPaddleSubscriptionStatus("subscription.canceled", "canceled"), "cancelled");
+  assert.equal(mapPaddleSubscriptionStatus("subscription.expired", "expired"), "expired");
+  assert.equal(subscriptionStatusKeepsPaidPlan("cancelled"), false);
+  assert.equal(subscriptionStatusKeepsPaidPlan("expired"), false);
+  assert.equal(mapPaddleSubscriptionStatus("subscription.updated", "unknown"), null);
 });
