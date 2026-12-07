@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
-import { getPaddlePlanForPrice, getPaddleConfig, verifyPaddleWebhook, mapPaddleSubscriptionStatus, mapPaddleTransactionStatus, mapPaddleAdjustmentStatus, isPaddleAdjustmentAction, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
+import { getPaddlePlanForPrice, mapPaddleSubscriptionStatus, mapPaddleTransactionStatus, mapPaddleAdjustmentStatus, isPaddleAdjustmentAction, subscriptionStatusKeepsPaidPlan, type PaddleBillingInterval } from "@/lib/paddle";
+import { getBillingProvider } from "@/lib/billing-provider";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -293,8 +294,10 @@ async function processAdjustmentEvent(event: any, eventId: string, eventType: st
 }
 
 export async function POST(request: Request) {
-  const config = getPaddleConfig();
-  if (!config.webhookSecret) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers });
+  let provider;
+  try { provider = getBillingProvider(); }
+  catch { return Response.json({ error: "Webhook provider is not enabled." }, { status: 503, headers }); }
+  if (!provider.isWebhookConfigured()) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers });
 
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > 1_000_000) return Response.json({ error: "Payload too large." }, { status: 413, headers });
@@ -304,7 +307,7 @@ export async function POST(request: Request) {
   }
 
   const signature = request.headers.get("paddle-signature") || "";
-  if (!verifyPaddleWebhook(raw, signature, config.webhookSecret)) {
+  if (!provider.verifyWebhook(raw, signature)) {
     return Response.json({ error: "Invalid webhook signature." }, { status: 401, headers });
   }
 
