@@ -26,20 +26,23 @@ Only the platform owner supplies these. Customers should not be asked to create 
 
 | Capability | Owner needs to provide | External verification before launch |
 |---|---|---|
-| Authentication email | Neon Auth email/password sign-in with required email verification, OTP delivery, and a production sender domain | Sign-up, sign-in verification, resend, and verified-email invitation acceptance pass in staging and production |\n| AI runtime | AI Gateway credentials and funded account (or selected model-provider credentials) | Successful staging inference, enabled models, spend caps and rate limits |
+| Authentication email | Neon Auth email/password sign-in with required email verification, OTP delivery, and a production sender domain | Sign-up, sign-in verification, resend, and verified-email invitation acceptance pass in staging and production |
+| AI runtime | AI Gateway credentials and funded account (or selected model-provider credentials) | Successful staging inference, enabled models, spend caps and rate limits |
 | Secret encryption | Strong application encryption key | Rotation/recovery procedure and encrypted-secret round-trip test |
 | WhatsApp | Meta Business/app, app secret, verify token, Embedded Signup configuration | Business verification, app review, messaging permissions, approved test number, webhook verification |
 | Instagram | Meta app and authorized professional Instagram account | Messaging permission approval, account authorization and inbound/outbound test |
 | Email | Resend API key and webhook signing secret | Verified sending domain, inbound receiving domain, SPF/DKIM/DMARC, signed inbound webhook and delivery test |
 | Voice | Retell API key and funded/approved account | Eligible phone number, inbound/outbound permissions, webhook signature test and real call test |
 
-Outbound voice now reserves 15 plan minutes atomically before requesting a Retell call and releases that reservation after the analyzed-call webhook records actual minutes. This protects concurrent starts against the reserved budget, but it is **not yet a provider-enforced maximum call duration**; before launch, configure and verify a provider-side call-duration cap and test over-limit behavior. Calls whose final analysis webhook never arrives remain reserved for investigation rather than silently freeing potentially consumed minutes.
+
 | Knowledge storage | Private S3-compatible bucket credentials, endpoint and region | Private access, encryption, lifecycle/retention, upload/download/delete test |
 | Payments (initial) | Paddle API key, client token, webhook secret and six recurring monthly/annual price IDs | Merchant approval and payout eligibility, sandbox checkout, card-required 7-day trial, renewal, cancellation, failed payment and replay tests |
 | Payments (future provider) | Stripe adapter is planned behind the same internal billing contract; no Stripe credentials or checkout are active yet | Add only after the owner's genuine legal entity and payout country are eligible, Stripe onboarding is approved, and sandbox/live webhook and lifecycle tests pass |
 | Public application | Production domain and canonical app URL | HTTPS, DNS, callback URLs, email links and domain ownership |
 | Background processing | CRON_SECRET and reliable scheduler/queue trigger | Authenticated worker invocation, retries, concurrency, alerting and recovery |
 | Operations | Owner/admin identity and support contact | MFA, recovery route, incident contact and access review |
+
+Outbound voice now reserves 15 plan minutes atomically before requesting a Retell call and releases that reservation after the analyzed-call webhook records actual minutes. This protects concurrent starts against the reserved budget, but it is **not yet a provider-enforced maximum call duration**; before launch, configure and verify a provider-side call-duration cap and test over-limit behavior. Calls whose final analysis webhook never arrives remain reserved for investigation rather than silently freeing potentially consumed minutes.
 
 Provider credentials being present is not proof that the provider has approved the account or that a real integration works. The platform must show these as separate states: **missing credentials**, **credentials present**, **external approval required**, **staging verified**, and **production verified**.
 
