@@ -175,3 +175,10 @@ Do not declare AI Workforce launch-ready until:
 - Added source-level regression assertions for workspace-bound transaction/adjustment conflicts and stale failed-transaction handling in `paddle-webhook-route.test.mjs`.
 - Commits: `849992139247eaefc3e748fbad58eef4250b1712` and `81da6bf82ce2f2639b5ca187cc14181cde71643e` (implementation); `4b705d0b9abf71a7293db29b8e78cdee43da847d` and `72bd253165acc3b7910e7cfbf80678f2aa22ee89` (tests); `47aea08e18a23b5bfe34402e3b96d1046be2cd1c` (payment-provider documentation).
 - Latest source-level checks confirm the guards and test assertions are present. No successful CI or Preview build has yet been observed for these latest commits; do not treat them as build-verified.
+
+
+## Paddle webhook side-effect gating and CI runner status (2026-12-07)
+- Successful as well as failed transaction events now update subscription payment state only when the billing transaction upsert accepted the event. The monotonic `GREATEST` timestamp remains in place, but a rejected stale or conflicting transaction cannot trigger any subscription payment side effect.
+- Added a regression assertion covering both accepted-write gates. Implementation commit: `427479c8048083cad073254700183643e5951501`; test commit: `d5dbac9c0a2c40bef4d207ff1395390452300d3a`.
+- The latest inspected GitHub Actions rerun for the preceding webhook test commit failed before runner allocation: job had `runner_id=0`, no runner name, and an empty steps array. This is an infrastructure/runner-start failure, not a reported test assertion failure. No successful CI or new Preview build has yet verified the latest commits.
+- Launch checklist table formatting was also repaired so the authentication/AI rows and the voice prerequisite note render as valid Markdown table content.
