@@ -161,7 +161,7 @@ async function processTransactionEvent(event: any, eventId: string, eventType: s
       );
     }
 
-    if (subscriptionId.startsWith("sub_") && ["completed","paid"].includes(status)) {
+    if ((transactionWrite.rowCount || 0) > 0 && subscriptionId.startsWith("sub_") && ["completed","paid"].includes(status)) {
       await client.query(
         "update public.subscriptions set last_payment_at=GREATEST(COALESCE(last_payment_at,'-infinity'::timestamptz),$1::timestamptz),updated_at=now() where workspace_id=$2 and provider='paddle' and provider_subscription_id=$3",
         [isoOrNull(data.completed_at) || occurredAt, workspaceId, subscriptionId],
