@@ -182,3 +182,11 @@ Do not declare AI Workforce launch-ready until:
 - Added a regression assertion covering both accepted-write gates. Implementation commit: `427479c8048083cad073254700183643e5951501`; test commit: `d5dbac9c0a2c40bef4d207ff1395390452300d3a`.
 - The latest inspected GitHub Actions rerun for the preceding webhook test commit failed before runner allocation: job had `runner_id=0`, no runner name, and an empty steps array. This is an infrastructure/runner-start failure, not a reported test assertion failure. No successful CI or new Preview build has yet verified the latest commits.
 - Launch checklist table formatting was also repaired so the authentication/AI rows and the voice prerequisite note render as valid Markdown table content.
+
+
+## Latest verified Preview build (2026-12-07)
+- Vercel Preview deployment `dpl_AY238KZXp9nsxfLeHXKjzj3HwTbx` completed with state `READY` for runtime commit `d5dbac9c0a2c40bef4d207ff1395390452300d3a` on `work/durable-orchestration-worker`.
+- Build logs confirm Vercel ran `npm run build`, whose package script is `npm test && next build`; the build reached `Build Completed` and `Deployment completed`. This verifies the application build and the test command for that commit, but it is not a production deployment or an external-provider end-to-end test.
+- The deployment URL is `https://ai-workforce-preview-2vlult3re-kacemmosbah8-7947s-projects.vercel.app`.
+- A later docs-only commit repaired the launch checklist formatting. Production was not deployed or changed. GitHub Actions itself continues to fail before runner allocation (empty steps and `runner_id=0`), so Vercel Preview is the successful build evidence for the runtime commit above.
+- The later documentation-only commit `5693df084b6d9e883720e66fb10b91a061c8c38c` is not part of that deployment; no runtime source changes were made after the verified runtime commit in this work segment.
