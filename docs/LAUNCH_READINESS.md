@@ -180,7 +180,7 @@ Do not declare AI Workforce launch-ready until:
 ## Paddle webhook side-effect gating and CI runner status (2026-12-07)
 - Successful as well as failed transaction events now update subscription payment state only when the billing transaction upsert accepted the event. The monotonic `GREATEST` timestamp remains in place, but a rejected stale or conflicting transaction cannot trigger any subscription payment side effect.
 - Added a regression assertion covering both accepted-write gates. Implementation commit: `427479c8048083cad073254700183643e5951501`; test commit: `d5dbac9c0a2c40bef4d207ff1395390452300d3a`.
-- The latest inspected GitHub Actions rerun for the preceding webhook test commit failed before runner allocation: job had `runner_id=0`, no runner name, and an empty steps array. This is an infrastructure/runner-start failure, not a reported test assertion failure. No successful CI or new Preview build has yet verified the latest commits.
+- The latest inspected GitHub Actions rerun for the preceding webhook test commit failed before runner allocation: job had `runner_id=0`, no runner name, and an empty steps array. This is an infrastructure/runner-start failure, not a reported test assertion failure. A separate Vercel Preview build subsequently verified runtime commit `d5dbac9c0a2c40bef4d207ff1395390452300d3a`, as recorded below.
 - Launch checklist table formatting was also repaired so the authentication/AI rows and the voice prerequisite note render as valid Markdown table content.
 
 
@@ -189,4 +189,4 @@ Do not declare AI Workforce launch-ready until:
 - Build logs confirm Vercel ran `npm run build`, whose package script is `npm test && next build`; the build reached `Build Completed` and `Deployment completed`. This verifies the application build and the test command for that commit, but it is not a production deployment or an external-provider end-to-end test.
 - The deployment URL is `https://ai-workforce-preview-2vlult3re-kacemmosbah8-7947s-projects.vercel.app`.
 - A later docs-only commit repaired the launch checklist formatting. Production was not deployed or changed. GitHub Actions itself continues to fail before runner allocation (empty steps and `runner_id=0`), so Vercel Preview is the successful build evidence for the runtime commit above.
-- The later documentation-only commit `5693df084b6d9e883720e66fb10b91a061c8c38c` is not part of that deployment; no runtime source changes were made after the verified runtime commit in this work segment.
+- The later documentation-only commits, most recently `7ed843f73be986b076289f90f46ee2931b985b9a`, are not part of that deployment; no runtime source changes were made after the verified runtime commit in this work segment.
