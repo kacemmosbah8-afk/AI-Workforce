@@ -62,6 +62,7 @@ Provider credentials being present is not proof that the provider has approved t
 
 ## 4. Payment and commercial launch gates
 
+- **Adapter status:** checkout creation and webhook signature verification now pass through `BillingProviderAdapter`; Paddle is the only enabled implementation. Subscription, transaction, and adjustment event interpretation and persistence still use the Paddle-specific webhook route. Stripe is not selectable and must not be enabled until its checkout, normalized event mapping, customer/subscription mapping, idempotency, refunds, and lifecycle tests are implemented.
 - Keep billing provider-neutral at the product boundary: normalized customers, subscriptions, invoices, transactions, adjustments, webhook idempotency and lifecycle states must not depend on Paddle-specific identifiers in customer-facing UI. Paddle remains the first integration; Stripe is a planned additional adapter, not an enabled provider.
 - When Stripe is added, use a separate Stripe customer/subscription mapping and signed webhook event ledger; never reuse Paddle IDs or secrets. Both providers must feed the same normalized entitlement and billing-history services.
 
