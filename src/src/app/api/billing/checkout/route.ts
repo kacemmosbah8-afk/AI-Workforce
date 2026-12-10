@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Choose a supported plan and billing interval." }, { status: 400, headers });
   }
 
-  const planKey = body.plan_key as PaddlePlanKey;
+  const planKey = body.plan_key as BillingPlanKey;
   const billingInterval = (body.billing_interval || "month") as BillingInterval;
   let provider;
   try {
