@@ -29,3 +29,10 @@ test("Paddle webhook signature authentication is delegated to the provider bound
   assert.match(source, /provider\.isWebhookConfigured/);
   assert.doesNotMatch(source, /verifyPaddleWebhook|getPaddleConfig/);
 });
+
+test("Paddle checkout readiness does not require webhook credentials", async () => {
+  const source = await readFile(new URL("./billing-provider.ts", import.meta.url), "utf8");
+  assert.match(source, /isCheckoutConfigured\(\)[\s\S]*?Boolean\(config\.apiKey && config\.clientToken\)/);
+  assert.match(source, /isWebhookConfigured\(\)[\s\S]*?Boolean\(getPaddleConfig\(\)\.webhookSecret\)/);
+  assert.match(source, /if \(!config\.apiKey \|\| !config\.clientToken\)/);
+});
