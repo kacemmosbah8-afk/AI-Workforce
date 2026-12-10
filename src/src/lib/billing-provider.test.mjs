@@ -39,3 +39,9 @@ test("Paddle checkout readiness does not require webhook credentials", async () 
   assert.match(source, /isWebhookConfigured\(\)[\s\S]*?Boolean\(getPaddleConfig\(\)\.webhookSecret\)/);
   assert.match(source, /if \(!config\.apiKey \|\| !config\.clientToken\)/);
 });
+
+test("checkout route depends on neutral billing contract types", async () => {
+  const source = await readFile(new URL("../app/api/billing/checkout/route.ts", import.meta.url), "utf8");
+  assert.match(source, /type BillingInterval, type BillingPlanKey/);
+  assert.doesNotMatch(source, /PaddleBillingInterval|PaddlePlanKey/);
+});
