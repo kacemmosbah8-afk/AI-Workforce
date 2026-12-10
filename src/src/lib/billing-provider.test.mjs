@@ -5,6 +5,9 @@ import { test } from "node:test";
 test("billing adapter exposes normalized checkout and webhook verification boundaries", async () => {
   const source = await readFile(new URL("./billing-provider.ts", import.meta.url), "utf8");
   assert.match(source, /export interface BillingProviderAdapter/);
+  assert.match(source, /export type BillingPlanKey = "starter" \| "pro" \| "business"/);
+  assert.match(source, /export type BillingInterval = "month" \| "year"/);
+  assert.doesNotMatch(source, /PaddlePlanKey|PaddleBillingInterval/);
   assert.match(source, /createCheckout\(request: BillingCheckoutRequest\)/);
   assert.match(source, /verifyWebhook\(rawBody: string, signature: string\)/);
   assert.match(source, /isCheckoutConfigured\(\)/);
