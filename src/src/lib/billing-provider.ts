@@ -45,14 +45,14 @@ function createPaddleAdapter(): BillingProviderAdapter {
     name: "paddle",
     isCheckoutConfigured() {
       const config = getPaddleConfig();
-      return Boolean(config.apiKey && config.clientToken && config.webhookSecret);
+      return Boolean(config.apiKey && config.clientToken);
     },
     isWebhookConfigured() {
       return Boolean(getPaddleConfig().webhookSecret);
     },
     async createCheckout(request) {
       const config = getPaddleConfig();
-      if (!config.apiKey || !config.clientToken || !config.webhookSecret) {
+      if (!config.apiKey || !config.clientToken) {
         throw new Error("Paddle checkout is not configured.");
       }
       const priceId = getPaddlePriceId(request.planKey, request.billingInterval);
