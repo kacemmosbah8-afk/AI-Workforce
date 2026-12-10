@@ -1,11 +1,10 @@
 import { tenant } from "@/lib/tenant";
-import { getBillingProvider } from "@/lib/billing-provider";
-import type { PaddleBillingInterval, PaddlePlanKey } from "@/lib/paddle";
+import { getBillingProvider, type BillingInterval, type BillingPlanKey } from "@/lib/billing-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
-const allowedPlans = new Set<PaddlePlanKey>(["starter", "pro", "business"]);
+const allowedPlans = new Set<BillingPlanKey>(["starter", "pro", "business"]);
 
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -32,13 +31,13 @@ export async function POST(request: Request) {
   }
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some((key) => !["plan_key", "billing_interval"].includes(key)) ||
-      typeof body.plan_key !== "string" || !allowedPlans.has(body.plan_key as PaddlePlanKey) ||
+      typeof body.plan_key !== "string" || !allowedPlans.has(body.plan_key as BillingPlanKey) ||
       (body.billing_interval !== undefined && !["month", "year"].includes(body.billing_interval))) {
     return Response.json({ error: "Choose a supported plan and billing interval." }, { status: 400, headers });
   }
 
   const planKey = body.plan_key as PaddlePlanKey;
-  const billingInterval = (body.billing_interval || "month") as PaddleBillingInterval;
+  const billingInterval = (body.billing_interval || "month") as BillingInterval;
   let provider;
   try {
     provider = getBillingProvider();
