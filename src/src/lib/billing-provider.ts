@@ -5,8 +5,6 @@ import {
   getPaddlePriceId,
   isCardRequiredFreeTrialPrice,
   verifyPaddleWebhook,
-  type PaddleBillingInterval,
-  type PaddlePlanKey,
 } from "@/lib/paddle";
 
 /**
@@ -16,10 +14,12 @@ import {
  * provider must implement those semantics before it can be enabled.
  */
 export type BillingProviderName = "paddle";
+export type BillingPlanKey = "starter" | "pro" | "business";
+export type BillingInterval = "month" | "year";
 
 export type BillingCheckoutRequest = {
-  planKey: PaddlePlanKey;
-  billingInterval: PaddleBillingInterval;
+  planKey: BillingPlanKey;
+  billingInterval: BillingInterval;
   workspaceId: string;
   ownerUserId: string;
 };
