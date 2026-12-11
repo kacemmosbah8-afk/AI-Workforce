@@ -10,7 +10,7 @@ test("billing adapter exposes normalized checkout and webhook verification bound
   assert.doesNotMatch(source, /PaddlePlanKey|PaddleBillingInterval/);
   assert.match(source, /createCheckout\(request: BillingCheckoutRequest\)/);
   assert.match(source, /verifyWebhook\(rawBody: string, signature: string\)/);
-  assert.match(source, /isCheckoutConfigured\(request: Pick<BillingCheckoutRequest, "planKey" \|\| "billingInterval">\)/);
+  assert.match(source, /isCheckoutConfigured\\(request: Pick<BillingCheckoutRequest, "planKey" \\| "billingInterval">\\)/);
   assert.match(source, /isWebhookConfigured\(\)/);
   assert.match(source, /configured !== "paddle"/);
   assert.match(source, /Stripe is deliberately not enabled/);
