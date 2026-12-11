@@ -120,8 +120,9 @@ test("event workflow migration enqueues inserts and claims events once across wo
     workerA = await pool.connect();
     workerB = await pool.connect();
     await workerA.query("BEGIN");
-    await workerA.query("SET ROLE aiw_app");
-    await workerB.query("SET ROLE aiw_app");
+    await workerA.query("SET LOCAL ROLE aiw_app");
+    await workerB.query("BEGIN");
+    await workerB.query("SET LOCAL ROLE aiw_app");
     const first = await workerA.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
     assert.equal(first.rows.length, 7);
     const concurrent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
@@ -129,9 +130,7 @@ test("event workflow migration enqueues inserts and claims events once across wo
     await workerA.query("COMMIT");
     const subsequent = await workerB.query("SELECT event_id FROM public.claim_due_workflow_events(10)");
     assert.equal(subsequent.rows.length, 7);
-
-    // Restore the setup role before inserting and verifying immutable run rows.
-    await setup.query("RESET ROLE");
+    await workerB.query("COMMIT");
     const eventId = queued.rows[0].id;
     await setup.query(
       "INSERT INTO public.workflow_runs(workspace_id,workflow_id,event_id,status) VALUES($1,$2,$3,'completed')",
