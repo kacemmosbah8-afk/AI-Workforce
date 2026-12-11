@@ -36,16 +36,17 @@ export interface BillingProviderAdapter {
   readonly name: BillingProviderName;
   createCheckout(request: BillingCheckoutRequest): Promise<BillingCheckoutResult>;
   verifyWebhook(rawBody: string, signature: string): boolean;
-  isCheckoutConfigured(): boolean;
+  isCheckoutConfigured(request: Pick<BillingCheckoutRequest, "planKey" | "billingInterval">): boolean;
   isWebhookConfigured(): boolean;
 }
 
 function createPaddleAdapter(): BillingProviderAdapter {
   return {
     name: "paddle",
-    isCheckoutConfigured() {
+    isCheckoutConfigured(request) {
       const config = getPaddleConfig();
-      return Boolean(config.apiKey && config.clientToken);
+      const priceId = getPaddlePriceId(request.planKey, request.billingInterval);
+      return Boolean(config.apiKey && config.clientToken && priceId);
     },
     isWebhookConfigured() {
       return Boolean(getPaddleConfig().webhookSecret);
