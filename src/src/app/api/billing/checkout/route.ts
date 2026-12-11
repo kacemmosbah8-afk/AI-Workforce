@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   let provider;
   try {
     provider = getBillingProvider();
-    if (!provider.isCheckoutConfigured()) {
+    if (!provider.isCheckoutConfigured({ planKey, billingInterval })) {
       return Response.json({ error: "Paid checkout is not configured for this plan and billing interval yet." }, { status: 503, headers });
     }
   } catch {
