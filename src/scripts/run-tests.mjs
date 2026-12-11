@@ -34,6 +34,9 @@ try {
     if (pool && file.endsWith("-migration.test.mjs")) {
       const client = await pool.connect();
       try {
+        // A pooled backend can be reused after a test's worker connections.
+        // Reassert the dedicated owner role before each destructive schema reset.
+        await client.query("SET ROLE aiw_preview");
         await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;");
       } finally {
         client.release();
