@@ -77,8 +77,9 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     workerA = await pool.connect();
     workerB = await pool.connect();
     await workerA.query("BEGIN");
-    await workerA.query("SET ROLE aiw_app");
-    await workerB.query("SET ROLE aiw_app");
+    await workerA.query("SET LOCAL ROLE aiw_app");
+    await workerB.query("BEGIN");
+    await workerB.query("SET LOCAL ROLE aiw_app");
     const first = await workerA.query("SELECT public.run_due_reports() AS processed");
     assert.equal(first.rows[0].processed, 1);
 
@@ -88,9 +89,6 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     assert.equal(concurrent.rows[0].processed, 0);
     await workerA.query("COMMIT");
 
-    // Reset any inherited session role before the test harness verifies rows.
-    // This keeps the assertion independent of role state on pooled connections.
-    await setup.query("RESET ROLE");
     const runs = await setup.query(
       "SELECT count(*)::int AS count FROM public.report_runs WHERE schedule_id=$1",
       [scheduleId],
@@ -99,6 +97,7 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
 
     const subsequent = await workerB.query("SELECT public.run_due_reports() AS processed");
     assert.equal(subsequent.rows[0].processed, 0);
+    await workerB.query("COMMIT");
 
     const privileges = await setup.query(`
       SELECT NOT EXISTS (
