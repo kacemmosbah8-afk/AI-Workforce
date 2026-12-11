@@ -10,6 +10,7 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
 }, async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 5000 });
   const setup = await pool.connect();
+  await setup.query("SET ROLE aiw_preview");
   let workerA;
   let workerB;
   try {
