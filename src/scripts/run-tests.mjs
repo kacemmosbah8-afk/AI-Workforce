@@ -14,6 +14,8 @@ if (databaseUrl) {
   pool = new Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 8000 });
   const client = await pool.connect();
   try {
+    // Normalize a pooled backend that may retain a prior SET ROLE state.
+    await client.query("SET ROLE aiw_preview");
     const identity = await client.query("select current_database() as database_name,current_user as role_name");
     const row = identity.rows[0];
     if (row.database_name !== "aiw_migration_test" || row.role_name !== "aiw_preview") {
