@@ -88,6 +88,9 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     assert.equal(concurrent.rows[0].processed, 0);
     await workerA.query("COMMIT");
 
+    // Reset any inherited session role before the test harness verifies rows.
+    // This keeps the assertion independent of role state on pooled connections.
+    await setup.query("RESET ROLE");
     const runs = await setup.query(
       "SELECT count(*)::int AS count FROM public.report_runs WHERE schedule_id=$1",
       [scheduleId],
