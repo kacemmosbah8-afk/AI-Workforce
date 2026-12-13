@@ -1,6 +1,7 @@
 import { tenant } from "@/lib/tenant";
 import { createOrder, OrderValidationError } from "@/lib/order-create";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -45,9 +46,9 @@ export async function POST(request: Request) {
 
   try {
     const order = await tenant((client: any, workspaceId: string) => createOrder(client, workspaceId, body));
-    return order === null
-      ? Response.json({ error: "Unauthorized" }, { status: 401, headers })
-      : Response.json({ order }, { status: 201, headers });
+    if (order === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+    wakeWorkflowEventWorker();
+    return Response.json({ order }, { status: 201, headers });
   } catch (error) {
     if (error instanceof OrderValidationError) {
       return Response.json({ error: error.message }, { status: 400, headers });
