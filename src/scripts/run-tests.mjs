@@ -1,13 +1,40 @@
 import { readdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 
 const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
-const testDirectory = "src/lib";
-const testFiles = readdirSync(testDirectory)
-  .filter((file) => file.endsWith(".test.mjs"))
-  .sort()
-  .filter((file) => process.argv.includes("--migrations-only") ? file.endsWith("-migration.test.mjs") : true);
+// Resolve from this script, not process.cwd(), so Vercel/CI root-directory
+// differences cannot silently point discovery at a different folder.
+const testDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../src/lib");
+const allTestFiles = readdirSync(testDirectory, { withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".test.mjs"))
+  .map((entry) => entry.name)
+  .sort();
+
+const requiredMigrationTests = [
+  "agent-orchestration-jobs-migration.test.mjs",
+  "report-scheduler-migration.test.mjs",
+  "workflow-events-migration.test.mjs",
+  "workflow-scheduler-migration.test.mjs",
+];
+const missingMigrationTests = requiredMigrationTests.filter((file) => !allTestFiles.includes(file));
+if (missingMigrationTests.length > 0) {
+  throw new Error(
+    "Test discovery is incomplete. Missing required migration tests: " +
+    missingMigrationTests.join(", ") +
+    ". Resolved test directory: " + testDirectory,
+  );
+}
+
+const migrationsOnly = process.argv.includes("--migrations-only");
+const testFiles = allTestFiles.filter((file) =>
+  migrationsOnly ? file.endsWith("-migration.test.mjs") : true
+);
+process.stdout.write(
+  `Discovered ${allTestFiles.length} test files (${testFiles.length} selected); directory: ${testDirectory}\\n`,
+);
 
 let pool;
 if (databaseUrl) {
@@ -42,9 +69,9 @@ try {
         client.release();
       }
     }
-    process.stdout.write("\n=== " + file + " ===\n");
+    process.stdout.write("\\n=== " + file + " ===\\n");
     const result = spawnSync(process.execPath, [
-      "--experimental-strip-types", "--test", "--test-concurrency=1", testDirectory + "/" + file,
+      "--experimental-strip-types", "--test", "--test-concurrency=1", resolve(testDirectory, file),
     ], { stdio: "inherit", env: process.env });
     if (result.error) throw result.error;
     if (result.status !== 0) process.exit(result.status || 1);
