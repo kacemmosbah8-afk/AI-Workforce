@@ -23,6 +23,11 @@ jobs:
           POSTGRES_DB: aiw_migration_test
         ports:
           - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aiw_migration_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,6 +41,34 @@ jobs:
       - name: Run safe sandbox contract tests
         working-directory: src
         run: npm test
+      - name: Prepare isolated PostgreSQL migration-test roles
+        working-directory: src
+        env:
+          MIGRATION_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/aiw_migration_test
+        run: |
+          node --input-type=module <<'NODE'
+          import { Client } from "pg";
+          const client = new Client({ connectionString: process.env.MIGRATION_TEST_DATABASE_URL });
+          await client.connect();
+          try {
+            await client.query(`
+              DO $$
+              BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiw_preview') THEN
+                  CREATE ROLE aiw_preview NOLOGIN;
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aiw_app') THEN
+                  CREATE ROLE aiw_app NOLOGIN;
+                END IF;
+              END
+              $$;
+            `);
+            await client.query("GRANT aiw_app TO aiw_preview WITH ADMIN OPTION");
+            await client.query("ALTER SCHEMA public OWNER TO aiw_preview");
+          } finally {
+            await client.end();
+          }
+          NODE
       - name: Run PostgreSQL migration security tests
         working-directory: src
         env:
