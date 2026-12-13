@@ -12,6 +12,8 @@ test("workflow event dispatch is authenticated, bounded, and safe to call after 
   assert.match(helper, /AbortSignal\.timeout\(50_000\)/);
   assert.match(helper, /api\/cron\/workflow-events/);
   assert.match(helper, /VERCEL_URL/);
+  assert.match(helper, /const base = vercelHost \? `https:\/\/\$\{vercelHost\}` : configuredBase/);
+  assert.ok(helper.indexOf("const vercelHost") < helper.indexOf("const base = vercelHost"));
   assert.match(helper, /export function wakeWorkflowEventWorker\(\)/);
   assert.match(helper, /after\(async \(\) =>/);
 });
