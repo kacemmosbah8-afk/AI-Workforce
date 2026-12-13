@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -42,5 +43,6 @@ export async function PATCH(request: Request, { params }: Context) {
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if (!result) return Response.json({ error: "Appointment not found." }, { status: 404, headers });
+  wakeWorkflowEventWorker();
   return Response.json({ appointment: result }, { headers });
 }
