@@ -1,4 +1,5 @@
 import { tenant } from "@/lib/tenant";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -87,5 +88,6 @@ export async function POST(request: Request) {
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("forbidden" in result) return Response.json({ error: "Only workspace owners, admins and managers can create products." }, { status: 403, headers });
+  wakeWorkflowEventWorker();
   return Response.json(result, { status: 201, headers });
 }
