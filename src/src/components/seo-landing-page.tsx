@@ -10,6 +10,17 @@ type SeoLandingPageProps = {
 };
 
 export default function SeoLandingPage({ eyebrow, title, intro, benefits, useCases, faqs }: SeoLandingPageProps) {
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+    })),
+  };
+  const faqJson = JSON.stringify(faqSchema).replace(/</g, "\\u003c");
+
   return (
     <main className="marketing-page">
       <nav className="marketing-nav" aria-label="Main navigation">
@@ -35,7 +46,8 @@ export default function SeoLandingPage({ eyebrow, title, intro, benefits, useCas
         <h2>Frequently asked questions</h2>
         {faqs.map((faq) => <article key={faq.question}><h3>{faq.question}</h3><p>{faq.answer}</p></article>)}
       </section>
-      <footer className="seo-footer"><Link className="brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></Link><div><Link href="/ai-employee-platform">AI employee platform</Link><Link href="/ai-customer-service">AI customer service</Link><Link href="/ai-ecommerce">AI for ecommerce</Link><Link href="/ai-sales-automation">AI sales automation</Link><Link href="/ai-phone-agent">AI phone agents</Link><Link href="/resources">Guides & resources</Link></div><small>AI Workforce helps teams coordinate AI-assisted business workflows while keeping people in control.</small></footer>
+      <footer className="seo-footer"><Link className="brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></Link><div><Link href="/ai-employee-platform">AI employee platform</Link><Link href="/ai-customer-service">AI customer service</Link><Link href="/ai-receptionist">AI receptionist</Link><Link href="/ai-appointment-booking">AI appointment booking</Link><Link href="/whatsapp-ai">WhatsApp AI</Link><Link href="/ai-ecommerce">AI for ecommerce</Link><Link href="/ai-sales-automation">AI sales automation</Link><Link href="/ai-phone-agent">AI phone agents</Link><Link href="/resources">Guides & resources</Link></div><small>AI Workforce helps teams coordinate AI-assisted business workflows while keeping people in control.</small></footer>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJson }} />
     </main>
   );
 }
