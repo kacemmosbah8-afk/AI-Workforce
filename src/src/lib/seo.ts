@@ -19,19 +19,32 @@ export function pageMetadata(input: {
   keywords: string[];
 }): Metadata {
   const siteUrl = getPublicSiteUrl();
+  const canonical = siteUrl ? new URL(input.path, siteUrl).toString() : undefined;
+  const verification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
   return {
     title: input.title,
     description: input.description,
     keywords: input.keywords,
-    ...(siteUrl ? { alternates: { canonical: new URL(input.path, siteUrl).toString() } } : {}),
+    ...(canonical ? { alternates: { canonical } } : {}),
+    ...(verification ? { verification: { google: verification } } : {}),
     openGraph: {
       type: "website",
       title: input.title,
       description: input.description,
-      ...(siteUrl ? { url: new URL(input.path, siteUrl).toString() } : {}),
+      ...(canonical ? { url: canonical } : {}),
       siteName: "AI Workforce",
     },
-    robots: { index: true, follow: true },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
     twitter: {
       card: "summary_large_image",
       title: input.title,
