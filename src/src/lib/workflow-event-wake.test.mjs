@@ -4,15 +4,16 @@ import { readFile } from "node:fs/promises";
 
 const source = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("workflow event wake-up is authenticated, deferred, and bounded", async () => {
+test("workflow event dispatch is authenticated, bounded, and safe to call after commit", async () => {
   const helper = await source("./workflow-event-wake.ts");
-  assert.match(helper, /import \{ after \} from "next\/server"/);
-  assert.match(helper, /after\(async \(\) =>/);
+  assert.match(helper, /export async function dispatchWorkflowEventWorker\(\)/);
   assert.match(helper, /Authorization: "Bearer " \+ secret/);
   assert.match(helper, /cache: "no-store"/);
   assert.match(helper, /AbortSignal\.timeout\(50_000\)/);
   assert.match(helper, /api\/cron\/workflow-events/);
   assert.match(helper, /VERCEL_URL/);
+  assert.match(helper, /export function wakeWorkflowEventWorker\(\)/);
+  assert.match(helper, /after\(async \(\) =>/);
 });
 
 test("business mutations wake the event worker after tenant transactions return", async () => {
@@ -33,4 +34,14 @@ test("business mutations wake the event worker after tenant transactions return"
     assert.match(code, /import \{ wakeWorkflowEventWorker \} from "@\/lib\/workflow-event-wake"/, route);
     assert.match(code, /wakeWorkflowEventWorker\(\)/, route);
   }
+});
+
+test("WhatsApp and scheduled orchestration wakes dispatch downstream workflow events after agent completion", async () => {
+  const webhook = await source("./../app/api/webhooks/whatsapp/route.ts");
+  assert.match(webhook, /import \{ dispatchWorkflowEventWorker \} from "@\/lib\/workflow-event-wake"/);
+  assert.match(webhook, /summary\.completed > 0\) await dispatchWorkflowEventWorker\(\)/);
+
+  const cron = await source("./../app/api/cron/agent-orchestration/route.ts");
+  assert.match(cron, /import \{ dispatchWorkflowEventWorker \} from "@\/lib\/workflow-event-wake"/);
+  assert.match(cron, /summary\.completed > 0\) await dispatchWorkflowEventWorker\(\)/);
 });
