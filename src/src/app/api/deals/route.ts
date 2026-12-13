@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -90,5 +91,6 @@ export async function POST(request: Request) {
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if (result.kind === "missing_contact") return Response.json({ error: "Choose a contact in this workspace." }, { status: 422, headers });
   if (result.kind === "invalid_owner") return Response.json({ error: "The selected owner is not an active workspace member." }, { status: 422, headers });
+  wakeWorkflowEventWorker();
   return Response.json({ deal: result.deal }, { status: 201, headers });
 }
