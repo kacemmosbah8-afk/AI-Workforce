@@ -6,9 +6,12 @@ import { after } from "next/server";
  */
 export async function dispatchWorkflowEventWorker() {
   const secret = process.env.CRON_SECRET;
-  const configuredBase = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL;
+  // Always prefer this deployment's own host. A shared APP_URL can point a
+  // Preview worker at Production (or vice versa), splitting writes and reads
+  // across different databases/environments.
   const vercelHost = process.env.VERCEL_URL;
-  const base = configuredBase || (vercelHost ? `https://${vercelHost}` : null);
+  const configuredBase = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL;
+  const base = vercelHost ? `https://${vercelHost}` : configuredBase;
   if (!secret || !base) return false;
 
   let endpoint: URL;
