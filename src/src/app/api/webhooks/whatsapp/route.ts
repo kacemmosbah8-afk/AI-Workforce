@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { pool } from "@/lib/db";
 import { processDueWhatsAppWebhookEvents } from "@/lib/whatsapp-webhook-retries";
 import { processAgentOrchestrationJobs } from "@/lib/agent-orchestration-worker";
+import { dispatchWorkflowEventWorker } from "@/lib/workflow-event-wake";
 import { ingestInstagramMessage } from "@/lib/instagram-inbound";
 
 export const runtime = "nodejs";
@@ -14,7 +15,10 @@ function wakeOrchestrationWorker() {
   // This avoids a self-HTTP call (and deployment-protection/SSO interference).
   after(async () => {
     try {
-      await processAgentOrchestrationJobs(1);
+      const summary = await processAgentOrchestrationJobs(1);
+      // AI tool calls can create workflow events inside the orchestration transaction.
+      // Wake the event worker only after that transaction has committed.
+      if (summary.completed > 0) await dispatchWorkflowEventWorker();
     } catch {
       // Never turn a successfully persisted webhook into a Meta retry because
       // a background worker wake-up failed; the durable queue remains recoverable.
