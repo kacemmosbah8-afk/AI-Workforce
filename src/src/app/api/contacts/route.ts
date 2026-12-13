@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { tenant } from "@/lib/tenant";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -65,5 +66,6 @@ export async function POST(request: Request) {
   });
 
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+  if (!result.duplicate) wakeWorkflowEventWorker();
   return Response.json(result, { status: result.duplicate ? 200 : 201, headers });
 }
