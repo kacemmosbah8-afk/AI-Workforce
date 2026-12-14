@@ -7,9 +7,9 @@ const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
 test("WhatsApp webhook completion migration fences expired worker tokens", async () => {
   const migration = await readFile(new URL("../../migrations/20261232_whatsapp_webhook_lease_fencing.sql", import.meta.url), "utf8");
-  assert.match(migration, /processing_token\s*=\s*p_processing_token/);
-  assert.match(migration, /processing_started_at\s*>\s*clock_timestamp\\(\\)-interval/);
-  assert.match(migration, /processing_token=gen_random_uuid\\(\\)/);
+  assert.ok(migration.includes("processing_token=p_processing_token"));
+  assert.ok(migration.includes("processing_started_at > clock_timestamp()-interval '5 minutes'"));
+  assert.ok(migration.includes("processing_token=gen_random_uuid()"));
 });
 
 test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery and account reconciliation", {
