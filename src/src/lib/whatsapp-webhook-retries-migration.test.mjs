@@ -7,8 +7,8 @@ const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
 test("WhatsApp webhook completion migration fences expired worker tokens", async () => {
   const migration = await readFile(new URL("../../migrations/20261232_whatsapp_webhook_lease_fencing.sql", import.meta.url), "utf8");
-  assert.match(migration, /processing_token\\s*=\\s*p_processing_token/);
-  assert.match(migration, /processing_started_at\\s*>\\s*clock_timestamp\\(\\)-interval/);
+  assert.match(migration, /processing_token\s*=\s*p_processing_token/);
+  assert.match(migration, /processing_started_at\s*>\s*clock_timestamp\\(\\)-interval/);
   assert.match(migration, /processing_token=gen_random_uuid\\(\\)/);
 });
 
@@ -122,6 +122,31 @@ test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery 
     assert.ok(state.rows[0].processed_at);
     assert.equal(state.rows[0].processing_started_at, null);
     assert.equal(state.rows[0].last_error, null);
+
+    const staleId = await insertEvent("wamid-stale-worker");
+    const staleClaim = await client.query("SELECT * FROM public.claim_whatsapp_webhook_events(1,$1)", ["wamid-stale-worker"]);
+    const staleToken = staleClaim.rows[0].processing_token;
+    await client.query("UPDATE public.webhook_events SET processing_started_at=now()-interval '6 minutes' WHERE id=$1", [staleId]);
+    const expiredFinish = await client.query(
+      "SELECT public.finish_whatsapp_webhook_event($1,$2,'processed',NULL) AS finished",
+      [staleId, staleToken],
+    );
+    assert.equal(expiredFinish.rows[0].finished, false, "an expired worker cannot finish even before another claim");
+    await client.query("SELECT * FROM public.claim_whatsapp_webhook_events(1,$1)", ["wamid-stale-worker"]);
+    await client.query("UPDATE public.webhook_events SET next_attempt_at=now() WHERE id=$1", [staleId]);
+    const reclaimed = await client.query("SELECT * FROM public.claim_whatsapp_webhook_events(1,$1)", ["wamid-stale-worker"]);
+    const newToken = reclaimed.rows[0].processing_token;
+    assert.notEqual(newToken, staleToken);
+    const staleWorkerFinish = await client.query(
+      "SELECT public.finish_whatsapp_webhook_event($1,$2,'processed',NULL) AS finished",
+      [staleId, staleToken],
+    );
+    assert.equal(staleWorkerFinish.rows[0].finished, false, "the old token cannot finish after reclaim");
+    const newWorkerFinish = await client.query(
+      "SELECT public.finish_whatsapp_webhook_event($1,$2,'processed',NULL) AS finished",
+      [staleId, newToken],
+    );
+    assert.equal(newWorkerFinish.rows[0].finished, true);
 
     const deadLetterId = await insertEvent("wamid-final-attempt", "received", 4);
     const finalClaim = await client.query("SELECT * FROM public.claim_whatsapp_webhook_events(1,$1)", ["wamid-final-attempt"]);
