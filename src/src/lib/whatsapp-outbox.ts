@@ -32,6 +32,7 @@ async function recordFailure(
       `update public.whatsapp_outbox
           set status=$4,processing_started_at=null,processing_token=null,last_error_code=$5,updated_at=now()
         where workspace_id=$1 and id=$2 and status='processing' and processing_token=$3
+          and processing_started_at >= clock_timestamp()-interval '5 minutes'
         returning message_id`,
       [item.workspace_id, item.outbox_id, item.processing_token, status, code],
     );
@@ -83,6 +84,7 @@ async function recordRetry(
             last_error_code=$4,
             updated_at=now()
       where workspace_id=$1 and id=$2 and status='processing' and processing_token=$3
+        and processing_started_at >= clock_timestamp()-interval '5 minutes'
       returning status`,
     [item.workspace_id, item.outbox_id, item.processing_token, code],
   );
@@ -100,6 +102,7 @@ async function recordSuccess(client: any, item: ClaimedMessage, providerMessageI
           set status='sent',provider_message_id=$4,processing_started_at=null,
               processing_token=null,last_error_code=null,updated_at=now()
         where workspace_id=$1 and id=$2 and status='processing' and processing_token=$3
+          and processing_started_at >= clock_timestamp()-interval '5 minutes'
         returning message_id`,
       [item.workspace_id, item.outbox_id, item.processing_token, providerMessageId],
     );
