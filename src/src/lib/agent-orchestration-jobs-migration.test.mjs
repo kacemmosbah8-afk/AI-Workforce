@@ -123,6 +123,16 @@ test("durable orchestration jobs enforce tenant scope, leases, cancellation and 
       "UPDATE public.agent_orchestration_jobs SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
       [reclaimedJobId],
     );
+    const expiredHeartbeat = await client.query(
+      "SELECT public.heartbeat_agent_orchestration_job($1,$2,60) AS status",
+      [reclaimedJobId, staleToken],
+    );
+    assert.equal(expiredHeartbeat.rows[0].status, "lease_lost");
+    const expiredFinish = await client.query(
+      "SELECT public.finish_agent_orchestration_job($1,$2,'completed','[]'::jsonb,NULL) AS status",
+      [reclaimedJobId, staleToken],
+    );
+    assert.equal(expiredFinish.rows[0].status, "lease_lost");
     const secondLease = await client.query(
       "SELECT * FROM public.claim_agent_orchestration_jobs($1,1,15)",
       [workerId],
