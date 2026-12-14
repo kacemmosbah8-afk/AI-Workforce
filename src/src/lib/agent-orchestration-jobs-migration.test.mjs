@@ -5,6 +5,17 @@ import { Pool } from "pg";
 
 const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
+test("orchestration lease heartbeat and completion reject expired tokens", async () => {
+  const migration = await readFile(
+    new URL("../../migrations/20261225_agent_orchestration_jobs.sql", import.meta.url),
+    "utf8",
+  );
+  const heartbeat = migration.match(/CREATE OR REPLACE FUNCTION public\.heartbeat_agent_orchestration_job[\s\S]*?\$\$;/)?.[0] || "";
+  const finish = migration.match(/CREATE OR REPLACE FUNCTION public\.finish_agent_orchestration_job[\s\S]*?\$\$;/)?.[0] || "";
+  assert.match(heartbeat, /lease_expires_at\s*>\s*clock_timestamp\(\)/);
+  assert.match(finish, /lease_expires_at\s*>\s*clock_timestamp\(\)/);
+});
+
 test("durable orchestration jobs enforce tenant scope, leases, cancellation and terminal immutability", {
   skip: !databaseUrl,
 }, async () => {
