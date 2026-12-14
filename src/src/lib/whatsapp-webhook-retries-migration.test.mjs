@@ -5,6 +5,13 @@ import { Pool } from "pg";
 
 const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
+test("WhatsApp webhook completion migration fences expired worker tokens", async () => {
+  const migration = await readFile(new URL("../../migrations/20261232_whatsapp_webhook_lease_fencing.sql", import.meta.url), "utf8");
+  assert.match(migration, /processing_token\\s*=\\s*p_processing_token/);
+  assert.match(migration, /processing_started_at\\s*>\\s*clock_timestamp\\(\\)-interval/);
+  assert.match(migration, /processing_token=gen_random_uuid\\(\\)/);
+});
+
 test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery and account reconciliation", {
   skip: !databaseUrl,
 }, async () => {
@@ -65,6 +72,8 @@ test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery 
     await client.query(retryMigration);
     const workerMigration = await readFile(new URL("../../migrations/20261205_whatsapp_webhook_retry_worker.sql", import.meta.url), "utf8");
     await client.query(workerMigration);
+    const leaseMigration = await readFile(new URL("../../migrations/20261232_whatsapp_webhook_lease_fencing.sql", import.meta.url), "utf8");
+    await client.query(leaseMigration);
 
     const workspaceId = "10000000-0000-4000-8000-000000000001";
     const insertEvent = async (externalId, status = "received", attemptCount = 0, startedAt = null) => {
@@ -83,10 +92,12 @@ test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery 
     assert.equal(claimed.rows.length, 1);
     assert.equal(claimed.rows[0].event_id, retryId);
     assert.equal(claimed.rows[0].attempt_count, 1);
+    const firstToken = claimed.rows[0].processing_token;
+    assert.ok(firstToken);
 
     const failed = await client.query(
-      "SELECT public.finish_whatsapp_webhook_event($1,'failed','temporary provider/database failure') AS finished",
-      [retryId],
+      "SELECT public.finish_whatsapp_webhook_event($1,$2,'failed','temporary provider/database failure') AS finished",
+      [retryId, firstToken],
     );
     assert.equal(failed.rows[0].finished, true);
     let state = await client.query("SELECT status,attempt_count,next_attempt_at,last_error FROM public.webhook_events WHERE id=$1", [retryId]);
@@ -99,9 +110,11 @@ test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery 
     claimed = await client.query("SELECT * FROM public.claim_whatsapp_webhook_events(5,$1)", ["wamid-retry"]);
     assert.equal(claimed.rows.length, 1);
     assert.equal(claimed.rows[0].attempt_count, 2);
+    const secondToken = claimed.rows[0].processing_token;
+    assert.notEqual(secondToken, firstToken);
     const processed = await client.query(
-      "SELECT public.finish_whatsapp_webhook_event($1,'processed',NULL) AS finished",
-      [retryId],
+      "SELECT public.finish_whatsapp_webhook_event($1,$2,'processed',NULL) AS finished",
+      [retryId, secondToken],
     );
     assert.equal(processed.rows[0].finished, true);
     state = await client.query("SELECT status,processed_at,processing_started_at,last_error FROM public.webhook_events WHERE id=$1", [retryId]);
@@ -110,10 +123,12 @@ test("WhatsApp webhook retry migrations enforce bounded retries, lease recovery 
     assert.equal(state.rows[0].processing_started_at, null);
     assert.equal(state.rows[0].last_error, null);
 
-    const deadLetterId = await insertEvent("wamid-final-attempt", "processing", 5, new Date(Date.now() - 60_000));
+    const deadLetterId = await insertEvent("wamid-final-attempt", "received", 4);
+    const finalClaim = await client.query("SELECT * FROM public.claim_whatsapp_webhook_events(1,$1)", ["wamid-final-attempt"]);
+    assert.equal(finalClaim.rows[0].attempt_count, 5);
     const exhausted = await client.query(
-      "SELECT public.finish_whatsapp_webhook_event($1,'failed','last attempt failed') AS finished",
-      [deadLetterId],
+      "SELECT public.finish_whatsapp_webhook_event($1,$2,'failed','last attempt failed') AS finished",
+      [deadLetterId, finalClaim.rows[0].processing_token],
     );
     assert.equal(exhausted.rows[0].finished, true);
     state = await client.query("SELECT status FROM public.webhook_events WHERE id=$1", [deadLetterId]);
