@@ -75,21 +75,48 @@ async function recordRetry(
   item: ClaimedMessage,
   code: string,
 ): Promise<"queued" | "dead_letter" | "lease_lost"> {
-  const updated = await client.query(
-    `update public.whatsapp_outbox
-        set status=case when attempt_count>=5 then 'dead_letter' else 'queued' end,
-            processing_started_at=null,
-            processing_token=null,
-            next_attempt_at=now()+make_interval(mins => least(30,power(2,attempt_count)::int)),
-            last_error_code=$4,
-            updated_at=now()
-      where workspace_id=$1 and id=$2 and status='processing' and processing_token=$3
-        and processing_started_at >= clock_timestamp()-interval '5 minutes'
-      returning status`,
-    [item.workspace_id, item.outbox_id, item.processing_token, code],
-  );
-  if (!updated.rowCount) return "lease_lost";
-  return updated.rows[0]?.status === "dead_letter" ? "dead_letter" : "queued";
+  await client.query("begin");
+  try {
+    const updated = await client.query(
+      `update public.whatsapp_outbox
+          set status=case when attempt_count>=5 then 'dead_letter' else 'queued' end,
+              processing_started_at=null,processing_token=null,
+              next_attempt_at=now()+make_interval(mins => least(30,power(2,attempt_count)::int)),
+              last_error_code=$4,updated_at=now()
+        where workspace_id=$1 and id=$2 and status='processing' and processing_token=$3
+          and processing_started_at >= clock_timestamp()-interval '5 minutes'
+        returning status`,
+      [item.workspace_id, item.outbox_id, item.processing_token, code],
+    );
+    if (!updated.rowCount) {
+      await client.query("rollback");
+      return "lease_lost";
+    }
+    const status = updated.rows[0]?.status === "dead_letter" ? "dead_letter" : "queued";
+    if (status === "dead_letter") {
+      await client.query(
+        `update public.messages set status='failed',
+          metadata=metadata || jsonb_build_object('delivery_state','failed','delivery_error_code','retry_limit_reached')
+          where workspace_id=$1 and id=$2 and status='queued'`,
+        [item.workspace_id, item.message_id],
+      );
+      await client.query(
+        "update public.conversations set status='handed_off',updated_at=now() where workspace_id=$1 and id=$2 and status in ('open','pending')",
+        [item.workspace_id, item.conversation_id],
+      );
+      await client.query(
+        `insert into public.handoffs(workspace_id,conversation_id,reason,status)
+         select $1,$2,'Outbound channel delivery exhausted its retry limit; human response required','open'
+         where not exists (select 1 from public.handoffs where workspace_id=$1 and conversation_id=$2 and status in ('open','accepted'))`,
+        [item.workspace_id, item.conversation_id],
+      );
+    }
+    await client.query("commit");
+    return status;
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  }
 }
 
 async function recordSuccess(client: any, item: ClaimedMessage, providerMessageId: string) {
@@ -180,12 +207,8 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
 
       if (delivery?.retryable) {
         const retryStatus = await recordRetry(client, item, delivery.error_code ? String(delivery.error_code) : "provider_temporary_rejection");
-        if (retryStatus === "dead_letter") {
-          const recorded = await recordFailure(client, item, "failed", "retry_limit_reached");
-          if (recorded) summary.failed += 1;
-        } else if (retryStatus === "queued") {
-          summary.retried += 1;
-        }
+        if (retryStatus === "dead_letter") summary.failed += 1;
+        else if (retryStatus === "queued") summary.retried += 1;
         continue;
       }
 
