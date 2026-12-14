@@ -23,6 +23,8 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
     );
     const migration = await readFile(new URL("../../migrations/20261226_shared_channel_outbox.sql", import.meta.url), "utf8");
     await client.query(migration);
+    const fencingMigration = await readFile(new URL("../../migrations/20270108_whatsapp_outbox_lease_fencing.sql", import.meta.url), "utf8");
+    await client.query(fencingMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const owner = "20000000-0000-4000-8000-000000000001";
@@ -44,9 +46,30 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
     const claimed = await client.query("SELECT * FROM public.claim_whatsapp_outbox(10,NULL)");
     assert.equal(claimed.rowCount,1);
     assert.equal(claimed.rows[0].message_id,humanMessage);
+    assert.match(claimed.rows[0].processing_token, /^[0-9a-f-]{36}$/i);
     const states = await client.query("SELECT message_id,status FROM public.whatsapp_outbox ORDER BY message_id");
     assert.equal(states.rows.find((row)=>row.message_id===agentMessage)?.status,"cancelled");
     assert.equal(states.rows.find((row)=>row.message_id===humanMessage)?.status,"processing");
+
+    const token = claimed.rows[0].processing_token;
+    await client.query(
+      "UPDATE public.whatsapp_outbox SET processing_started_at=clock_timestamp()-interval '6 minutes' WHERE message_id=$1",
+      [humanMessage],
+    );
+    await client.query("SELECT * FROM public.claim_whatsapp_outbox(10,NULL)");
+    const expired = await client.query(
+      "SELECT o.status,o.processing_token,m.status AS message_status,m.metadata FROM public.whatsapp_outbox o JOIN public.messages m ON m.workspace_id=o.workspace_id AND m.id=o.message_id WHERE o.message_id=$1",
+      [humanMessage],
+    );
+    assert.equal(expired.rows[0].status,"unknown");
+    assert.equal(expired.rows[0].processing_token,null);
+    assert.equal(expired.rows[0].message_status,"failed");
+    assert.equal(expired.rows[0].metadata.delivery_state,"unknown");
+    const staleCommit = await client.query(
+      "UPDATE public.whatsapp_outbox SET status='sent' WHERE message_id=$1 AND status='processing' AND processing_token=$2 AND processing_started_at>=clock_timestamp()-interval '5 minutes'",
+      [humanMessage,token],
+    );
+    assert.equal(staleCommit.rowCount,0,"an expired worker token must not commit a late success");
   } finally {
     client.release();
     await pool.end();
