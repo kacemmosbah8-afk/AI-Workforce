@@ -200,6 +200,7 @@ BEGIN
          lease_expires_at = clock_timestamp() + make_interval(secs => greatest(15, least(coalesce(p_lease_seconds,60),120))),
          updated_at = clock_timestamp()
    WHERE id = p_job_id AND lease_token = p_lease_token
+     AND lease_expires_at > clock_timestamp()
      AND status IN ('leased','cancel_requested')
   RETURNING status INTO current_status;
   RETURN coalesce(current_status,'lease_lost');
@@ -234,6 +235,7 @@ BEGIN
          lease_token = NULL, lease_expires_at = NULL,
          completed_at = clock_timestamp(), updated_at = clock_timestamp()
    WHERE id = p_job_id AND lease_token = p_lease_token
+     AND lease_expires_at > clock_timestamp()
      AND status IN ('leased','cancel_requested')
   RETURNING status INTO final_status;
   RETURN coalesce(final_status,'lease_lost');
