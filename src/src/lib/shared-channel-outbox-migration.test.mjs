@@ -115,6 +115,23 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
     assert.equal(recovered.rows[0].status,"delivered");
     assert.equal(recovered.rows[0].delivery_state,"delivered");
 
+    const failedThenDeliveredMessage = "40000000-0000-4000-8000-000000000003";
+    await client.query(
+      `INSERT INTO public.messages(workspace_id,id,conversation_id,direction,sender_type,content,status,external_message_id,metadata)
+       VALUES($1,$2,$3,'outbound','agent','failed then recovered','sent','wamid.failure-recovery','{}')`,
+      [workspace,failedThenDeliveredMessage,conversation],
+    );
+    await client.query(
+      "INSERT INTO public.whatsapp_outbox(workspace_id,message_id,status,provider_message_id) VALUES($1,$2,'sent','wamid.failure-recovery')",
+      [workspace,failedThenDeliveredMessage],
+    );
+    await client.query("SELECT public.apply_whatsapp_delivery_status($1,'failed','[]'::jsonb,300)", ["wamid.failure-recovery"]);
+    const definiteFailure = await client.query("SELECT status FROM public.messages WHERE id=$1", [failedThenDeliveredMessage]);
+    assert.equal(definiteFailure.rows[0].status,"failed","a provider failure after sent must be recorded");
+    await client.query("SELECT public.apply_whatsapp_delivery_status($1,'delivered','[]'::jsonb,301)", ["wamid.failure-recovery"]);
+    const recoveredFailure = await client.query("SELECT status FROM public.messages WHERE id=$1", [failedThenDeliveredMessage]);
+    assert.equal(recoveredFailure.rows[0].status,"delivered","a later delivered callback must repair an earlier failure");
+
     const unmatched = await client.query(
       "SELECT public.apply_whatsapp_delivery_status($1,'delivered','[]'::jsonb,300) AS applied",
       ["wamid.not-found"],
