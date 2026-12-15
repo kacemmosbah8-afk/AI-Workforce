@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { refreshInstagramLongLivedToken } from "./instagram-token-refresh.ts";
 
+test("validates numeric Instagram professional account identifiers", async () => {
+  await assert.rejects(
+    refreshInstagramLongLivedToken("token", "pending:00000000-0000-0000-0000-000000000000", async () => {
+      throw new Error("fetch must not be called for an invalid account id");
+    }),
+    /input is invalid/,
+  );
+});
+
 test("refreshes a long-lived token and verifies the same Instagram account", async () => {
   const calls = [];
   const fetcher = async (input) => {
