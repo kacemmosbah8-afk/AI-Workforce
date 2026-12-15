@@ -34,6 +34,13 @@ The provider-readiness endpoint exposes platform-wide integration status and mus
 | META_APP_SECRET | WhatsApp token exchange and webhook signature verification | Meta App Secret |
 | WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID | WhatsApp customer onboarding | Facebook Login for Business configuration ID using Embedded Signup v4 |
 | WHATSAPP_VERIFY_TOKEN | Meta webhook verification | Random high-entropy string chosen by platform owner |
+| RESEND_API_KEY | Platform-managed Email delivery and inbound retrieval | Resend API key; server-only |
+| RESEND_WEBHOOK_SECRET | Signed Email event processing | Svix signing secret for the Resend webhook |
+| RESEND_FROM_EMAIL | Workspace Email sender identity | Sender address on the verified sending domain |
+| RESEND_INBOUND_DOMAIN | Workspace Email receiving aliases | Receiving domain configured in Resend; must match the sender domain in this implementation |
+| RESEND_SENDING_DOMAIN_VERIFIED | Email provisioning gate | Set true only after Resend confirms the sending domain is verified |
+| RESEND_INBOUND_ENABLED | Email provisioning gate | Set true only after inbound receiving and the signed webhook destination are configured |
+| RESEND_SMOKE_TEST_PASSED | Email provisioning gate | Set true only after real outbound, inbound and signed webhook smoke tests pass |
 | META_GRAPH_API_VERSION | Meta Graph API calls | Current supported version; default v27.0 |
 | AWS_ACCESS_KEY_ID | Private knowledge-file storage | Neon Object Storage S3 access key |
 | AWS_SECRET_ACCESS_KEY | Private knowledge-file storage | Neon Object Storage S3 secret |
@@ -80,6 +87,21 @@ The existing Vercel project environment was inspected without retrieving secret 
 - **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
 - **Scheduled reports:** verify CRON_SECRET is non-empty in the intended Vercel environments; masked values cannot be validated from metadata alone.
 - **Billing:** Paddle checkout, signature verification, subscription event persistence and plan entitlement foundations are implemented in the development branch. Add the Paddle API key, client token, webhook secret and three paid-plan price IDs; then run sandbox checkout, renewal, failed-payment, cancellation and customer-portal tests before enabling paid checkout.
+
+## Platform-managed Email provisioning
+
+1. Configure RESEND_API_KEY and RESEND_WEBHOOK_SECRET only in the Vercel server environment.
+2. Verify the sender domain in Resend and configure inbound receiving for the matching domain.
+3. Create a Resend webhook pointing to https://YOUR_APP_DOMAIN/api/webhooks/email and subscribe to email.received plus outbound delivery events.
+4. Send a real outbound test, receive a real inbound email, and confirm the signed webhook is accepted and routed to the correct test workspace.
+5. Only then set RESEND_SENDING_DOMAIN_VERIFIED=true, RESEND_INBOUND_ENABLED=true and RESEND_SMOKE_TEST_PASSED=true in the Preview environment.
+6. Use the Platform Owner → Integrations → Provision a customer channel panel to assign a unique address on that domain to a saved AI employee. Customers do not enter provider keys or webhook details.
+
+The three true/false flags are owner attestations, not automatic Resend API checks. Never set them from environment-variable presence alone. The provisioning endpoint refuses Email activation until all prerequisites are explicitly confirmed. It stores only the address and non-secret setup metadata.
+
+## Instagram provisioning status
+
+The Platform Owner panel can reserve a professional Instagram account ID against a workspace and AI employee, but it deliberately leaves the account pending and the assignment disabled. The current branch does not yet implement the Instagram OAuth authorization/token exchange flow. Do not mark an Instagram account connected or enable messaging until Meta authorization, encrypted token storage, webhook subscription and a real inbound/outbound smoke test are implemented and verified.
 
 ## Meta App setup for WhatsApp Embedded Signup v4
 
