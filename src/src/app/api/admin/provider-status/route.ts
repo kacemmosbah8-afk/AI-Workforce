@@ -78,8 +78,8 @@ const providers = [
   {
     key: "email",
     name: "Email delivery and inbound",
-    env: ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET", "RESEND_FROM_EMAIL"],
-    note: "Requires a verified sending domain, an inbound receiving domain and a signed email.received webhook pointed at /api/webhooks/email.",
+    env: ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET", "RESEND_FROM_EMAIL", "RESEND_INBOUND_DOMAIN", "RESEND_SENDING_DOMAIN_VERIFIED", "RESEND_INBOUND_ENABLED"],
+    note: "Requires a verified sending domain, a matching inbound receiving domain, owner-confirmed provider verification flags and a signed email.received webhook pointed at /api/webhooks/email.",
   },
   {
     key: "voice",
