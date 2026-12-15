@@ -34,6 +34,8 @@ test("provisioning endpoint is platform-owner-only, same-origin and rejects cred
   const { readFile } = await import("node:fs/promises");
   const route = await readFile(new URL("../app/api/admin/channel-provisioning/route.ts", import.meta.url), "utf8");
   assert.match(route, /isPlatformOwner\(user\)/);
+  assert.match(route, /getPlatformDatabasePool\(\)/);
+  assert.doesNotMatch(route, /from ["\x27]@\/lib\/db["\x27]/);
   assert.match(route, /isSameOriginRequest\(request\)/);
   assert.match(route, /const allowed = \["workspace_id", "agent_id", "channel", "external_account_id", "display_name"\]/);
   assert.match(route, /Provider credentials must never be submitted/);
