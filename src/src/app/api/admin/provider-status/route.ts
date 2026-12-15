@@ -70,7 +70,7 @@ const providers = [
     key: "meta",
     name: "Meta / WhatsApp",
     env: ["META_APP_ID", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID"],
-    note: "Meta app review, WhatsApp Cloud API permissions, Instagram Messaging permissions and professional-account authorization are separate provider approvals. The shared callback is /api/webhooks/meta.",
+    note: "Meta app review and WhatsApp Cloud API permissions are separate from Instagram Business Login. The shared webhook endpoint is /api/webhooks/meta; webhook signature verification uses META_APP_SECRET."
   },
   {
     key: "storage",
