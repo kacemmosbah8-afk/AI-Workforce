@@ -13,6 +13,10 @@ function configured(name: string) {
   if (name === "RESEND_FROM_EMAIL") return /^\s*(?:[^<>]*<)?[^<>\s]+@[^<>\s]+\.[^<>\s]+>?\s*$/.test(value);
   if (name === "RESEND_INBOUND_DOMAIN") return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(value);
   if (name === "AIW_PLATFORM_DATABASE_URL") return /^postgres(?:ql)?:\/\//i.test(value);
+  if (name === "INSTAGRAM_REDIRECT_URI") {
+    try { const url = new URL(value); return url.protocol === "https:" || (url.protocol === "http:" && ["localhost","127.0.0.1"].includes(url.hostname)); }
+    catch { return false; }
+  }
   if (name.startsWith("PADDLE_PRICE_")) return /^pri_[a-z0-9]{20,40}$/i.test(value);
   if (name === "PADDLE_ENVIRONMENT") return ["sandbox", "production"].includes(value);
   if (name === "NEON_AI_GATEWAY_BASE_URL" || name === "AWS_ENDPOINT_URL_S3") {
@@ -71,6 +75,12 @@ const providers = [
     name: "Meta / WhatsApp",
     env: ["META_APP_ID", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID"],
     note: "Meta app review and WhatsApp Cloud API permissions are separate from Instagram Business Login. The shared webhook endpoint is /api/webhooks/meta; webhook signature verification uses META_APP_SECRET."
+  },
+  {
+    key: "instagram",
+    name: "Instagram Business Login",
+    env: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET", "INSTAGRAM_REDIRECT_URI", "APP_ENCRYPTION_KEY"],
+    note: "OAuth stores an encrypted long-lived token. The channel remains paused until app-level messaging webhooks, outbound sending and real staging tests are complete.",
   },
   {
     key: "storage",
