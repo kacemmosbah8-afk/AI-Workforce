@@ -97,9 +97,12 @@ export async function POST(request: Request) {
             ? providerStatus.status
             : null;
           if (!status || typeof providerStatus?.id !== "string") continue;
+          const providerTimestamp = /^\\d+$/.test(String(providerStatus.timestamp || ""))
+            ? Number(providerStatus.timestamp)
+            : null;
           await pool.query(
-            "select public.apply_whatsapp_delivery_status($1,$2,$3::jsonb)",
-            [providerStatus.id, status, JSON.stringify(providerStatus.errors || [])],
+            "select public.apply_whatsapp_delivery_status($1,$2,$3::jsonb,$4)",
+            [providerStatus.id, status, JSON.stringify(providerStatus.errors || []), providerTimestamp],
           );
         }
 
