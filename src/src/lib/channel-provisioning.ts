@@ -22,7 +22,7 @@ export function emailProvisioningReadiness(env: Environment = process.env) {
     ["RESEND_INBOUND_ENABLED", env.RESEND_INBOUND_ENABLED?.trim().toLowerCase() === "true"],
     ["RESEND_SMOKE_TEST_PASSED", env.RESEND_SMOKE_TEST_PASSED?.trim().toLowerCase() === "true"],
   ] as const;
-  const missing = checks.filter(([, ready]) => !ready).map(([name]) => name);
+  const missing: string[] = checks.filter(([, ready]) => !ready).map(([name]) => name);
   const domainMatches = Boolean(senderDomain && inboundDomain && senderDomain === inboundDomain);
   if (!domainMatches) missing.push("RESEND_FROM_EMAIL_AND_INBOUND_DOMAIN_MUST_MATCH");
   return {
