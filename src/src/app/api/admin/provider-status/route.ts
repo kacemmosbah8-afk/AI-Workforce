@@ -8,7 +8,7 @@ const headers = { "Cache-Control": "private, no-store" };
 function configured(name: string) {
   const value = process.env[name]?.trim() || "";
   if (!value) return false;
-  if (name === "NEON_AI_GATEWAY_CREDITS_READY" || name === "AI_GATEWAY_BILLING_READY" || name === "RESEND_SENDING_DOMAIN_VERIFIED" || name === "RESEND_INBOUND_ENABLED") return value.toLowerCase() === "true";
+  if (name === "NEON_AI_GATEWAY_CREDITS_READY" || name === "AI_GATEWAY_BILLING_READY" || name === "RESEND_SENDING_DOMAIN_VERIFIED" || name === "RESEND_INBOUND_ENABLED" || name === "RESEND_SMOKE_TEST_PASSED") return value.toLowerCase() === "true";
   if (name === "APP_ENCRYPTION_KEY") return /^[a-f0-9]{64}$/i.test(value);
   if (name === "RESEND_FROM_EMAIL") return /^\s*(?:[^<>]*<)?[^<>\s]+@[^<>\s]+\.[^<>\s]+>?\s*$/.test(value);
   if (name === "RESEND_INBOUND_DOMAIN") return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(value);
@@ -80,8 +80,8 @@ const providers = [
   {
     key: "email",
     name: "Email delivery and inbound",
-    env: ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET", "RESEND_FROM_EMAIL", "RESEND_INBOUND_DOMAIN", "RESEND_SENDING_DOMAIN_VERIFIED", "RESEND_INBOUND_ENABLED"],
-    note: "Requires a verified sending domain, a matching inbound receiving domain, owner-confirmed provider verification flags and a signed email.received webhook pointed at /api/webhooks/email.",
+    env: ["RESEND_API_KEY", "RESEND_WEBHOOK_SECRET", "RESEND_FROM_EMAIL", "RESEND_INBOUND_DOMAIN", "RESEND_SENDING_DOMAIN_VERIFIED", "RESEND_INBOUND_ENABLED", "RESEND_SMOKE_TEST_PASSED"],
+    note: "Requires a verified sending domain, a matching inbound receiving domain, owner-confirmed domain verification flags, a successful send/receive smoke test and a signed email.received webhook pointed at /api/webhooks/email.",
   },
   {
     key: "voice",
