@@ -75,7 +75,7 @@ async function markInstagramMessageRead(accountId: string, senderId: string, pro
             processing_started_at=NULL,processing_token=NULL,last_error_code=NULL,updated_at=clock_timestamp()
        FROM matched
       WHERE o.workspace_id=matched.workspace_id AND o.message_id=matched.id
-        AND o.status IN ('processing','sent','unknown','failed')`,
+        AND o.status IN ('queued','processing','sent','unknown','failed')`,
     [accountId,senderId,providerMessageId,eventTimestamp],
   );
 }
