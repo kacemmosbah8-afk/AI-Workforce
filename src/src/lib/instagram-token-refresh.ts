@@ -1,5 +1,3 @@
-type InstagramRefreshEnvironment = Record<string, string | undefined>;
-
 async function readProviderJson(response: Response) {
   if (!response.ok) throw new Error("Instagram token refresh failed.");
   const body = await response.json() as Record<string, unknown>;
