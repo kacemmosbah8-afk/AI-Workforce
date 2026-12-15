@@ -27,6 +27,8 @@ test("delivery, bounce, delay, complaint and engagement events have distinct han
   assert.match(migration, /WHEN 'email.delivered' THEN 'delivered'/i);
   assert.match(migration, /WHEN 'email.bounced' THEN 'failed'/i);
   assert.match(migration, /email_delivery_event_at/i);
+  assert.match(migration, /v_incoming_rank >= v_current_rank/i);
+  assert.match(migration, /WHEN 'email.delivered' THEN 3/i);
 });
 
 test("Resend webhook verifies Svix signatures and records outbound events before inbound handling", () => {
