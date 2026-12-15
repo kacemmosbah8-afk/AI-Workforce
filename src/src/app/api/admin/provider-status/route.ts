@@ -10,8 +10,8 @@ function configured(name: string) {
   if (!value) return false;
   if (name === "NEON_AI_GATEWAY_CREDITS_READY" || name === "AI_GATEWAY_BILLING_READY" || name === "RESEND_SENDING_DOMAIN_VERIFIED" || name === "RESEND_INBOUND_ENABLED") return value.toLowerCase() === "true";
   if (name === "APP_ENCRYPTION_KEY") return /^[a-f0-9]{64}$/i.test(value);
-  if (name === "RESEND_FROM_EMAIL") return /^\\s*(?:[^<>]*<)?[^<>\\s]+@[^<>\\s]+\\.[^<>\\s]+>?\\s*$/.test(value);
-  if (name === "RESEND_INBOUND_DOMAIN") return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$/i.test(value);
+  if (name === "RESEND_FROM_EMAIL") return /^\s*(?:[^<>]*<)?[^<>\s]+@[^<>\s]+\.[^<>\s]+>?\s*$/.test(value);
+  if (name === "RESEND_INBOUND_DOMAIN") return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(value);
   if (name.startsWith("PADDLE_PRICE_")) return /^pri_[a-z0-9]{20,40}$/i.test(value);
   if (name === "PADDLE_ENVIRONMENT") return ["sandbox", "production"].includes(value);
   if (name === "NEON_AI_GATEWAY_BASE_URL" || name === "AWS_ENDPOINT_URL_S3") {
