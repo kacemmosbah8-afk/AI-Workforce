@@ -129,13 +129,13 @@ export default function IntegrationsPage() {
               <a className="primary-button" href="/whatsapp">{whatsapp.length ? "Manage WhatsApp" : "Connect WhatsApp"} ↗</a>
             </article>
             <article className="integration-card">
-              <div className="integration-card-head"><div className="integration-logo">◎</div><span className={instagram.length ? "integration-status connected" : "integration-status"}>{instagramConnected ? "Connected" : instagramPending ? "Authorization pending" : "Platform setup required"}</span></div>
+              <div className="integration-card-head"><div className="integration-logo">◎</div><span className={instagramConnected ? "integration-status connected" : "integration-status"}>{instagramConnected ? "Connected" : instagramPending ? "Authorization pending" : "Platform setup required"}</span></div>
               <span className="eyebrow">SOCIAL MESSAGING</span><h2>Instagram</h2><p>Receive Instagram professional-account messages in the shared Inbox. AI employees can prepare replies, while your team can take over conversations with the same handoff controls.</p>
               <div className="integration-details">{instagram.length ? instagram.map((channel) => <div key={channel.id}><b>{channel.display_name || "Instagram account"}</b><small>{channel.external_account_id} · {channel.status === "connected" ? "Connected" : "Awaiting Meta authorization"}</small></div>) : <small>Requires a platform-managed Meta app with Instagram messaging permissions, a connected professional account and webhook subscription.</small>}</div>
               <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
             </article>
             <article className="integration-card">
-              <div className="integration-card-head"><div className="integration-logo">✉</div><span className={email.length ? "integration-status connected" : "integration-status"}>{emailConnected ? "Connected" : emailPending ? "Setup pending" : "Platform setup required"}</span></div>
+              <div className="integration-card-head"><div className="integration-logo">✉</div><span className={emailConnected ? "integration-status connected" : "integration-status"}>{emailConnected ? "Connected" : emailPending ? "Setup pending" : "Platform setup required"}</span></div>
               <span className="eyebrow">CUSTOMER EMAIL</span><h2>Email</h2><p>Bring inbound customer email into the same conversation timeline and let AI employees draft replies. Outbound delivery uses the platform-managed verified sender domain.</p>
               <div className="integration-details">{email.length ? email.map((channel) => <div key={channel.id}><b>{channel.display_name || channel.external_account_id}</b><small>{channel.external_account_id} · {channel.status === "connected" ? "Connected" : "Pending setup"}</small></div>) : <small>Requires a verified Resend sending domain, inbound receiving domain, webhook secret and a platform-provisioned workspace address.</small>}</div>
               <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
@@ -207,7 +207,7 @@ export default function IntegrationsPage() {
             </div>
             {provisionChannel === "email" && provisioning.channels?.email?.missing?.length > 0 && <div className="integration-warning">Email provisioning is blocked until the platform owner configures: {provisioning.channels.email.missing.join(", ")}.</div>}
             {provisionChannel === "instagram" && <div className="integration-warning">This reserves the account only. It stays pending and cannot receive or send messages until a Meta authorization flow securely stores its access token.</div>}
-            <button className="primary-button" disabled={provisionBusy || !provisionWorkspaceId || !provisionAgentId || !provisionExternalId.trim()} onClick={() => void submitProvisioning()}>{provisionBusy ? "Provisioning…" : "Provision channel"}</button>
+            <button className="primary-button" disabled={provisionBusy || !provisionWorkspaceId || !provisionAgentId || !provisionExternalId.trim() || (provisionChannel === "email" && !provisioning.channels?.email?.configured)} onClick={() => void submitProvisioning()}>{provisionBusy ? "Provisioning…" : "Provision channel"}</button>
           </section>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
         </div>
