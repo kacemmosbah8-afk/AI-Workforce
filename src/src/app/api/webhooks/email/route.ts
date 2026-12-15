@@ -13,14 +13,14 @@ function emailAddress(value: unknown) {
   if (typeof value !== "string") return "";
   const match = value.match(/<([^<>]+)>/);
   const candidate = (match?.[1] || value).trim().toLowerCase();
-  return /^\\S+@\\S+\\.\\S+$/.test(candidate) ? candidate : "";
+  return /^\S+@\S+\\.\S+$/.test(candidate) ? candidate : "";
 }
 
 function verifySvix(raw: string, request: Request, secret: string) {
   const id = request.headers.get("svix-id") || "";
   const timestamp = request.headers.get("svix-timestamp") || "";
   const signatures = request.headers.get("svix-signature") || "";
-  if (!/^msg_[A-Za-z0-9]+$/.test(id) || !/^\\d{10,}$/.test(timestamp)) return false;
+  if (!/^msg_[A-Za-z0-9]+$/.test(id) || !/^\d{10,}$/.test(timestamp)) return false;
   const seconds = Number(timestamp);
   if (!Number.isSafeInteger(seconds) || Math.abs(Date.now()/1000-seconds)>300) return false;
   const encoded = secret.startsWith("whsec_") ? secret.slice(6) : secret;
