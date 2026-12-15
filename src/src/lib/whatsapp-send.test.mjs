@@ -135,7 +135,7 @@ test("Instagram replies use the connected Instagram account and scoped customer 
 test("email replies use the platform Resend key and verified sender address", async () => {
   await withSendContext({ id: "email-message-1" }, async (client, requests) => {
     await client.query("BEGIN");
-    const result = await sendText(client, "workspace-1", "conversation-1", "Hello by email");
+    const result = await sendText(client, "workspace-1", "conversation-1", "Hello by email", "40000000-0000-4000-8000-000000000123");
     await client.query("COMMIT");
     assert.equal(result?.ok, true);
     assert.equal(result?.id, "email-message-1");
@@ -144,7 +144,7 @@ test("email replies use the platform Resend key and verified sender address", as
     const payload = JSON.parse(requests[0].init.body);
     assert.equal(payload.from, "support@example.com");
     assert.deepEqual(payload.to, ["customer@example.net"]);
-    assert.equal(payload.text, "Hello by email");
+    assert.equal(payload.text, "Hello by email");\n    assert.deepEqual(payload.tags, [{ name: "aiw_message_id", value: "40000000-0000-4000-8000-000000000123" }]);
   }, 100, "email");
 });
 
