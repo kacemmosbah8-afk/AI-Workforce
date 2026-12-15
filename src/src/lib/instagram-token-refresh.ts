@@ -10,7 +10,7 @@ export async function refreshInstagramLongLivedToken(
   expectedUserId: string,
   fetcher: typeof fetch = fetch,
 ) {
-  if (!accessToken || !/^\\d{5,32}$/.test(expectedUserId)) {
+  if (!accessToken || !/^\d{5,32}$/.test(expectedUserId)) {
     throw new Error("Instagram refresh input is invalid.");
   }
 
