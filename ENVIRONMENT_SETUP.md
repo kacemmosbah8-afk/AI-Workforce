@@ -17,53 +17,71 @@ The provider-readiness endpoint exposes platform-wide integration status and mus
 
 ## Restricted platform administration database
 
-Cross-workspace provisioning must not use the normal `DATABASE_URL` connection. Configure `AIW_PLATFORM_DATABASE_URL` only after creating a dedicated Neon login role. The role needs `BYPASSRLS` because it serves only the authenticated platform-owner API, but it must not be a database owner and must not have access to customer messages, contacts, channel credentials, knowledge files or billing secrets.
+Cross-workspace provisioning and the scheduled Instagram token-refresh worker use a dedicated Neon login role through `AIW_PLATFORM_DATABASE_URL`, never the normal `DATABASE_URL`. The role needs `BYPASSRLS` to operate across customer workspaces, but its object and column grants are deliberately narrow. It must not be a database owner or a member of `neon_superuser`.
 
-Create a dedicated login role with a strong password in the Neon SQL editor or role management UI, then grant only the following access. Replace the placeholder password locally; never commit it or paste it into chat.
+Create the role in Neon role management as a login role scoped to the `neondb` database and `public` schema. If using SQL, create it with a unique strong password and `BYPASSRLS`; never paste the password into chat or commit it. Before granting access, revoke schema-wide table and sequence privileges, then grant only the following surface. Migration `20270114_instagram_token_refresh.sql` applies these grants when the role exists.
 
 ```sql
-CREATE ROLE aiw_platform_admin LOGIN BYPASSRLS PASSWORD 'REPLACE_WITH_A_LONG_RANDOM_SECRET';
-GRANT CONNECT ON DATABASE neondb TO aiw_platform_admin;
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM aiw_platform_admin;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM aiw_platform_admin;
+REVOKE CREATE ON SCHEMA public FROM aiw_platform_admin;
 GRANT USAGE ON SCHEMA public TO aiw_platform_admin;
+ALTER ROLE aiw_platform_admin BYPASSRLS;
+ALTER ROLE aiw_platform_admin SET statement_timeout = '30s';
+ALTER ROLE aiw_platform_admin SET lock_timeout = '5s';
+ALTER ROLE aiw_platform_admin SET idle_in_transaction_session_timeout = '15s';
 
-GRANT SELECT (id, name, slug, deleted_at, plan_key)
+-- Read-only platform provisioning context and plan limits.
+GRANT SELECT (id, name, slug, deleted_at, plan_key, created_at)
   ON public.workspaces TO aiw_platform_admin;
-GRANT SELECT (id, workspace_id, name, status, current_version_id, deleted_at)
+GRANT SELECT (id, workspace_id, name, status, current_version_id, deleted_at, created_at)
   ON public.agents TO aiw_platform_admin;
-GRANT SELECT (plan_key, limits, is_active)
-  ON public.plans TO aiw_platform_admin;
-GRANT SELECT (workspace_id, status)
-  ON public.subscriptions TO aiw_platform_admin;
+GRANT SELECT (plan_key, limits, is_active) ON public.plans TO aiw_platform_admin;
+GRANT SELECT (workspace_id, status) ON public.subscriptions TO aiw_platform_admin;
 GRANT SELECT (workspace_id, metric_key, period_start, period_end, quantity)
   ON public.usage_records TO aiw_platform_admin;
 
-GRANT SELECT, INSERT, UPDATE
-  ON public.channel_accounts, public.agent_channels, public.integrations
-  TO aiw_platform_admin;
+-- Narrow channel provisioning writes; no DELETE privileges.
+GRANT SELECT (workspace_id, channel, external_account_id, id, status, display_name, credential_metadata, connected_at)
+  ON public.channel_accounts TO aiw_platform_admin;
+GRANT INSERT (workspace_id, channel, display_name, external_account_id, status, credential_metadata, connected_at, updated_at)
+  ON public.channel_accounts TO aiw_platform_admin;
+GRANT UPDATE (display_name, status, credential_metadata, connected_at, updated_at)
+  ON public.channel_accounts TO aiw_platform_admin;
+GRANT SELECT (workspace_id, agent_id, channel_account_id)
+  ON public.agent_channels TO aiw_platform_admin;
+GRANT INSERT (workspace_id, agent_id, channel_account_id, is_enabled)
+  ON public.agent_channels TO aiw_platform_admin;
+GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin;
+GRANT SELECT (workspace_id, provider, external_account_id)
+  ON public.integrations TO aiw_platform_admin;
+GRANT INSERT (workspace_id, provider, status, external_account_id, config, connected_at)
+  ON public.integrations TO aiw_platform_admin;
+GRANT UPDATE (status, config, connected_at, updated_at)
+  ON public.integrations TO aiw_platform_admin;
 GRANT INSERT (workspace_id, actor_user_id, action, resource_type, resource_id, metadata)
   ON public.audit_logs TO aiw_platform_admin;
 
--- Required only for the scheduled Instagram token-refresh worker.
--- These grants expose encrypted token envelopes to a server-only cron role;
--- they do not grant access to customer messages, contacts or conversation content.
-GRANT SELECT (
-  workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag,
-  expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at
-) ON public.channel_credentials TO aiw_platform_admin;
-GRANT UPDATE (
-  encrypted_access_token, iv, auth_tag, expires_at, token_issued_at,
-  refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at
-) ON public.channel_credentials TO aiw_platform_admin;
+-- Instagram token refresh: encrypted envelope only; never grant key_version or plaintext.
+GRANT SELECT (workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag,
+              expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at)
+  ON public.channel_credentials TO aiw_platform_admin;
+GRANT UPDATE (encrypted_access_token, iv, auth_tag, expires_at, token_issued_at,
+              refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at,
+              refresh_error, updated_at)
+  ON public.channel_credentials TO aiw_platform_admin;
 GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata)
   ON public.channel_accounts TO aiw_platform_admin;
-GRANT UPDATE (status, credential_metadata, updated_at)
+GRANT UPDATE (status, credential_metadata, connected_at, updated_at)
   ON public.channel_accounts TO aiw_platform_admin;
-GRANT SELECT, UPDATE ON public.agent_channels TO aiw_platform_admin;
+GRANT SELECT (workspace_id, channel_account_id)
+  ON public.agent_channels TO aiw_platform_admin;
+GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin;
 ```
 
-Use the role's pooled connection string as `AIW_PLATFORM_DATABASE_URL` in Preview first. The application uses it only after validating the signed-in user against the platform-owner allowlist. The API writes channel assignments and audit records; it cannot delete customer data or read stored channel tokens. Keep `DATABASE_URL` assigned to the separate least-privilege `aiw_app` role.
+The role can read only the encrypted Instagram token envelope and the metadata required to refresh it. It cannot read customer messages, contacts, knowledge files, billing secrets, or the other credential columns. It has no DELETE or TRUNCATE rights. The platform-owner API still checks the signed-in user against `AIW_PLATFORM_OWNER_USER_IDS` / `AIW_PLATFORM_OWNER_EMAILS`; database privileges do not replace that authorization.
 
-After configuring the Preview variable, confirm the owner console can list workspaces and provision a test channel, then verify the role cannot select from `messages`, `contacts` or `channel_credentials`. Do not copy this privileged connection string into client-side variables.
+Set the role's pooled connection string as the sensitive, Preview-only `AIW_PLATFORM_DATABASE_URL` variable for the development branch. Keep `DATABASE_URL` assigned to the separate tenant-scoped `aiw_app` role. After setup, verify the owner console can list workspaces and provision a test channel, while SELECT from `messages`, `contacts` and `agent_knowledge` is denied.
 
 ## Environment variables
 
@@ -156,7 +174,7 @@ The three true/false flags are owner attestations, not automatic Resend API chec
 
 ## Instagram provisioning status
 
-The Platform Owner panel can reserve a professional Instagram account ID against a workspace and AI employee, but it deliberately leaves the account pending and the assignment disabled. The branch implements Instagram Business Login OAuth and encrypted long-lived token storage. A daily token-refresh worker claims due credentials with a five-minute lease, refreshes only tokens that are at least 24 hours old and still valid, verifies the returned account identity, and stores the new encrypted token and expiry. The worker uses AIW_PLATFORM_DATABASE_URL with narrowly scoped grants; it never writes token plaintext to logs. If refresh fails near expiry, the account is returned to pending and its AI employee assignment is disabled so an owner/admin must reconnect. The daily schedule is /api/cron/instagram-token-refresh. This automation is not live until the Preview migration is applied, the platform DB role grants are installed, CRON_SECRET and Instagram credentials are configured, and a real account refresh has been observed.
+The Platform Owner panel can reserve a professional Instagram account ID against a workspace and AI employee, but it deliberately leaves the account pending and the assignment disabled. The branch implements Instagram Business Login OAuth and encrypted long-lived token storage. A daily token-refresh worker claims due credentials with a five-minute lease, refreshes only tokens that are at least 24 hours old and still valid, verifies the returned account identity, and stores the new encrypted token and expiry. The worker uses AIW_PLATFORM_DATABASE_URL with narrowly scoped grants; it never writes token plaintext to logs. If refresh fails near expiry, the account is returned to pending and its AI employee assignment is disabled so an owner/admin must reconnect. The daily schedule is /api/cron/instagram-token-refresh. This automation is configured in the isolated Preview environment: migration 20270114 is applied, the restricted platform DB role and Preview-only AIW_PLATFORM_DATABASE_URL are installed, and CRON_SECRET is present. A real token refresh remains unverified until Meta app credentials and an Instagram professional account are connected.
 
 ## Instagram Business Login setup
 
