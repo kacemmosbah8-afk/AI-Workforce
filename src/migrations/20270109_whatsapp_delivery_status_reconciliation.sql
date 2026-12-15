@@ -86,6 +86,7 @@ BEGIN
 
   UPDATE public.messages
      SET status=p_status,
+         external_message_id=coalesce(external_message_id,p_external_message_id),
          metadata=metadata || jsonb_build_object(
            'delivery_state',p_status,
            'provider_status_at',CASE WHEN p_provider_timestamp IS NULL
