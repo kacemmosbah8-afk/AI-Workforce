@@ -81,6 +81,12 @@ BEGIN
     RETURN false;
   END IF;
 
+  IF v_message_id IS NOT NULL THEN
+    UPDATE public.messages
+       SET external_message_id=coalesce(external_message_id,p_provider_email_id)
+     WHERE workspace_id=v_workspace_id AND id=v_message_id;
+  END IF;
+
   IF v_message_id IS NOT NULL AND p_event_type IN (
     'email.sent','email.delivered','email.delivery_delayed','email.bounced',
     'email.failed','email.suppressed'
@@ -131,27 +137,36 @@ BEGIN
            OR (metadata->>'email_delivery_event_at')::timestamptz <= v_event_time
          );
     END IF;
-  ELSIF v_message_id IS NOT NULL AND p_event_type='email.complained' THEN
+  ELSIF v_message_id IS NOT NULL AND p_event_type IN ('email.complained','email.opened','email.clicked') THEN
+    -- Complaint, open and click events prove the recipient server accepted the email.
     UPDATE public.messages
-       SET external_message_id=coalesce(external_message_id,p_provider_email_id),
+       SET status='delivered',
            metadata=metadata || jsonb_build_object(
-             'email_complained',true,
-             'email_complained_at',v_event_time
-           )
-     WHERE workspace_id=v_workspace_id AND id=v_message_id;
+             'email_delivery_state','email.delivered',
+             'email_delivery_event_at',v_event_time
+           ) || CASE WHEN p_event_type='email.complained'
+                     THEN jsonb_build_object('email_complained',true,'email_complained_at',v_event_time)
+                     WHEN p_event_type='email.opened'
+                     THEN jsonb_build_object('email_opened_at',v_event_time)
+                     ELSE jsonb_build_object('email_clicked_at',v_event_time) END
+     WHERE workspace_id=v_workspace_id AND id=v_message_id
+       AND (
+         coalesce(metadata->>'email_delivery_event_at','')=''
+         OR (metadata->>'email_delivery_event_at')::timestamptz <= v_event_time
+       );
   END IF;
 
-  UPDATE public.whatsapp_outbox
-     SET status=CASE WHEN p_event_type IN ('email.bounced','email.failed','email.suppressed')
-                     THEN 'failed' ELSE 'sent' END,
+  UPDATE public.whatsapp_outbox o
+     SET status=CASE WHEN m.status='failed' THEN 'failed' ELSE 'sent' END,
          provider_message_id=p_provider_email_id,
          processing_started_at=NULL,
          processing_token=NULL,
-         last_error_code=CASE WHEN p_event_type IN ('email.bounced','email.failed','email.suppressed')
-                              THEN p_event_type ELSE NULL END,
+         last_error_code=CASE WHEN m.status='failed' THEN p_event_type ELSE NULL END,
          updated_at=clock_timestamp()
-   WHERE workspace_id=v_workspace_id AND message_id=v_message_id
-     AND status IN ('queued','processing','sent','unknown','failed');
+    FROM public.messages m
+   WHERE o.workspace_id=v_workspace_id AND o.message_id=v_message_id
+     AND m.workspace_id=o.workspace_id AND m.id=o.message_id
+     AND o.status IN ('queued','processing','sent','unknown','failed');
 
   RETURN true;
 END;
