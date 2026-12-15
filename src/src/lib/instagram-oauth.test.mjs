@@ -107,3 +107,11 @@ test("OAuth routes bind state to the signed-in tenant admin and keep the channel
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
   assert.match(migration, /interval '10 minutes'/);
 });
+
+test("Meta webhook uses the Instagram app secret and accepts an optional Instagram verify token", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const webhook = await readFile(new URL("../app/api/webhooks/whatsapp/route.ts", import.meta.url), "utf8");
+  assert.match(webhook, /body\?\.object === "instagram"/);
+  assert.match(webhook, /INSTAGRAM_APP_SECRET \|\| process\.env\.META_APP_SECRET/);
+  assert.match(webhook, /INSTAGRAM_VERIFY_TOKEN/);
+});
