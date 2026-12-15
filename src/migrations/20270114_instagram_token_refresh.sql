@@ -28,8 +28,9 @@ BEGIN
     EXECUTE 'GRANT SELECT (workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at) ON public.channel_credentials TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at) ON public.channel_credentials TO aiw_platform_admin';
     EXECUTE 'GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata) ON public.channel_accounts TO aiw_platform_admin';
-    EXECUTE 'GRANT UPDATE (status, credential_metadata, updated_at) ON public.channel_accounts TO aiw_platform_admin';
-    EXECUTE 'GRANT SELECT, UPDATE ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (status, credential_metadata, connected_at, updated_at) ON public.channel_accounts TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, channel_account_id) ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin';
   END IF;
 END
 $grant_platform_refresh$;
