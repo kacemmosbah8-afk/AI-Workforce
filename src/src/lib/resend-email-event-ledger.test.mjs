@@ -37,6 +37,6 @@ test("Resend webhook verifies Svix signatures and records outbound events before
   assert.ok(route.includes("apply_resend_email_event($1,$2,$3,$4::timestamptz,$5)"));
   assert.ok(route.indexOf("outboundEmailEvents.has(event?.type)") < route.indexOf('event?.type!=="email.received"'));
   assert.match(route, /correlationTag/);
-  assert.match(route, /data\\.tags/);
-  assert.match(route, /ingestEmailMessage\\(/);
+  assert.ok(route.includes('data.tags'));
+  assert.ok(route.includes('ingestEmailMessage('));
 });
