@@ -87,8 +87,9 @@ export async function sendText(client: any, workspaceId: string, conversationId:
           recipient: { id: account.external_contact_id },
           message: { text },
         };
+    const graphHost = account.channel === "instagram" ? "https://graph.instagram.com" : "https://graph.facebook.com";
     response = await fetch(
-      "https://graph.facebook.com/" + version + "/" + account.external_account_id + "/messages",
+      graphHost + "/" + version + "/" + account.external_account_id + "/messages",
       {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
