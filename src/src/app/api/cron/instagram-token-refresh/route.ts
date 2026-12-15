@@ -48,8 +48,8 @@ export async function GET(request: Request) {
             AND cc.token_issued_at <= now() - interval '24 hours'
             AND (cc.refresh_lease_expires_at IS NULL OR cc.refresh_lease_expires_at < now())
           ORDER BY cc.expires_at ASC
-          FOR UPDATE OF cc SKIP LOCKED
           LIMIT 20
+          FOR UPDATE OF cc SKIP LOCKED
        )
        UPDATE public.channel_credentials cc
           SET refresh_lease_id=gen_random_uuid(),
