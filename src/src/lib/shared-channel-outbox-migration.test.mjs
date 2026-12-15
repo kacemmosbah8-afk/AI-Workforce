@@ -163,7 +163,7 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
       [callbackMessage],
     );
     assert.equal(callbackRecovered.rows[0].status,"delivered");
-    assert.equal(callbackRecovered.rows[0].external_message_id,null,"callback correlation does not invent a provider ID for the message row");
+    assert.equal(callbackRecovered.rows[0].external_message_id,"wamid.response-lost","callback correlation restores the provider ID on the message row");
     assert.equal(callbackRecovered.rows[0].provider_message_id,"wamid.response-lost");
   } finally {
     client.release();
