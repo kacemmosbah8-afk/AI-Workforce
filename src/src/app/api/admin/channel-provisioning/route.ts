@@ -4,6 +4,7 @@ import { isPlatformOwner } from "@/lib/platform-owner";
 import { getPlatformDatabasePool } from "@/lib/platform-db";
 import { assertChannelLimit, PlanLimitError } from "@/lib/usage";
 import { emailProvisioningReadiness, validateProvisionableAccount } from "@/lib/channel-provisioning";
+import { instagramOAuthReadiness } from "@/lib/instagram-oauth";
 import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
@@ -41,6 +42,7 @@ export async function GET() {
   ]);
 
   const email = emailProvisioningReadiness();
+  const instagram = instagramOAuthReadiness();
   return Response.json({
     workspaces: workspaces.rows,
     agents: agents.rows,
@@ -51,9 +53,10 @@ export async function GET() {
         note: "Email can be activated only after the platform owner verifies the sending domain and enables inbound receiving in Resend.",
       },
       instagram: {
-        configured: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.APP_ENCRYPTION_KEY),
+        configured: instagram.configured,
+        missing: instagram.missing,
         status: "authorization_required",
-        note: "A professional Instagram account must complete Meta authorization before messages can be received or sent.",
+        note: "A workspace owner or admin authorizes the professional account through Instagram Business Login. It remains paused until app-level webhook approval and message delivery tests pass.",
       },
     },
   }, { headers });
