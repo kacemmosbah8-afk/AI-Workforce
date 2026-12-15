@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { seal } from "./crypto.ts";
 import { sendText } from "./whatsapp-send.ts";
 
-async function withSendContext(fetchResponse, run, planLimit = 100, channel = "whatsapp") {
+async function withSendContext(fetchResponse, run, planLimit = 100, channel = "whatsapp", failProviderUsage = false) {
   const previousKey = process.env.APP_ENCRYPTION_KEY;
   const previousResendKey = process.env.RESEND_API_KEY;
   const originalFetch = globalThis.fetch;
@@ -23,6 +23,9 @@ async function withSendContext(fetchResponse, run, planLimit = 100, channel = "w
     async query(sql) {
       const statement = String(sql);
       statements.push(statement);
+      if (failProviderUsage && statement.includes("insert into public.provider_usage_events")) {
+        throw new Error("simulated provider usage persistence failure");
+      }
       if (statement.includes("select co.agent_id")) return { rows: [{
         agent_id: "agent-1",
         channel,
@@ -83,6 +86,24 @@ test("a Meta 200 response with a message ID is recorded as a confirmed send", as
   });
 });
 
+
+test("provider acceptance ID survives a later local usage persistence failure", async () => {
+  await withSendContext(
+    { messaging_product: "whatsapp", messages: [{ id: "wamid.accepted-before-db-error" }] },
+    async (client, requests) => {
+      await client.query("BEGIN");
+      await assert.rejects(
+        () => sendText(client, "workspace-1", "conversation-1", "Hello", "40000000-0000-4000-8000-000000000099"),
+        (error) => error.name === "ProviderAcceptedPersistenceError" &&
+          error.providerMessageId === "wamid.accepted-before-db-error",
+      );
+      assert.equal(requests.length, 1, "the provider was called exactly once");
+    },
+    100,
+    "whatsapp",
+    true,
+  );
+});
 
 test("shared outbound plan limits prevent WhatsApp sends before quota is exceeded", async () => {
   await withSendContext({ messaging_product: "whatsapp", messages: [{ id: "unused" }] }, async (client, requests, statements) => {
