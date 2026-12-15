@@ -52,7 +52,7 @@ async function markInstagramMessageRead(accountId: string, senderId: string, pro
     `WITH matched AS (
        UPDATE public.messages m
           SET status='read',
-              metadata=metadata || jsonb_build_object(
+              metadata=m.metadata || jsonb_build_object(
                 'delivery_state','read',
                 'instagram_read_at',CASE WHEN $4::bigint>0
                   THEN to_timestamp($4::double precision/1000)
