@@ -60,7 +60,7 @@ BEGIN
     v_current_status
   );
   v_current_rank := CASE v_current_status
-    WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 0 END;
+    WHEN 'sent' THEN 1 WHEN 'failed' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 0 END;
   v_incoming_rank := CASE p_status
     WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 0 END;
 
@@ -75,6 +75,7 @@ BEGIN
   -- replace any confirmed delivery. A later delivered/read callback may repair
   -- an earlier failed callback because it is stronger provider evidence.
   IF v_incoming_rank < v_current_rank
+     OR (p_status='sent' AND v_current_status='failed')
      OR (p_status='failed' AND v_current_rank>=2) THEN
     RETURN true;
   END IF;
