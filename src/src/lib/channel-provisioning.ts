@@ -41,5 +41,5 @@ export function validateProvisionableAccount(
     const value = externalAccountId.trim().toLowerCase();
     return /^\S+@\S+\.\S+$/.test(value) && value.length <= 254;
   }
-  return /^\d{5,32}$/.test(externalAccountId.trim());
+  return /^\d{5,32}$/.test(externalAccountId.trim()) || /^pending:[0-9a-f-]{36}$/i.test(externalAccountId.trim());
 }
