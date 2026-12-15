@@ -101,8 +101,16 @@ export async function POST(request: Request) {
             ? Number(providerStatus.timestamp)
             : null;
           await pool.query(
-            "select public.apply_whatsapp_delivery_status($1,$2,$3::jsonb,$4)",
-            [providerStatus.id, status, JSON.stringify(providerStatus.errors || []), providerTimestamp],
+            "select public.apply_whatsapp_delivery_status($1,$2,$3::jsonb,$4,$5)",
+            [
+              providerStatus.id,
+              status,
+              JSON.stringify(providerStatus.errors || []),
+              providerTimestamp,
+              typeof providerStatus.biz_opaque_callback_data === "string"
+                ? providerStatus.biz_opaque_callback_data
+                : null,
+            ],
           );
         }
 
