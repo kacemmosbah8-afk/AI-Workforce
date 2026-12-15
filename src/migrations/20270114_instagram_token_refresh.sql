@@ -25,6 +25,22 @@ CREATE INDEX IF NOT EXISTS idx_instagram_credentials_refresh_due
 DO $grant_platform_refresh$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_platform_admin') THEN
+    -- Preserve the platform-owner provisioning API's narrow read/write surface.
+    EXECUTE 'GRANT SELECT (id, name, slug, deleted_at, plan_key, created_at) ON public.workspaces TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (id, workspace_id, name, status, current_version_id, deleted_at, created_at) ON public.agents TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (plan_key, limits, is_active) ON public.plans TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, status) ON public.subscriptions TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, metric_key, period_start, period_end, quantity) ON public.usage_records TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, channel, external_account_id, id, status, display_name, credential_metadata, connected_at) ON public.channel_accounts TO aiw_platform_admin';
+    EXECUTE 'GRANT INSERT (workspace_id, channel, display_name, external_account_id, status, credential_metadata, connected_at, updated_at) ON public.channel_accounts TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (display_name, status, credential_metadata, connected_at, updated_at) ON public.channel_accounts TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, agent_id, channel_account_id) ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT INSERT (workspace_id, agent_id, channel_account_id, is_enabled) ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, provider, external_account_id) ON public.integrations TO aiw_platform_admin';
+    EXECUTE 'GRANT INSERT (workspace_id, provider, status, external_account_id, config, connected_at) ON public.integrations TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (status, config, connected_at, updated_at) ON public.integrations TO aiw_platform_admin';
+    EXECUTE 'GRANT INSERT (workspace_id, actor_user_id, action, resource_type, resource_id, metadata) ON public.audit_logs TO aiw_platform_admin';
     EXECUTE 'GRANT SELECT (workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at) ON public.channel_credentials TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at) ON public.channel_credentials TO aiw_platform_admin';
     EXECUTE 'GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata) ON public.channel_accounts TO aiw_platform_admin';
