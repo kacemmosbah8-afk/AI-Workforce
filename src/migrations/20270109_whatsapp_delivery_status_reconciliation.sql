@@ -4,8 +4,8 @@ BEGIN;
 CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
   p_external_message_id text,
   p_status text,
-  p_errors jsonb DEFAULT '[]'::jsonb,
-  p_provider_timestamp bigint DEFAULT NULL
+  p_errors jsonb,
+  p_provider_timestamp bigint
 ) RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
