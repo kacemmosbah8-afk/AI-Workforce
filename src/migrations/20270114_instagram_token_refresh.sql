@@ -25,6 +25,10 @@ CREATE INDEX IF NOT EXISTS idx_instagram_credentials_refresh_due
 DO $grant_platform_refresh$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_platform_admin') THEN
+    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM aiw_platform_admin';
+    EXECUTE 'REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM aiw_platform_admin';
+    EXECUTE 'REVOKE CREATE ON SCHEMA public FROM aiw_platform_admin';
+    EXECUTE 'GRANT USAGE ON SCHEMA public TO aiw_platform_admin';
     -- Preserve the platform-owner provisioning API's narrow read/write surface.
     EXECUTE 'GRANT SELECT (id, name, slug, deleted_at, plan_key, created_at) ON public.workspaces TO aiw_platform_admin';
     EXECUTE 'GRANT SELECT (id, workspace_id, name, status, current_version_id, deleted_at, created_at) ON public.agents TO aiw_platform_admin';
