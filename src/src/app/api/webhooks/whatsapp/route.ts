@@ -45,6 +45,41 @@ export async function GET(request: Request) {
   return new Response(challenge, { status: 200, headers: { ...privateHeaders, "Content-Type": "text/plain" } });
 }
 
+async function markInstagramMessageRead(accountId: string, senderId: string, providerMessageId: string, timestamp: unknown) {
+  if (!accountId || !senderId || !providerMessageId || providerMessageId.length > 255) return;
+  const eventTimestamp = /^\\d+$/.test(String(timestamp || "")) ? Number(timestamp) : 0;
+  await pool.query(
+    `WITH matched AS (
+       UPDATE public.messages m
+          SET status='read',
+              metadata=metadata || jsonb_build_object(
+                'delivery_state','read',
+                'instagram_read_at',CASE WHEN $4::bigint>0
+                  THEN to_timestamp($4::double precision/1000)
+                  ELSE clock_timestamp() END
+              )
+         FROM public.conversations c
+         JOIN public.contacts ct
+           ON ct.workspace_id=c.workspace_id AND ct.id=c.contact_id
+         JOIN public.channel_accounts ca
+           ON ca.workspace_id=c.workspace_id AND ca.id=c.channel_account_id
+        WHERE c.workspace_id=m.workspace_id AND c.id=m.conversation_id
+          AND ct.channel='instagram' AND ct.external_contact_id=$2
+          AND ca.channel='instagram' AND ca.external_account_id=$1
+          AND m.direction='outbound' AND m.external_message_id=$3
+          AND m.status IN ('queued','sent','delivered','read','failed')
+        RETURNING m.workspace_id,m.id,m.external_message_id
+     )
+     UPDATE public.whatsapp_outbox o
+        SET status='sent',provider_message_id=coalesce(o.provider_message_id,matched.external_message_id),
+            processing_started_at=NULL,processing_token=NULL,last_error_code=NULL,updated_at=clock_timestamp()
+       FROM matched
+      WHERE o.workspace_id=matched.workspace_id AND o.message_id=matched.id
+        AND o.status IN ('processing','sent','unknown','failed')`,
+    [accountId,senderId,providerMessageId,eventTimestamp],
+  );
+}
+
 async function processAccountUpdate(wabaId: string, value: any) {
   const event = String(value?.event || "");
   if (!wabaId || !event) return;
@@ -130,6 +165,14 @@ export async function POST(request: Request) {
         }
       }
       for (const event of entry?.messaging || []) {
+        if (typeof event?.read?.mid === "string" && typeof event?.sender?.id === "string") {
+          await markInstagramMessageRead(
+            String(entry?.id || ""),
+            event.sender.id,
+            event.read.mid,
+            event.timestamp,
+          );
+        }
         const accepted = await ingestInstagramMessage(String(entry?.id || ""), event);
         if (accepted) queuedOrchestrationJobs += 1;
       }
