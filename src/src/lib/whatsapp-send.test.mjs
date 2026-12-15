@@ -71,11 +71,13 @@ test("a Meta 200 response without a message ID is ambiguous, never marked sent o
 test("a Meta 200 response with a message ID is recorded as a confirmed send", async () => {
   await withSendContext({ messaging_product: "whatsapp", messages: [{ id: "wamid.confirmed-1" }] }, async (client, requests, statements) => {
     await client.query("BEGIN");
-    const result = await sendText(client, "workspace-1", "conversation-1", "Hello");
+    const result = await sendText(client, "workspace-1", "conversation-1", "Hello", "40000000-0000-4000-8000-000000000001");
     await client.query("COMMIT");
     assert.equal(result.ok, true);
     assert.equal(result.id, "wamid.confirmed-1");
     assert.equal(requests.length, 1);
+    const payload = JSON.parse(requests[0].init.body);
+    assert.equal(payload.biz_opaque_callback_data, "40000000-0000-4000-8000-000000000001");
     assert.equal(statements[0], "BEGIN");
     assert.equal(statements.at(-1), "COMMIT");
   });
