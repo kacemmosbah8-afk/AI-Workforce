@@ -34,10 +34,10 @@ BEGIN
     EXECUTE 'GRANT SELECT (workspace_id, channel, external_account_id, id, status, display_name, credential_metadata, connected_at) ON public.channel_accounts TO aiw_platform_admin';
     EXECUTE 'GRANT INSERT (workspace_id, channel, display_name, external_account_id, status, credential_metadata, connected_at, updated_at) ON public.channel_accounts TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (display_name, status, credential_metadata, connected_at, updated_at) ON public.channel_accounts TO aiw_platform_admin';
-    EXECUTE 'GRANT SELECT (workspace_id, agent_id, channel_account_id) ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, agent_id, channel_account_id, is_enabled) ON public.agent_channels TO aiw_platform_admin';
     EXECUTE 'GRANT INSERT (workspace_id, agent_id, channel_account_id, is_enabled) ON public.agent_channels TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin';
-    EXECUTE 'GRANT SELECT (workspace_id, provider, external_account_id) ON public.integrations TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, provider, external_account_id, status, config, connected_at, updated_at) ON public.integrations TO aiw_platform_admin';
     EXECUTE 'GRANT INSERT (workspace_id, provider, status, external_account_id, config, connected_at) ON public.integrations TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (status, config, connected_at, updated_at) ON public.integrations TO aiw_platform_admin';
     EXECUTE 'GRANT INSERT (workspace_id, actor_user_id, action, resource_type, resource_id, metadata) ON public.audit_logs TO aiw_platform_admin';
@@ -45,7 +45,7 @@ BEGIN
     EXECUTE 'GRANT UPDATE (encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at) ON public.channel_credentials TO aiw_platform_admin';
     EXECUTE 'GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata) ON public.channel_accounts TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (status, credential_metadata, connected_at, updated_at) ON public.channel_accounts TO aiw_platform_admin';
-    EXECUTE 'GRANT SELECT (workspace_id, channel_account_id) ON public.agent_channels TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, channel_account_id, is_enabled) ON public.agent_channels TO aiw_platform_admin';
     EXECUTE 'GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin';
   END IF;
 END
