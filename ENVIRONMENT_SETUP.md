@@ -48,12 +48,12 @@ GRANT INSERT (workspace_id, channel, display_name, external_account_id, status, 
   ON public.channel_accounts TO aiw_platform_admin;
 GRANT UPDATE (display_name, status, credential_metadata, connected_at, updated_at)
   ON public.channel_accounts TO aiw_platform_admin;
-GRANT SELECT (workspace_id, agent_id, channel_account_id)
+GRANT SELECT (workspace_id, agent_id, channel_account_id, is_enabled)
   ON public.agent_channels TO aiw_platform_admin;
 GRANT INSERT (workspace_id, agent_id, channel_account_id, is_enabled)
   ON public.agent_channels TO aiw_platform_admin;
 GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin;
-GRANT SELECT (workspace_id, provider, external_account_id)
+GRANT SELECT (workspace_id, provider, external_account_id, status, config, connected_at, updated_at)
   ON public.integrations TO aiw_platform_admin;
 GRANT INSERT (workspace_id, provider, status, external_account_id, config, connected_at)
   ON public.integrations TO aiw_platform_admin;
@@ -74,7 +74,7 @@ GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential
   ON public.channel_accounts TO aiw_platform_admin;
 GRANT UPDATE (status, credential_metadata, connected_at, updated_at)
   ON public.channel_accounts TO aiw_platform_admin;
-GRANT SELECT (workspace_id, channel_account_id)
+GRANT SELECT (workspace_id, channel_account_id, is_enabled)
   ON public.agent_channels TO aiw_platform_admin;
 GRANT UPDATE (is_enabled) ON public.agent_channels TO aiw_platform_admin;
 ```
