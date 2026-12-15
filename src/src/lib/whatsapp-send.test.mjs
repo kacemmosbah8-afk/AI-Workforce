@@ -125,7 +125,7 @@ test("Instagram replies use the connected Instagram account and scoped customer 
     await client.query("COMMIT");
     assert.equal(result?.ok, true);
     assert.equal(result?.id, "ig-message-1");
-    assert.match(requests[0].url, /ig-business-id\/messages$/);
+    assert.match(requests[0].url, /^https:\/\/graph\\.instagram\\.com\/v27\\.0\/ig-business-id\/messages$/);
     const payload = JSON.parse(requests[0].init.body);
     assert.deepEqual(payload.recipient, { id: "ig-user-123" });
     assert.deepEqual(payload.message, { text: "Hello from Instagram" });
