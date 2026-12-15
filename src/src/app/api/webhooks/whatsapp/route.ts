@@ -47,7 +47,7 @@ export async function GET(request: Request) {
 
 async function markInstagramMessageRead(accountId: string, senderId: string, providerMessageId: string, timestamp: unknown) {
   if (!accountId || !senderId || !providerMessageId || providerMessageId.length > 255) return;
-  const eventTimestamp = /^\\d+$/.test(String(timestamp || "")) ? Number(timestamp) : 0;
+  const eventTimestamp = /^\d+$/.test(String(timestamp || "")) ? Number(timestamp) : 0;
   await pool.query(
     `WITH matched AS (
        UPDATE public.messages m
@@ -132,7 +132,7 @@ export async function POST(request: Request) {
             ? providerStatus.status
             : null;
           if (!status || typeof providerStatus?.id !== "string") continue;
-          const providerTimestamp = /^\\d+$/.test(String(providerStatus.timestamp || ""))
+          const providerTimestamp = /^\d+$/.test(String(providerStatus.timestamp || ""))
             ? Number(providerStatus.timestamp)
             : null;
           await pool.query(
