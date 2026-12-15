@@ -150,15 +150,18 @@ Paddle is the current billing adapter. Start with a Paddle sandbox account, crea
 
 ## Current integration readiness
 
-The existing Vercel project environment was inspected without retrieving secret values. The following items still require platform-owner attention:
+The Preview environment and Neon Preview branch were inspected without exposing secret values. The following items remain:
 
-- **Neon AI Gateway:** readiness flags currently indicate that credits/billing are not ready. Verify the token and fund the account before setting either readiness flag to `true`.
-- **Neon Auth:** the Auth endpoint is present; verify/set the cookie secret before expecting sign-in to work.
-- **Credential encryption:** verify that APP_ENCRYPTION_KEY is a valid 64-character hex key; masked Vercel values cannot be validated from a metadata-only inspection.
-- **Meta / WhatsApp:** add App ID, App Secret, Embedded Signup v4 configuration ID, and webhook verify token. The current project only has a Graph API version value.
+- **Platform owner access:** the restricted Preview database role and `AIW_PLATFORM_DATABASE_URL` are configured, but neither `AIW_PLATFORM_OWNER_USER_IDS` nor `AIW_PLATFORM_OWNER_EMAILS` is present. Add the platform operator's Neon Auth user ID (preferred) or verified email before using the owner provisioning API.
+- **Instagram:** `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` and `INSTAGRAM_REDIRECT_URI` are not configured in Preview. OAuth and daily token-refresh code are present, but a real account cannot authorize until the platform Meta app credentials, redirect URI and advanced messaging access are ready.
+- **Email:** Resend API/webhook credentials and sender/inbound domain verification settings are not configured in Preview. Email must remain pending until real send, receive and signed-webhook smoke tests pass.
+- **Scheduled workers:** `CRON_SECRET` exists as a sensitive Preview variable and the Instagram cron route is scheduled. Its value is masked, so confirm it is non-empty in Vercel before expecting scheduled execution.
+- **Encryption:** `APP_ENCRYPTION_KEY` exists as a sensitive Preview variable. Its value is masked, so confirm it is exactly 64 hexadecimal characters before attempting OAuth token storage.
+- **Neon AI Gateway:** readiness flags indicate that credits/billing are not ready. Verify the token and fund the account before setting either readiness flag to `true`.
+- **Neon Auth:** the Auth endpoint is present; verify the cookie secret before expecting sign-in to work.
+- **Meta / WhatsApp:** add App ID, App Secret, Embedded Signup v4 configuration ID and webhook verify token. The current project environment only has the Graph API version value.
 - **Knowledge storage:** endpoint and region are present; add the S3 access key and secret and confirm the bucket exists.
 - **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
-- **Scheduled workers:** verify CRON_SECRET is non-empty in Preview and the platform database role has only the documented worker grants; masked values cannot be validated from metadata alone.
 - **Billing:** Paddle checkout, signature verification, subscription event persistence and plan entitlement foundations are implemented in the development branch. Add the Paddle API key, client token, webhook secret and three paid-plan price IDs; then run sandbox checkout, renewal, failed-payment, cancellation and customer-portal tests before enabling paid checkout.
 
 ## Platform-managed Email provisioning
