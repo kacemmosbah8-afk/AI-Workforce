@@ -163,8 +163,14 @@ export async function GET(request: Request) {
           [candidate.workspace_id,candidate.channel_account_id,JSON.stringify(metadata)],
         );
         await pool.query(
-          `UPDATE public.agent_channels SET is_enabled=false
-            WHERE workspace_id=$1 AND channel_account_id=$2`,
+          `UPDATE public.agent_channels ac SET is_enabled=false
+            WHERE ac.workspace_id=$1 AND ac.channel_account_id=$2
+              AND EXISTS (
+                SELECT 1 FROM public.channel_accounts ca
+                 WHERE ca.workspace_id=ac.workspace_id
+                   AND ca.id=ac.channel_account_id
+                   AND ca.channel='instagram'
+              )`,
           [candidate.workspace_id,candidate.channel_account_id],
         );
         reconnectRequired += 1;
