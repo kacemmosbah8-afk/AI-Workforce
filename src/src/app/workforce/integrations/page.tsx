@@ -142,7 +142,7 @@ export default function IntegrationsPage() {
               <a className="primary-button" href="/whatsapp">{whatsapp.length ? "Manage WhatsApp" : "Connect WhatsApp"} ↗</a>
             </article>
             <article className="integration-card">
-              <div className="integration-card-head"><div className="integration-logo">◎</div><span className={instagramConnected ? "integration-status connected" : "integration-status"}>{instagramConnected ? "Connected" : instagramPending ? "Authorization pending" : "Platform setup required"}</span></div>
+              <div className="integration-card-head"><div className="integration-logo">◎</div><span className={instagramConnected ? "integration-status connected" : "integration-status"}>{instagramConnected ? "Connected" : instagram.some((channel) => channel.authorization_state === "oauth_authorized_pending_activation") ? "Authorized · activation pending" : instagramPending ? "Authorization pending" : "Platform setup required"}</span></div>
               <span className="eyebrow">SOCIAL MESSAGING</span><h2>Instagram</h2><p>Receive Instagram professional-account messages in the shared Inbox. AI employees can prepare replies, while your team can take over conversations with the same handoff controls.</p>
               <div className="integration-details">{instagram.length ? instagram.map((channel) => <div key={channel.id}><b>{channel.display_name || "Instagram account"}</b><small>{channel.status === "connected" ? "Connected" : channel.authorization_state === "oauth_authorized_pending_activation" ? "Authorized · activation pending" : "Awaiting account-owner authorization"}</small>{channel.status === "pending" && channel.authorization_state !== "oauth_authorized_pending_activation" && <a className="primary-button" href={`/api/integrations/instagram/connect?accountId=${encodeURIComponent(channel.id)}`}>Connect Instagram ↗</a>}</div>) : <small>Requires a platform-managed Meta app with Instagram messaging permissions, a connected professional account and webhook subscription.</small>}</div>
               <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
@@ -192,7 +192,7 @@ export default function IntegrationsPage() {
           </section>}
           {providerStatus && !provisioning && providerStatus.providers?.some((provider: any) => provider.key === "platform_admin_database" && !provider.configured) && <div className="integration-warning">Platform channel provisioning is locked until the restricted server-only AIW_PLATFORM_DATABASE_URL connection is configured. Do not use the main database-owner URL.</div>}
           {providerStatus && provisioning && <section className="provider-readiness-panel">
-            <div className="section-head"><div><div className="eyebrow">PLATFORM OWNER</div><h2>Provision a customer channel</h2><p>Assign a platform-managed email address or register an Instagram account for authorization. Provider credentials are never entered here.</p></div></div>
+            <div className="section-head"><div><div className="eyebrow">PLATFORM OWNER</div><h2>Provision a customer channel</h2><p>Assign a platform-managed email address or reserve an Instagram connection for the workspace owner to authorize. Provider credentials are never entered here.</p></div></div>
             <div className="provider-readiness-grid">
               <label className="provider-readiness-card">Workspace
                 <select value={provisionWorkspaceId} onChange={(event) => { setProvisionWorkspaceId(event.target.value); setProvisionAgentId(""); }}>
@@ -222,7 +222,7 @@ export default function IntegrationsPage() {
               </label>
             </div>
             {provisionChannel === "email" && provisioning.channels?.email?.missing?.length > 0 && <div className="integration-warning">Email provisioning is blocked until the platform owner configures: {provisioning.channels.email.missing.join(", ")}.</div>}
-            {provisionChannel === "instagram" && <div className="integration-warning">This reserves the account only. It stays pending and cannot receive or send messages until a Meta authorization flow securely stores its access token.</div>}
+            {provisionChannel === "instagram" && <div className="integration-warning">This reserves the account only. The workspace owner must approve access; it stays paused until webhook approval and real inbound/outbound tests pass.</div>}
             <button className="primary-button" disabled={provisionBusy || !provisionWorkspaceId || !provisionAgentId || (provisionChannel === "email" && (!provisionExternalId.trim() || !provisioning.channels?.email?.configured))} onClick={() => void submitProvisioning()}>{provisionBusy ? "Provisioning…" : "Provision channel"}</button>
           </section>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
