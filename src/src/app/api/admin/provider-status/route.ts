@@ -32,6 +32,11 @@ const externalRequirements: Record<string, string[]> = {
     "Obtain production WhatsApp and Instagram messaging permissions.",
     "Verify Embedded Signup, webhook subscriptions and a real customer-owned test number/account.",
   ],
+  instagram: [
+    "Configure Instagram Business Login and request instagram_business_basic plus instagram_business_manage_messages advanced access.",
+    "Subscribe the app to Instagram messaging webhooks in the Meta App Dashboard and verify a real inbound webhook.",
+    "Complete real outbound and inbound messaging smoke tests before enabling an AI employee.",
+  ],
   email: [
     "Verify the production sending domain and configure inbound receiving.",
     "Send and receive a signed webhook test using a real mailbox.",
