@@ -61,6 +61,10 @@ export async function sendText(client: any, workspaceId: string, conversationId:
         to: [account.email],
         subject: "Message from " + (account.display_name || "our team"),
         text,
+        tags: [{
+          name: "aiw_message_id",
+          value: usageEventKey || randomUUID(),
+        }],
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
