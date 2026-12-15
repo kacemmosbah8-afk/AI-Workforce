@@ -3,6 +3,15 @@ import { unseal } from "./crypto.ts";
 import { assertPlanLimit, PlanLimitError, recordUsage } from "./usage.ts";
 import { recordProviderUsage } from "./provider-usage.ts";
 
+export class ProviderAcceptedPersistenceError extends Error {
+  readonly providerMessageId: string;
+  constructor(providerMessageId: string) {
+    super("Provider accepted the message but local usage persistence failed.");
+    this.name = "ProviderAcceptedPersistenceError";
+    this.providerMessageId = providerMessageId;
+  }
+}
+
 type WhatsAppSendResult =
   | { ok: true; retryable: false; id: string; error_code: null; plan_limit_reached: false }
   | { ok: false; retryable: boolean; ambiguous?: boolean; id: null; error_code: number | null; plan_limit_reached?: boolean }
@@ -64,6 +73,7 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     const payload = account.channel === "whatsapp"
       ? {
           messaging_product: "whatsapp",
+          biz_opaque_callback_data: usageEventKey || randomUUID(),
           recipient_type: "individual",
           to: account.phone,
           type: "text",
@@ -101,21 +111,28 @@ export async function sendText(client: any, workspaceId: string, conversationId:
     account.channel === "instagram" ? "instagram_messages" : "email_messages";
   const providerMessageId = account.channel === "email" ? data?.id :
     account.channel === "instagram" ? (data?.message_id || data?.messages?.[0]?.id) : data?.messages?.[0]?.id;
-  await recordUsage(client, workspaceId, account.agent_id, metric, 1, "message");
-  await recordUsage(client, workspaceId, account.agent_id, "outbound_messages", 1, "message");
-  await recordProviderUsage(client, workspaceId, {
-    provider: account.channel === "email" ? "resend" : "meta",
-    service: account.channel,
-    metricKey: "outbound_messages",
-    quantity: 1,
-    unit: "message",
-    idempotencyKey: (usageEventKey || randomUUID()) + ":provider-accepted",
-    agentId: account.agent_id,
-    metadata: {
-      channel: account.channel,
-      ...(typeof providerMessageId === "string" ? { provider_message_id: providerMessageId } : {}),
-    },
-  });
+  try {
+    await recordUsage(client, workspaceId, account.agent_id, metric, 1, "message");
+    await recordUsage(client, workspaceId, account.agent_id, "outbound_messages", 1, "message");
+    await recordProviderUsage(client, workspaceId, {
+      provider: account.channel === "email" ? "resend" : "meta",
+      service: account.channel,
+      metricKey: "outbound_messages",
+      quantity: 1,
+      unit: "message",
+      idempotencyKey: (usageEventKey || randomUUID()) + ":provider-accepted",
+      agentId: account.agent_id,
+      metadata: {
+        channel: account.channel,
+        ...(typeof providerMessageId === "string" ? { provider_message_id: providerMessageId } : {}),
+      },
+    });
+  } catch (error) {
+    if (typeof providerMessageId === "string" && providerMessageId.trim()) {
+      throw new ProviderAcceptedPersistenceError(providerMessageId);
+    }
+    throw error;
+  }
   if (typeof providerMessageId !== "string" || !providerMessageId.trim()) {
     return { ok: false, retryable: false, ambiguous: true, id: null, error_code: null, plan_limit_reached: false };
   }
