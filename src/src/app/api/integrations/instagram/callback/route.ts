@@ -74,12 +74,12 @@ export async function GET(request: Request) {
 
       await client.query(
         `insert into public.channel_credentials
-          (workspace_id,channel_account_id,encrypted_access_token,iv,auth_tag,key_version,expires_at)
-         values($1,$2,$3,$4,$5,1,$6)
+          (workspace_id,channel_account_id,encrypted_access_token,iv,auth_tag,key_version,expires_at,token_issued_at)
+         values($1,$2,$3,$4,$5,1,$6,now())
          on conflict(workspace_id,channel_account_id) do update
            set encrypted_access_token=excluded.encrypted_access_token,
                iv=excluded.iv,auth_tag=excluded.auth_tag,key_version=1,
-               expires_at=excluded.expires_at,updated_at=now()`,
+               expires_at=excluded.expires_at,token_issued_at=now(),refresh_lease_id=null,refresh_lease_expires_at=null,refresh_error=null,updated_at=now()`,
         [workspaceId,pending!.channelAccountId,encrypted.encrypted_access_token,encrypted.iv,encrypted.auth_tag,expiresAt],
       );
 
