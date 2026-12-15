@@ -49,6 +49,19 @@ export default function IntegrationsPage() {
   }, [provisionWorkspaceId]);
 
   useEffect(() => {
+    const instagramResult = new URLSearchParams(window.location.search).get("instagram");
+    const messages: Record<string, string> = {
+      authorized_pending_activation: "Instagram account authorized. Messaging remains paused until webhook approval and end-to-end send/receive tests are complete.",
+      setup_required: "Instagram connection is not available yet. The platform owner must finish Meta Business Login configuration.",
+      admin_required: "Only this workspace owner or admin can authorize Instagram.",
+      authorization_cancelled: "Instagram authorization was cancelled.",
+      state_expired_or_used: "The Instagram authorization link expired or was already used. Start again.",
+      token_exchange_failed: "Instagram could not complete authorization. Check account permissions and try again.",
+    };
+    if (instagramResult && messages[instagramResult]) setNotice(messages[instagramResult]);
+  }, []);
+
+  useEffect(() => {
     void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Could not load integrations."))
       .finally(() => setLoading(false));
   }, [refresh]);
