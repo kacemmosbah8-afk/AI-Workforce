@@ -65,8 +65,13 @@ test("refresh cron requires CRON_SECRET and uses a leased platform-only database
   assert.match(route, /unseal\(/);
   assert.match(route, /seal\(/);
   assert.match(route, /is_enabled=false/);
+  assert.match(route, /expires_at > now\(\)/);
+  assert.match(route, /expired_reconnect_required/);
   assert.match(migration, /GRANT SELECT \(/);
   assert.match(migration, /encrypted_access_token/);
   assert.match(migration, /refresh_lease_expires_at/);
+  assert.match(migration, /GRANT SELECT \(workspace_id, channel_account_id, encrypted_access_token/);
+  assert.match(migration, /GRANT UPDATE \(is_enabled\) ON public\.agent_channels/);
+  assert.doesNotMatch(migration, /GRANT SELECT, UPDATE ON public\.agent_channels/);
   assert.match(schedule, /instagram-token-refresh/);
 });
