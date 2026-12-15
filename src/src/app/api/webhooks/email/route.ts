@@ -13,7 +13,7 @@ function emailAddress(value: unknown) {
   if (typeof value !== "string") return "";
   const match = value.match(/<([^<>]+)>/);
   const candidate = (match?.[1] || value).trim().toLowerCase();
-  return /^\S+@\S+\\.\S+$/.test(candidate) ? candidate : "";
+  return /^\S+@\S+\.\S+$/.test(candidate) ? candidate : "";
 }
 
 function verifySvix(raw: string, request: Request, secret: string) {
