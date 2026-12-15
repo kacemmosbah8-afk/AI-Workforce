@@ -90,19 +90,19 @@ export async function GET(request: Request) {
         granted_scopes: ["instagram_business_basic","instagram_business_manage_messages"],
         authorized_at: new Date().toISOString(),
         token_expires_at: expiresAt.toISOString(),
-        activation_blockers: ["webhook_app_review_and_subscription","outbound_messaging_adapter","staging_message_smoke_test"],
+        activation_blockers: ["webhook_app_review_and_subscription","staging_inbound_outbound_smoke_test"],
       };
       await client.query(
         `update public.channel_accounts
             set external_account_id=$3,display_name=$4,status='pending',
-                connected_at=null,credential_metadata=credential_metadata || $5::jsonb,updated_at=now()
+                connected_at=null,credential_metadata=coalesce(credential_metadata,'{}'::jsonb) || $5::jsonb,updated_at=now()
           where workspace_id=$1 and id=$2`,
         [workspaceId,pending!.channelAccountId,result.userId,"@" + result.username,JSON.stringify(metadata)],
       );
       await client.query(
         `update public.integrations
             set external_account_id=$3,status='pending',
-                config=config || $4::jsonb,connected_at=null,updated_at=now()
+                config=coalesce(config,'{}'::jsonb) || $4::jsonb,connected_at=null,updated_at=now()
           where workspace_id=$1 and provider='instagram' and config->>'channel_account_id'=$2`,
         [workspaceId,pending!.channelAccountId,result.userId,JSON.stringify({
           authorization_state: metadata.authorization_state,
