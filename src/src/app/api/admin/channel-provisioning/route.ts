@@ -115,13 +115,16 @@ export async function POST(request: Request) {
   const client = await platformPool.connect();
   try {
     await client.query("BEGIN");
+    await client.query(
+      "select pg_advisory_xact_lock(hashtextextended($1,0))",
+      [workspaceId + ":channel-provisioning:" + agentId],
+    );
     const target = await client.query(
       `select w.id as workspace_id,a.id as agent_id,a.current_version_id,a.name as agent_name
          from public.workspaces w
          join public.agents a on a.workspace_id=w.id
         where w.id=$1 and a.id=$2 and w.deleted_at is null and a.deleted_at is null
-        limit 1
-        for update of w,a`,
+        limit 1`,
       [workspaceId, agentId],
     );
     if (!target.rows[0]) {
