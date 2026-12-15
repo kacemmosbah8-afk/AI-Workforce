@@ -9,6 +9,13 @@ export default function IntegrationsPage() {
   const [retellConfigured, setRetellConfigured] = useState(false);
   const [voiceEmployees, setVoiceEmployees] = useState<any[]>([]);
   const [providerStatus, setProviderStatus] = useState<any | null>(null);
+  const [provisioning, setProvisioning] = useState<any | null>(null);
+  const [provisionWorkspaceId, setProvisionWorkspaceId] = useState("");
+  const [provisionAgentId, setProvisionAgentId] = useState("");
+  const [provisionChannel, setProvisionChannel] = useState<"email" | "instagram">("email");
+  const [provisionExternalId, setProvisionExternalId] = useState("");
+  const [provisionDisplayName, setProvisionDisplayName] = useState("");
+  const [provisionBusy, setProvisionBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -33,6 +40,10 @@ export default function IntegrationsPage() {
     setRetellConfigured(retell.api_key_configured === true);
     setVoiceEmployees(retell.employees || []);
     setProviderStatus(providerReadiness?.providers ? providerReadiness : null);
+    setProvisioning(ownerProvisioning?.workspaces ? ownerProvisioning : null);
+    if (ownerProvisioning?.workspaces?.length && !provisionWorkspaceId) {
+      setProvisionWorkspaceId(ownerProvisioning.workspaces[0].id);
+    }
   }, []);
 
   useEffect(() => {
@@ -41,9 +52,43 @@ export default function IntegrationsPage() {
   }, [refresh]);
 
 
+  const provisionWorkspaceAgents = (provisioning?.agents || []).filter((agent: any) =>
+    agent.workspace_id === provisionWorkspaceId && agent.current_version_id && agent.status !== "archived"
+  );
   const whatsapp = channels.filter((channel) => channel.channel === "whatsapp");
   const instagram = channels.filter((channel) => channel.channel === "instagram");
   const email = channels.filter((channel) => channel.channel === "email");
+
+  const submitProvisioning = async () => {
+    setProvisionBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/channel-provisioning", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspace_id: provisionWorkspaceId,
+          agent_id: provisionAgentId,
+          channel: provisionChannel,
+          external_account_id: provisionExternalId,
+          display_name: provisionDisplayName,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not provision this channel.");
+      setNotice(result.authorization_required
+        ? "Account reserved. Meta authorization is still required before Instagram can receive or send messages."
+        : "Email channel provisioned and assigned to the selected AI employee.");
+      setProvisionExternalId("");
+      setProvisionDisplayName("");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not provision this channel.");
+    } finally {
+      setProvisionBusy(false);
+    }
+  };
 
   return (
     <main className="app-shell">
@@ -125,6 +170,38 @@ export default function IntegrationsPage() {
               </article>)}
             </div>
             <p className="provider-readiness-footnote">This check confirms that required environment variables exist. It does not prove provider approval, valid credentials, available credits, webhook delivery or successful live calls. Verify each integration in staging before enabling it for customers.</p>
+          </section>}
+          {providerStatus && provisioning && <section className="provider-readiness-panel">
+            <div className="section-head"><div><div className="eyebrow">PLATFORM OWNER</div><h2>Provision a customer channel</h2><p>Assign a platform-managed email address or register an Instagram account for authorization. Provider credentials are never entered here.</p></div></div>
+            <div className="provider-readiness-grid">
+              <label className="provider-readiness-card">Workspace
+                <select value={provisionWorkspaceId} onChange={(event) => { setProvisionWorkspaceId(event.target.value); setProvisionAgentId(""); }}>
+                  <option value="">Choose workspace</option>
+                  {provisioning.workspaces.map((workspace: any) => <option key={workspace.id} value={workspace.id}>{workspace.name} · {workspace.slug}</option>)}
+                </select>
+              </label>
+              <label className="provider-readiness-card">AI employee
+                <select value={provisionAgentId} onChange={(event) => setProvisionAgentId(event.target.value)}>
+                  <option value="">Choose saved AI employee</option>
+                  {provisionWorkspaceAgents.map((agent: any) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                </select>
+              </label>
+              <label className="provider-readiness-card">Channel
+                <select value={provisionChannel} onChange={(event) => { setProvisionChannel(event.target.value as "email" | "instagram"); setProvisionExternalId(""); setProvisionDisplayName(""); }}>
+                  <option value="email">Email</option>
+                  <option value="instagram">Instagram (pending authorization)</option>
+                </select>
+              </label>
+              <label className="provider-readiness-card">{provisionChannel === "email" ? "Workspace email address" : "Instagram professional account ID"}
+                <input value={provisionExternalId} onChange={(event) => setProvisionExternalId(event.target.value)} placeholder={provisionChannel === "email" ? "support@your-verified-domain.com" : "Numeric Instagram account ID"} />
+              </label>
+              <label className="provider-readiness-card">Display name (optional)
+                <input value={provisionDisplayName} onChange={(event) => setProvisionDisplayName(event.target.value)} placeholder={provisionChannel === "email" ? "Customer support" : "Instagram business"} />
+              </label>
+            </div>
+            {provisionChannel === "email" && provisioning.channels?.email?.missing?.length > 0 && <div className="integration-warning">Email provisioning is blocked until the platform owner configures: {provisioning.channels.email.missing.join(", ")}.</div>}
+            {provisionChannel === "instagram" && <div className="integration-warning">This reserves the account only. It stays pending and cannot receive or send messages until a Meta authorization flow securely stores its access token.</div>}
+            <button className="primary-button" disabled={provisionBusy || !provisionWorkspaceId || !provisionAgentId || !provisionExternalId.trim()} onClick={() => void submitProvisioning()}>{provisionBusy ? "Provisioning…" : "Provision channel"}</button>
           </section>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
         </div>
