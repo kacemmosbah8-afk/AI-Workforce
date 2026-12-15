@@ -37,9 +37,13 @@ export async function GET(request: Request) {
   const mode = url.searchParams.get("hub.mode");
   const token = url.searchParams.get("hub.verify_token") || "";
   const challenge = url.searchParams.get("hub.challenge") || "";
-  const expected = process.env.WHATSAPP_VERIFY_TOKEN || "";
-  if (mode !== "subscribe" || !expected || token.length !== expected.length ||
-      !timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
+  const expectedTokens = [process.env.WHATSAPP_VERIFY_TOKEN, process.env.INSTAGRAM_VERIFY_TOKEN]
+    .map((value) => value?.trim() || "")
+    .filter(Boolean);
+  const validToken = expectedTokens.some((expected) =>
+    token.length === expected.length && timingSafeEqual(Buffer.from(token), Buffer.from(expected))
+  );
+  if (mode !== "subscribe" || !validToken) {
     return new Response("Forbidden", { status: 403, headers: privateHeaders });
   }
   return new Response(challenge, { status: 200, headers: { ...privateHeaders, "Content-Type": "text/plain" } });
@@ -96,9 +100,6 @@ async function processAccountUpdate(wabaId: string, value: any) {
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.META_APP_SECRET;
-  if (!secret) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers: privateHeaders });
-
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > 2_000_000) return Response.json({ error: "Payload too large." }, { status: 413, headers: privateHeaders });
   const raw = await request.text();
@@ -106,14 +107,19 @@ export async function POST(request: Request) {
     return Response.json({ error: "Payload too large." }, { status: 413, headers: privateHeaders });
   }
 
+  let body: any;
+  try { body = JSON.parse(raw); }
+  catch { return Response.json({ error: "Invalid JSON payload." }, { status: 400, headers: privateHeaders }); }
+
+  const secret = body?.object === "instagram"
+    ? process.env.INSTAGRAM_APP_SECRET || process.env.META_APP_SECRET
+    : process.env.META_APP_SECRET;
+  if (!secret) return Response.json({ error: "Webhook is not configured." }, { status: 503, headers: privateHeaders });
+
   const signature = request.headers.get("x-hub-signature-256") || "";
   if (!validSignature(raw, signature, secret)) {
     return Response.json({ error: "Invalid webhook signature." }, { status: 401, headers: privateHeaders });
   }
-
-  let body: any;
-  try { body = JSON.parse(raw); }
-  catch { return Response.json({ error: "Invalid JSON payload." }, { status: 400, headers: privateHeaders }); }
 
   try {
     let queuedOrchestrationJobs = 0;
