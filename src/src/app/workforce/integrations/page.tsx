@@ -77,7 +77,7 @@ export default function IntegrationsPage() {
           workspace_id: provisionWorkspaceId,
           agent_id: provisionAgentId,
           channel: provisionChannel,
-          external_account_id: provisionExternalId,
+          external_account_id: provisionChannel === "email" ? provisionExternalId : "",
           display_name: provisionDisplayName,
         }),
       });
@@ -131,7 +131,7 @@ export default function IntegrationsPage() {
             <article className="integration-card">
               <div className="integration-card-head"><div className="integration-logo">◎</div><span className={instagramConnected ? "integration-status connected" : "integration-status"}>{instagramConnected ? "Connected" : instagramPending ? "Authorization pending" : "Platform setup required"}</span></div>
               <span className="eyebrow">SOCIAL MESSAGING</span><h2>Instagram</h2><p>Receive Instagram professional-account messages in the shared Inbox. AI employees can prepare replies, while your team can take over conversations with the same handoff controls.</p>
-              <div className="integration-details">{instagram.length ? instagram.map((channel) => <div key={channel.id}><b>{channel.display_name || "Instagram account"}</b><small>{channel.external_account_id} · {channel.status === "connected" ? "Connected" : "Awaiting Meta authorization"}</small></div>) : <small>Requires a platform-managed Meta app with Instagram messaging permissions, a connected professional account and webhook subscription.</small>}</div>
+              <div className="integration-details">{instagram.length ? instagram.map((channel) => <div key={channel.id}><b>{channel.display_name || "Instagram account"}</b><small>{channel.status === "connected" ? "Connected" : channel.authorization_state === "oauth_authorized_pending_activation" ? "Authorized · activation pending" : "Awaiting account-owner authorization"}</small>{channel.status === "pending" && channel.authorization_state !== "oauth_authorized_pending_activation" && <a className="primary-button" href={`/api/integrations/instagram/connect?accountId=${encodeURIComponent(channel.id)}`}>Connect Instagram ↗</a>}</div>) : <small>Requires a platform-managed Meta app with Instagram messaging permissions, a connected professional account and webhook subscription.</small>}</div>
               <a className="secondary-button" href="/workforce/inbox">Open shared Inbox ↗</a>
             </article>
             <article className="integration-card">
@@ -199,16 +199,18 @@ export default function IntegrationsPage() {
                   <option value="instagram">Instagram (pending authorization)</option>
                 </select>
               </label>
-              <label className="provider-readiness-card">{provisionChannel === "email" ? "Workspace email address" : "Instagram professional account ID"}
-                <input value={provisionExternalId} onChange={(event) => setProvisionExternalId(event.target.value)} placeholder={provisionChannel === "email" ? "support@your-verified-domain.com" : "Numeric Instagram account ID"} />
-              </label>
+              {provisionChannel === "email" ? <label className="provider-readiness-card">Workspace email address
+                <input value={provisionExternalId} onChange={(event) => setProvisionExternalId(event.target.value)} placeholder="support@your-verified-domain.com" />
+              </label> : <div className="provider-readiness-card">Instagram account
+                <p>The customer’s workspace owner connects the professional account through a secure Meta approval screen. No account ID or password is entered here.</p>
+              </div>}
               <label className="provider-readiness-card">Display name (optional)
                 <input value={provisionDisplayName} onChange={(event) => setProvisionDisplayName(event.target.value)} placeholder={provisionChannel === "email" ? "Customer support" : "Instagram business"} />
               </label>
             </div>
             {provisionChannel === "email" && provisioning.channels?.email?.missing?.length > 0 && <div className="integration-warning">Email provisioning is blocked until the platform owner configures: {provisioning.channels.email.missing.join(", ")}.</div>}
             {provisionChannel === "instagram" && <div className="integration-warning">This reserves the account only. It stays pending and cannot receive or send messages until a Meta authorization flow securely stores its access token.</div>}
-            <button className="primary-button" disabled={provisionBusy || !provisionWorkspaceId || !provisionAgentId || !provisionExternalId.trim() || (provisionChannel === "email" && !provisioning.channels?.email?.configured)} onClick={() => void submitProvisioning()}>{provisionBusy ? "Provisioning…" : "Provision channel"}</button>
+            <button className="primary-button" disabled={provisionBusy || !provisionWorkspaceId || !provisionAgentId || (provisionChannel === "email" && (!provisionExternalId.trim() || !provisioning.channels?.email?.configured))} onClick={() => void submitProvisioning()}>{provisionBusy ? "Provisioning…" : "Provision channel"}</button>
           </section>}
           <section className="integration-platform-note"><strong>Platform-managed credentials</strong><p>Meta App credentials, AI Gateway access, voice provider keys, private file storage and scheduled job secrets are configured once by the platform owner. Workspace members only complete provider authorization where required.</p></section>
         </div>
