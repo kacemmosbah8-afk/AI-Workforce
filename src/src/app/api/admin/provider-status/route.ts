@@ -12,6 +12,7 @@ function configured(name: string) {
   if (name === "APP_ENCRYPTION_KEY") return /^[a-f0-9]{64}$/i.test(value);
   if (name === "RESEND_FROM_EMAIL") return /^\s*(?:[^<>]*<)?[^<>\s]+@[^<>\s]+\.[^<>\s]+>?\s*$/.test(value);
   if (name === "RESEND_INBOUND_DOMAIN") return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(value);
+  if (name === "AIW_PLATFORM_DATABASE_URL") return /^postgres(?:ql)?:\/\//i.test(value);
   if (name.startsWith("PADDLE_PRICE_")) return /^pri_[a-z0-9]{20,40}$/i.test(value);
   if (name === "PADDLE_ENVIRONMENT") return ["sandbox", "production"].includes(value);
   if (name === "NEON_AI_GATEWAY_BASE_URL" || name === "AWS_ENDPOINT_URL_S3") {
