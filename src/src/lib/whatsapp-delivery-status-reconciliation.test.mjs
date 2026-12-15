@@ -21,11 +21,13 @@ test("confirmed delivery states cannot be downgraded by sent or failed callbacks
 test("delivery callbacks can reconcile a known provider ID from the outbox", async () => {
   const sql = await readFile(migrationUrl, "utf8");
   assert.ok(sql.includes("o.provider_message_id=p_external_message_id"));
+  assert.ok(sql.includes("o.message_id::text=p_callback_data"));
   assert.ok(sql.includes("AND status IN ('processing','sent','unknown','failed')"));
 });
 
 test("WhatsApp webhook forwards Meta's provider timestamp to the reconciliation function", async () => {
   const route = await readFile(webhookUrl, "utf8");
   assert.ok(route.includes("providerStatus.timestamp"));
-  assert.ok(route.includes("apply_whatsapp_delivery_status($1,$2,$3::jsonb,$4)"));
+  assert.ok(route.includes("apply_whatsapp_delivery_status($1,$2,$3::jsonb,$4,$5)"));
+  assert.ok(route.includes("providerStatus.biz_opaque_callback_data"));
 });
