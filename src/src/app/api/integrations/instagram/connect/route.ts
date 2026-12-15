@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { auth } from "@/lib/auth/server";
 import { tenant } from "@/lib/tenant";
 import { createInstagramOAuthState, buildInstagramAuthorizationUrl, instagramOAuthReadiness } from "@/lib/instagram-oauth";
@@ -61,7 +60,7 @@ export async function GET(request: Request) {
       const reason = result.error === "admin_required" ? "admin_required" : "account_not_pending";
       return Response.redirect(new URL("/workforce/integrations?instagram=" + reason, request.url), 302);
     }
-    return Response.redirect(result.url, 302, { headers });
+    return new Response(null, { status: 302, headers: { ...headers, Location: result.url } });
   } catch {
     return Response.redirect(new URL("/workforce/integrations?instagram=connect_failed", request.url), 302);
   }
