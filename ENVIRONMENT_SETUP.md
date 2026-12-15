@@ -59,7 +59,8 @@ After configuring the Preview variable, confirm the owner console can list works
 | NEON_AI_GATEWAY_TOKEN | AI Employee inference | Neon AI Gateway credential |
 | NEON_AI_GATEWAY_CREDITS_READY | AI Employee inference readiness | Set to `true` only after verifying usable credits in the provider account |
 | AI_GATEWAY_BILLING_READY | AI Gateway billing readiness | Set to `true` only after billing/usage limits are verified |
-| AIW_PLATFORM_DATABASE_URL | Platform-owner cross-workspace provisioning | Dedicated server-only PostgreSQL role with BYPASSRLS and narrowly scoped grants; never the database-owner URL |\n| AIW_PLATFORM_OWNER_USER_IDS | Platform owner console | Comma-separated Neon Auth user IDs; preferred allowlist |
+| AIW_PLATFORM_DATABASE_URL | Platform-owner cross-workspace provisioning | Dedicated server-only PostgreSQL role with BYPASSRLS and narrowly scoped grants; never the database-owner URL |
+| AIW_PLATFORM_OWNER_USER_IDS | Platform owner console | Comma-separated Neon Auth user IDs; preferred allowlist |
 | AIW_PLATFORM_OWNER_EMAILS | Platform owner console | Comma-separated verified owner emails; fallback allowlist |
 | NEON_AI_MODEL | Default model | Default: gpt-5-mini |
 | APP_ENCRYPTION_KEY | Encrypting tenant provider credentials | Exactly 64 hex characters (32 random bytes) |
