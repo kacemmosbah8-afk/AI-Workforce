@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { auth } from "@/lib/auth/server";
 import { isPlatformOwner } from "@/lib/platform-owner";
 import { getPlatformDatabasePool } from "@/lib/platform-db";
@@ -78,14 +79,16 @@ export async function POST(request: Request) {
   const workspaceId = typeof body.workspace_id === "string" ? body.workspace_id.trim() : "";
   const agentId = typeof body.agent_id === "string" ? body.agent_id.trim() : "";
   const channel = body.channel === "email" || body.channel === "instagram" ? body.channel : null;
-  const externalAccountId = typeof body.external_account_id === "string"
+  const suppliedExternalAccountId = typeof body.external_account_id === "string"
     ? body.external_account_id.trim().toLowerCase()
     : "";
+  const externalAccountId = channel === "instagram" ? "pending:" + randomUUID() : suppliedExternalAccountId;
   const displayName = typeof body.display_name === "string" ? body.display_name.trim().slice(0, 120) : "";
 
   if (!uuid.test(workspaceId) || !uuid.test(agentId) || !channel ||
+      (channel === "instagram" && suppliedExternalAccountId.length > 0) ||
       !validateProvisionableAccount(channel, externalAccountId)) {
-    return Response.json({ error: "Choose a valid workspace, employee, channel and provider account identifier." }, { status: 400, headers });
+    return Response.json({ error: "Choose a valid workspace, employee and channel. Instagram account identity is collected securely during Meta authorization." }, { status: 400, headers });
   }
 
   let status: "connected" | "pending" = "pending";
