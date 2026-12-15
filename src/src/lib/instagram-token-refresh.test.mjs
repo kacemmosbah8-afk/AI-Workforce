@@ -76,7 +76,7 @@ test("refresh cron requires CRON_SECRET and uses a leased platform-only database
   assert.match(route, /is_enabled=false/);
   assert.match(
     route,
-    /UPDATE public\\.agent_channels ac SET is_enabled=false[\\s\\S]*?JOIN public\\.channel_accounts ca[\\s\\S]*?ca\\.channel='instagram'[\\s\\S]*?cc\\.expires_at <= now\\(\\)/,
+    /UPDATE public\.agent_channels ac SET is_enabled=false[\s\S]*?JOIN public\.channel_accounts ca[\s\S]*?ca\.channel='instagram'[\s\S]*?cc\.expires_at <= now\(\)/,
     "expired-token disablement must be restricted to Instagram channel accounts",
   );
   assert.match(route, /expires_at > now\(\)/);
