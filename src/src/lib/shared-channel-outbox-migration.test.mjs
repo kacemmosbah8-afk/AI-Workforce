@@ -16,7 +16,7 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
     await client.query(
       `CREATE TABLE public.workspaces(id uuid PRIMARY KEY,owner_user_id uuid NOT NULL);
        CREATE TABLE public.conversations(workspace_id uuid NOT NULL,id uuid NOT NULL,status text NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(workspace_id,id));
-       CREATE TABLE public.messages(workspace_id uuid NOT NULL,id uuid NOT NULL,conversation_id uuid NOT NULL,direction text NOT NULL,sender_type text NOT NULL,content text NOT NULL,status text NOT NULL,metadata jsonb NOT NULL DEFAULT '{}'::jsonb,PRIMARY KEY(workspace_id,id));
+       CREATE TABLE public.messages(workspace_id uuid NOT NULL,id uuid NOT NULL,conversation_id uuid NOT NULL,direction text NOT NULL,sender_type text NOT NULL,content text NOT NULL,status text NOT NULL,external_message_id text,metadata jsonb NOT NULL DEFAULT '{}'::jsonb,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(workspace_id,id));
        CREATE TABLE public.whatsapp_outbox(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),workspace_id uuid NOT NULL,message_id uuid NOT NULL,status text NOT NULL,attempt_count integer NOT NULL DEFAULT 0,next_attempt_at timestamptz NOT NULL DEFAULT now(),processing_started_at timestamptz,provider_message_id text,last_error_code text,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
        CREATE TABLE public.handoffs(workspace_id uuid NOT NULL,conversation_id uuid NOT NULL,reason text NOT NULL,status text NOT NULL);
        GRANT USAGE ON SCHEMA public TO aiw_app;`
@@ -25,6 +25,8 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
     await client.query(migration);
     const fencingMigration = await readFile(new URL("../../migrations/20270108_whatsapp_outbox_lease_fencing.sql", import.meta.url), "utf8");
     await client.query(fencingMigration);
+    const reconciliationMigration = await readFile(new URL("../../migrations/20270109_whatsapp_delivery_status_reconciliation.sql", import.meta.url), "utf8");
+    await client.query(reconciliationMigration);
 
     const workspace = "10000000-0000-4000-8000-000000000001";
     const owner = "20000000-0000-4000-8000-000000000001";
@@ -70,6 +72,54 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
       [humanMessage,token],
     );
     assert.equal(staleCommit.rowCount,0,"an expired worker token must not commit a late success");
+
+    await client.query("UPDATE public.messages SET external_message_id='wamid.monotonic-1' WHERE id=$1", [humanMessage]);
+    for (const [status,timestamp] of [["sent",100],["delivered",101],["read",102]]) {
+      const applied = await client.query(
+        "SELECT public.apply_whatsapp_delivery_status($1,$2,'[]'::jsonb,$3) AS applied",
+        ["wamid.monotonic-1",status,timestamp],
+      );
+      assert.equal(applied.rows[0].applied,true);
+    }
+    // Older sent and a later failed callback cannot downgrade a confirmed read.
+    await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'sent','[]'::jsonb,99)",
+      ["wamid.monotonic-1"],
+    );
+    await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'failed','[]'::jsonb,103)",
+      ["wamid.monotonic-1"],
+    );
+    const readState = await client.query(
+      "SELECT status,metadata->>'delivery_state' AS delivery_state,metadata->>'provider_status_timestamp' AS provider_timestamp FROM public.messages WHERE id=$1",
+      [humanMessage],
+    );
+    assert.equal(readState.rows[0].status,"read");
+    assert.equal(readState.rows[0].delivery_state,"read");
+    assert.equal(readState.rows[0].provider_timestamp,"102");
+
+    // A later delivered callback is stronger evidence than an earlier failure.
+    await client.query("UPDATE public.messages SET external_message_id='wamid.recovered-1',status='failed',metadata=jsonb_build_object('delivery_state','failed') WHERE id=$1", [agentMessage]);
+    await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'failed','[]'::jsonb,200)",
+      ["wamid.recovered-1"],
+    );
+    await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'delivered','[]'::jsonb,201)",
+      ["wamid.recovered-1"],
+    );
+    const recovered = await client.query(
+      "SELECT status,metadata->>'delivery_state' AS delivery_state FROM public.messages WHERE id=$1",
+      [agentMessage],
+    );
+    assert.equal(recovered.rows[0].status,"delivered");
+    assert.equal(recovered.rows[0].delivery_state,"delivered");
+
+    const unmatched = await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'delivered','[]'::jsonb,300) AS applied",
+      ["wamid.not-found"],
+    );
+    assert.equal(unmatched.rows[0].applied,false,"an unmatched provider ID must not mutate any message");
   } finally {
     client.release();
     await pool.end();
