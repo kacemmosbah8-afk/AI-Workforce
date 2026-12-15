@@ -23,11 +23,14 @@ export async function GET() {
     return Response.json({ error: "Platform owner access is required." }, { status: data?.user?.id ? 403 : 401, headers });
   }
 
+  const platformPool = getPlatformDatabasePool();
+  if (!platformPool) return Response.json({ error: "Platform administration database access is not configured." }, { status: 503, headers });
+
   const [workspaces, agents] = await Promise.all([
-    pool.query(
+    platformPool.query(
       "select id,name,slug from public.workspaces where deleted_at is null order by created_at desc limit 200",
     ),
-    pool.query(
+    platformPool.query(
       `select a.id,a.workspace_id,a.name,a.status,a.current_version_id
          from public.agents a
          join public.workspaces w on w.id=a.workspace_id and w.deleted_at is null
