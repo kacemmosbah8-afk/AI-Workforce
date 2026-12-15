@@ -115,17 +115,17 @@ CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
   p_external_message_id text,p_status text,p_errors jsonb,p_provider_timestamp bigint
 ) RETURNS boolean
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public
-AS $ SELECT public.apply_whatsapp_delivery_status(
+AS $$ SELECT public.apply_whatsapp_delivery_status(
   p_external_message_id,p_status,p_errors,p_provider_timestamp,NULL::text
-); $;
+); $$;
 
 CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
   p_external_message_id text,p_status text,p_errors jsonb DEFAULT '[]'::jsonb
 ) RETURNS boolean
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public
-AS $ SELECT public.apply_whatsapp_delivery_status(
+AS $$ SELECT public.apply_whatsapp_delivery_status(
   p_external_message_id,p_status,p_errors,NULL::bigint,NULL::text
-); $;
+); $$;
 
 REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb,bigint,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb,bigint) FROM PUBLIC;
