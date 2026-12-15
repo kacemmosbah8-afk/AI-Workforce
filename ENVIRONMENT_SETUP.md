@@ -42,6 +42,23 @@ GRANT SELECT, INSERT, UPDATE
   TO aiw_platform_admin;
 GRANT INSERT (workspace_id, actor_user_id, action, resource_type, resource_id, metadata)
   ON public.audit_logs TO aiw_platform_admin;
+
+-- Required only for the scheduled Instagram token-refresh worker.
+-- These grants expose encrypted token envelopes to a server-only cron role;
+-- they do not grant access to customer messages, contacts or conversation content.
+GRANT SELECT (
+  workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag,
+  expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at
+) ON public.channel_credentials TO aiw_platform_admin;
+GRANT UPDATE (
+  encrypted_access_token, iv, auth_tag, expires_at, token_issued_at,
+  refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at
+) ON public.channel_credentials TO aiw_platform_admin;
+GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata)
+  ON public.channel_accounts TO aiw_platform_admin;
+GRANT UPDATE (status, credential_metadata, updated_at)
+  ON public.channel_accounts TO aiw_platform_admin;
+GRANT SELECT, UPDATE ON public.agent_channels TO aiw_platform_admin;
 ```
 
 Use the role's pooled connection string as `AIW_PLATFORM_DATABASE_URL` in Preview first. The application uses it only after validating the signed-in user against the platform-owner allowlist. The API writes channel assignments and audit records; it cannot delete customer data or read stored channel tokens. Keep `DATABASE_URL` assigned to the separate least-privilege `aiw_app` role.
@@ -123,7 +140,7 @@ The existing Vercel project environment was inspected without retrieving secret 
 - **Meta / WhatsApp:** add App ID, App Secret, Embedded Signup v4 configuration ID, and webhook verify token. The current project only has a Graph API version value.
 - **Knowledge storage:** endpoint and region are present; add the S3 access key and secret and confirm the bucket exists.
 - **Voice:** add the Retell API key and configure a Retell agent/number for each employee that will place or receive calls.
-- **Scheduled reports:** verify CRON_SECRET is non-empty in the intended Vercel environments; masked values cannot be validated from metadata alone.
+- **Scheduled workers:** verify CRON_SECRET is non-empty in Preview and the platform database role has only the documented worker grants; masked values cannot be validated from metadata alone.
 - **Billing:** Paddle checkout, signature verification, subscription event persistence and plan entitlement foundations are implemented in the development branch. Add the Paddle API key, client token, webhook secret and three paid-plan price IDs; then run sandbox checkout, renewal, failed-payment, cancellation and customer-portal tests before enabling paid checkout.
 
 ## Platform-managed Email provisioning
@@ -139,7 +156,7 @@ The three true/false flags are owner attestations, not automatic Resend API chec
 
 ## Instagram provisioning status
 
-The Platform Owner panel can reserve a professional Instagram account ID against a workspace and AI employee, but it deliberately leaves the account pending and the assignment disabled. The current branch does not yet implement the Instagram OAuth authorization/token exchange flow. Do not mark an Instagram account connected or enable messaging until Meta authorization, encrypted token storage, webhook subscription and a real inbound/outbound smoke test are implemented and verified.
+The Platform Owner panel can reserve a professional Instagram account ID against a workspace and AI employee, but it deliberately leaves the account pending and the assignment disabled. The branch implements Instagram Business Login OAuth and encrypted long-lived token storage. A daily token-refresh worker claims due credentials with a five-minute lease, refreshes only tokens that are at least 24 hours old and still valid, verifies the returned account identity, and stores the new encrypted token and expiry. The worker uses AIW_PLATFORM_DATABASE_URL with narrowly scoped grants; it never writes token plaintext to logs. If refresh fails near expiry, the account is returned to pending and its AI employee assignment is disabled so an owner/admin must reconnect. The daily schedule is /api/cron/instagram-token-refresh. This automation is not live until the Preview migration is applied, the platform DB role grants are installed, CRON_SECRET and Instagram credentials are configured, and a real account refresh has been observed.
 
 ## Instagram Business Login setup
 
@@ -152,6 +169,10 @@ The Platform Owner panel can reserve a professional Instagram account ID against
 7. The platform owner reserves Instagram for a workspace and assigns an AI employee. The workspace owner/admin then clicks **Connect Instagram** and approves the Meta consent screen. No Instagram password, account ID or provider key is entered into AI Workforce.
 8. The callback exchanges the authorization code, obtains and verifies a long-lived token and stores it encrypted in `channel_credentials`. OAuth state is random, hashed in the database, bound to the workspace/user/account, expires after 10 minutes and is single-use.
 9. The channel intentionally remains `pending` and the AI employee assignment remains disabled after OAuth. The Instagram Send API adapter uses `graph.instagram.com`; do not enable messaging until the webhook reaches the Preview endpoint and real inbound/outbound smoke tests pass.
+
+10. The daily `/api/cron/instagram-token-refresh` worker checks tokens expiring within 14 days. It uses a row-level lease with `FOR UPDATE SKIP LOCKED` to prevent duplicate concurrent refreshes, and refreshes only when the token is at least 24 hours old and has not expired. After refresh it calls `/me` and verifies the returned Instagram user ID before replacing the encrypted token.
+11. Apply migration `20270114_instagram_token_refresh.sql` to Preview and ensure the restricted `aiw_platform_admin` role has the additional column-level grants in the platform database section. The role must remain unable to read customer messages, contacts or conversation data.
+12. If a refresh fails while the token is within 48 hours of expiry, the worker leaves the account pending, disables its employee assignment and records only a generic error code. The account owner/admin must reconnect through OAuth.
 
 The current implementation uses Instagram Login directly (`instagram.com/oauth/authorize`, `api.instagram.com/oauth/access_token`, and `graph.instagram.com` token/profile endpoints). This is the newer Instagram Login model; Meta's changelog says it does not require a linked Facebook Page and uses the `instagram_business_basic` and `instagram_business_manage_messages` permission names. See <https://developers.facebook.com/docs/instagram/platform/instagram-api/changelog/>.
 
