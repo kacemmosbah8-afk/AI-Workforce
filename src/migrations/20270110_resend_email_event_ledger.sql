@@ -25,7 +25,6 @@ CREATE INDEX IF NOT EXISTS idx_resend_email_events_provider_email
   ON public.resend_email_events(provider_email_id,occurred_at DESC);
 
 ALTER TABLE public.resend_email_events ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.resend_email_events FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.resend_email_events FROM PUBLIC,aiw_app;
 
 CREATE OR REPLACE FUNCTION public.apply_resend_email_event(
@@ -42,6 +41,9 @@ DECLARE
   v_workspace_id uuid;
   v_message_id uuid;
   v_inserted_id uuid;
+  v_current_state text;
+  v_current_rank integer;
+  v_incoming_rank integer;
   v_event_time timestamptz := coalesce(p_occurred_at,clock_timestamp());
 BEGIN
   IF p_provider_event_id IS NULL OR length(p_provider_event_id)=0 OR length(p_provider_event_id)>255
@@ -80,32 +82,57 @@ BEGIN
     RETURN true;
   END IF;
 
-  -- Keep the complete event history in the ledger. Only the latest timestamp
-  -- may update the current delivery state; engagement/complaint events never
-  -- downgrade a confirmed delivery.
+  -- Delivered is stronger evidence than sent, delayed, bounced, failed or suppressed.
+  -- Older events and weaker states remain in the ledger but cannot downgrade the message.
   IF v_message_id IS NOT NULL AND p_event_type IN (
     'email.sent','email.delivered','email.delivery_delayed','email.bounced',
     'email.failed','email.suppressed'
   ) THEN
-    UPDATE public.messages
-       SET status=CASE p_event_type
-         WHEN 'email.sent' THEN CASE WHEN status IN ('queued','sent') THEN 'sent' ELSE status END
-         WHEN 'email.delivered' THEN 'delivered'
-         WHEN 'email.bounced' THEN 'failed'
-         WHEN 'email.failed' THEN 'failed'
-         WHEN 'email.suppressed' THEN 'failed'
-         ELSE status
-       END,
-       metadata=metadata || jsonb_build_object(
-         'email_delivery_state',p_event_type,
-         'email_delivery_event_at',v_event_time,
-         'email_provider_email_id',p_provider_email_id
-       )
-     WHERE workspace_id=v_workspace_id AND id=v_message_id
-       AND (
-         coalesce(metadata->>'email_delivery_event_at','')=''
-         OR (metadata->>'email_delivery_event_at')::timestamptz <= v_event_time
-       );
+    SELECT metadata->>'email_delivery_state'
+      INTO v_current_state
+      FROM public.messages
+     WHERE workspace_id=v_workspace_id AND id=v_message_id;
+
+    v_current_rank := CASE v_current_state
+      WHEN 'email.sent' THEN 1
+      WHEN 'email.delivery_delayed' THEN 1
+      WHEN 'email.bounced' THEN 2
+      WHEN 'email.failed' THEN 2
+      WHEN 'email.suppressed' THEN 2
+      WHEN 'email.delivered' THEN 3
+      ELSE 0
+    END;
+    v_incoming_rank := CASE p_event_type
+      WHEN 'email.sent' THEN 1
+      WHEN 'email.delivery_delayed' THEN 1
+      WHEN 'email.bounced' THEN 2
+      WHEN 'email.failed' THEN 2
+      WHEN 'email.suppressed' THEN 2
+      WHEN 'email.delivered' THEN 3
+      ELSE 0
+    END;
+
+    IF v_incoming_rank >= v_current_rank THEN
+      UPDATE public.messages
+         SET status=CASE p_event_type
+           WHEN 'email.sent' THEN CASE WHEN status IN ('queued','sent') THEN 'sent' ELSE status END
+           WHEN 'email.delivered' THEN 'delivered'
+           WHEN 'email.bounced' THEN 'failed'
+           WHEN 'email.failed' THEN 'failed'
+           WHEN 'email.suppressed' THEN 'failed'
+           ELSE status
+         END,
+         metadata=metadata || jsonb_build_object(
+           'email_delivery_state',p_event_type,
+           'email_delivery_event_at',v_event_time,
+           'email_provider_email_id',p_provider_email_id
+         )
+       WHERE workspace_id=v_workspace_id AND id=v_message_id
+         AND (
+           coalesce(metadata->>'email_delivery_event_at','')=''
+           OR (metadata->>'email_delivery_event_at')::timestamptz <= v_event_time
+         );
+    END IF;
   ELSIF v_message_id IS NOT NULL AND p_event_type='email.complained' THEN
     UPDATE public.messages
        SET metadata=metadata || jsonb_build_object(
