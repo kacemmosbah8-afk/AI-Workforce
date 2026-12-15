@@ -21,17 +21,19 @@ export default function IntegrationsPage() {
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
-    const [integrationsResponse, retellResponse, providerResponse] = await Promise.all([
+    const [integrationsResponse, retellResponse, providerResponse, provisioningResponse] = await Promise.all([
       fetch("/api/integrations", { cache: "no-store" }),
       fetch("/api/integrations/retell", { cache: "no-store" }),
       fetch("/api/admin/provider-status", { cache: "no-store" }),
+      fetch("/api/admin/channel-provisioning", { cache: "no-store" }),
     ]);
     if ([integrationsResponse, retellResponse, providerResponse].some((response) => response.status === 401)) {
       window.location.href = "/auth/sign-in"; return;
     }
-    const [integrations, retell, providerReadiness] = await Promise.all([
+    const [integrations, retell, providerReadiness, ownerProvisioning] = await Promise.all([
       integrationsResponse.json(), retellResponse.json(),
       providerResponse.ok ? providerResponse.json() : Promise.resolve(null),
+      provisioningResponse.ok ? provisioningResponse.json() : Promise.resolve(null),
     ]);
     if ([integrationsResponse, retellResponse].some((response) => !response.ok)) {
       throw new Error(integrations.error || retell.error || "Could not load integrations.");
@@ -44,7 +46,7 @@ export default function IntegrationsPage() {
     if (ownerProvisioning?.workspaces?.length && !provisionWorkspaceId) {
       setProvisionWorkspaceId(ownerProvisioning.workspaces[0].id);
     }
-  }, []);
+  }, [provisionWorkspaceId]);
 
   useEffect(() => {
     void refresh().catch((cause) => setError(cause instanceof Error ? cause.message : "Could not load integrations."))
