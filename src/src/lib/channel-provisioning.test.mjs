@@ -27,6 +27,7 @@ test("channel account identifiers are validated by channel", () => {
   assert.equal(validateProvisionableAccount("email", "sales@example.com"), true);
   assert.equal(validateProvisionableAccount("email", "not-an-email"), false);
   assert.equal(validateProvisionableAccount("instagram", "17841400000000000"), true);
+  assert.equal(validateProvisionableAccount("instagram", "pending:550e8400-e29b-41d4-a716-446655440000"), true);
   assert.equal(validateProvisionableAccount("instagram", "account-id"), false);
 });
 
