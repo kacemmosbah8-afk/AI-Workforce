@@ -49,9 +49,14 @@ export async function GET(request: Request) {
     expiredDisabled = expired.rowCount || 0;
     await client.query(
       `UPDATE public.agent_channels ac SET is_enabled=false
-        WHERE EXISTS (SELECT 1 FROM public.channel_credentials cc
-                       WHERE cc.workspace_id=ac.workspace_id AND cc.channel_account_id=ac.channel_account_id
-                         AND cc.expires_at <= now()) AND ac.is_enabled=true`,
+        WHERE ac.is_enabled=true
+          AND EXISTS (SELECT 1 FROM public.channel_credentials cc
+                       JOIN public.channel_accounts ca
+                         ON ca.workspace_id=cc.workspace_id AND ca.id=cc.channel_account_id
+                       WHERE cc.workspace_id=ac.workspace_id
+                         AND cc.channel_account_id=ac.channel_account_id
+                         AND ca.channel='instagram'
+                         AND cc.expires_at <= now())`,
     );
     const claimed = await client.query(
       `WITH due AS (
