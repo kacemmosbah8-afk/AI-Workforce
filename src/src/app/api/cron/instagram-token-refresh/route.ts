@@ -66,7 +66,7 @@ export async function GET(request: Request) {
             AND cc.token_issued_at <= now() - interval '24 hours'
             AND (cc.refresh_lease_expires_at IS NULL OR cc.refresh_lease_expires_at < now())
           ORDER BY cc.expires_at ASC
-          LIMIT 20
+          LIMIT 5
           FOR UPDATE OF cc SKIP LOCKED
        )
        UPDATE public.channel_credentials cc
@@ -97,7 +97,7 @@ export async function GET(request: Request) {
   let deferred = 0;
   let reconnectRequired = 0;
 
-  for (const candidate of candidates) {
+  await Promise.all(candidates.map(async (candidate) => {
     const leaseId = candidate.refresh_lease_id;
     try {
       const currentToken = unseal(candidate.encrypted_access_token, candidate.iv, candidate.auth_tag);
@@ -167,7 +167,7 @@ export async function GET(request: Request) {
         deferred += 1;
       }
     }
-  }
+  }));
 
   return Response.json({
     ok: true,
