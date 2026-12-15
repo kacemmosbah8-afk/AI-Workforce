@@ -15,9 +15,11 @@ test("email provisioning requires platform secrets and explicit provider-domain 
     RESEND_INBOUND_DOMAIN: "example.com",
     RESEND_SENDING_DOMAIN_VERIFIED: "true",
     RESEND_INBOUND_ENABLED: "true",
+    RESEND_SMOKE_TEST_PASSED: "true",
   };
   assert.equal(emailProvisioningReadiness(env).configured, true);
   assert.deepEqual(emailProvisioningReadiness({ ...env, RESEND_INBOUND_ENABLED: "false" }).missing, ["RESEND_INBOUND_ENABLED"]);
+  assert.deepEqual(emailProvisioningReadiness({ ...env, RESEND_SMOKE_TEST_PASSED: "false" }).missing, ["RESEND_SMOKE_TEST_PASSED"]);
   assert.equal(emailProvisioningReadiness({ ...env, RESEND_INBOUND_DOMAIN: "other.com" }).configured, false);
 });
 
