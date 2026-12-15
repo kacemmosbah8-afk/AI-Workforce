@@ -144,7 +144,8 @@ test("email replies use the platform Resend key and verified sender address", as
     const payload = JSON.parse(requests[0].init.body);
     assert.equal(payload.from, "support@example.com");
     assert.deepEqual(payload.to, ["customer@example.net"]);
-    assert.equal(payload.text, "Hello by email");\n    assert.deepEqual(payload.tags, [{ name: "aiw_message_id", value: "40000000-0000-4000-8000-000000000123" }]);
+    assert.equal(payload.text, "Hello by email");
+    assert.deepEqual(payload.tags, [{ name: "aiw_message_id", value: "40000000-0000-4000-8000-000000000123" }]);
   }, 100, "email");
 });
 
