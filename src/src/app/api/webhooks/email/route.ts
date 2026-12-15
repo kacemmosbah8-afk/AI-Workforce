@@ -69,9 +69,12 @@ export async function POST(request: Request) {
       : typeof data.created_at==="string"&&Number.isFinite(Date.parse(data.created_at))
         ? new Date(data.created_at).toISOString()
         : null;
+    const correlationTag=Array.isArray(data.tags)
+      ? data.tags.find((tag:any)=>tag?.name==="aiw_message_id"&&typeof tag.value==="string")?.value || null
+      : null;
     const applied=await pool.query(
-      "select public.apply_resend_email_event($1,$2,$3,$4::timestamptz) as applied",
-      [svixEventId,providerEmailId,event.type,occurredAt],
+      "select public.apply_resend_email_event($1,$2,$3,$4::timestamptz,$5) as applied",
+      [svixEventId,providerEmailId,event.type,occurredAt,correlationTag],
     );
     if(applied.rows[0]?.applied!==true) {
       return Response.json({error:"Email event could not be recorded."},{status:500,headers:privateHeaders});
