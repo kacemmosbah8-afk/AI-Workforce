@@ -137,6 +137,34 @@ test("shared channel outbox delivers human replies during handoff and cancels AI
       ["wamid.not-found"],
     );
     assert.equal(unmatched.rows[0].applied,false,"an unmatched provider ID must not mutate any message");
+
+    // Meta echoes biz_opaque_callback_data even when the HTTP response's wamid
+    // was lost before it could be committed locally.
+    const callbackMessage = "40000000-0000-4000-8000-000000000004";
+    await client.query(
+      `INSERT INTO public.messages(workspace_id,id,conversation_id,direction,sender_type,content,status,metadata)
+       VALUES($1,$2,$3,'outbound','human','callback recovery','failed',jsonb_build_object('delivery_state','unknown'))`,
+      [workspace,callbackMessage,conversation],
+    );
+    await client.query(
+      "INSERT INTO public.whatsapp_outbox(workspace_id,message_id,status) VALUES($1,$2,'unknown')",
+      [workspace,callbackMessage],
+    );
+    const callbackRecovery = await client.query(
+      "SELECT public.apply_whatsapp_delivery_status($1,'delivered','[]'::jsonb,400,$2) AS applied",
+      ["wamid.response-lost",callbackMessage],
+    );
+    assert.equal(callbackRecovery.rows[0].applied,true);
+    const callbackRecovered = await client.query(
+      `SELECT m.status,m.external_message_id,o.provider_message_id
+         FROM public.messages m JOIN public.whatsapp_outbox o
+           ON o.workspace_id=m.workspace_id AND o.message_id=m.id
+        WHERE m.id=$1`,
+      [callbackMessage],
+    );
+    assert.equal(callbackRecovered.rows[0].status,"delivered");
+    assert.equal(callbackRecovered.rows[0].external_message_id,null,"callback correlation does not invent a provider ID for the message row");
+    assert.equal(callbackRecovered.rows[0].provider_message_id,"wamid.response-lost");
   } finally {
     client.release();
     await pool.end();
