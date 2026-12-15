@@ -21,18 +21,17 @@ CREATE INDEX IF NOT EXISTS idx_instagram_credentials_refresh_due
 
 -- The dedicated platform cron role may read only the encrypted token envelope and
 -- Instagram account identity/status. It cannot read conversations, contacts or messages.
-GRANT SELECT (
-  workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag,
-  expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at
-) ON public.channel_credentials TO aiw_platform_admin;
-GRANT UPDATE (
-  encrypted_access_token, iv, auth_tag, expires_at, token_issued_at,
-  refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at
-) ON public.channel_credentials TO aiw_platform_admin;
-GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata)
-  ON public.channel_accounts TO aiw_platform_admin;
-GRANT UPDATE (status, credential_metadata, updated_at)
-  ON public.channel_accounts TO aiw_platform_admin;
-GRANT SELECT, UPDATE ON public.agent_channels TO aiw_platform_admin;
+-- Do not create the login role from a migration: clean CI databases intentionally omit it.
+DO $grant_platform_refresh$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='aiw_platform_admin') THEN
+    EXECUTE 'GRANT SELECT (workspace_id, channel_account_id, encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at) ON public.channel_credentials TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (encrypted_access_token, iv, auth_tag, expires_at, token_issued_at, refresh_lease_id, refresh_lease_expires_at, refresh_attempted_at, refresh_error, updated_at) ON public.channel_credentials TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT (workspace_id, id, channel, external_account_id, status, credential_metadata) ON public.channel_accounts TO aiw_platform_admin';
+    EXECUTE 'GRANT UPDATE (status, credential_metadata, updated_at) ON public.channel_accounts TO aiw_platform_admin';
+    EXECUTE 'GRANT SELECT, UPDATE ON public.agent_channels TO aiw_platform_admin';
+  END IF;
+END
+$grant_platform_refresh$;
 
 COMMIT;
