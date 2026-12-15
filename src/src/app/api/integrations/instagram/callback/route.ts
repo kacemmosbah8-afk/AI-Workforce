@@ -10,7 +10,7 @@ const headers = { "Cache-Control": "no-store" };
 function finish(request: Request, status: string) {
   const url = new URL("/workforce/integrations", request.url);
   url.searchParams.set("instagram", status);
-  return Response.redirect(url, 302, { headers });
+  return new Response(null, { status: 302, headers: { ...headers, Location: url.toString() } });
 }
 
 export async function GET(request: Request) {
