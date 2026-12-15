@@ -25,16 +25,18 @@ async function recordFailure(
   item: ClaimedMessage,
   status: "failed" | "unknown",
   code: string,
+  providerMessageId?: string,
 ): Promise<boolean> {
   await client.query("begin");
   try {
     const owned = await client.query(
       `update public.whatsapp_outbox
-          set status=$4,processing_started_at=null,processing_token=null,last_error_code=$5,updated_at=now()
+          set status=$4,processing_started_at=null,processing_token=null,last_error_code=$5,
+              provider_message_id=coalesce($6,provider_message_id),updated_at=now()
         where workspace_id=$1 and id=$2 and status='processing' and processing_token=$3
           and processing_started_at >= clock_timestamp()-interval '5 minutes'
         returning message_id`,
-      [item.workspace_id, item.outbox_id, item.processing_token, status, code],
+      [item.workspace_id, item.outbox_id, item.processing_token, status, code, providerMessageId || null],
     );
     if (owned.rowCount !== 1) {
       await client.query("rollback");
@@ -43,9 +45,10 @@ async function recordFailure(
     await client.query(
       `update public.messages
           set status='failed',
+              external_message_id=coalesce($5,external_message_id),
               metadata=metadata || jsonb_build_object('delivery_state',$3,'delivery_error_code',$4)
         where workspace_id=$1 and id=$2 and status='queued'`,
-      [item.workspace_id, item.message_id, status, code],
+      [item.workspace_id, item.message_id, status, code, providerMessageId || null],
     );
     if (status === "failed" || status === "unknown") {
       await client.query(
@@ -180,9 +183,16 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
         await client.query("BEGIN");
         delivery = await sendText(client, item.workspace_id, item.conversation_id, item.message_content, item.message_id);
         await client.query("COMMIT");
-      } catch {
+      } catch (error) {
         await client.query("ROLLBACK").catch(() => undefined);
-        const recorded = await recordFailure(client, item, "unknown", "provider_outcome_unknown");
+        const providerMessageId = typeof (error as any)?.providerMessageId === "string"
+          ? (error as any).providerMessageId
+          : undefined;
+        const recorded = await recordFailure(
+          client,item,"unknown",
+          providerMessageId ? "provider_accepted_usage_persistence_failed" : "provider_outcome_unknown",
+          providerMessageId,
+        );
         if (recorded) summary.unknown += 1;
         continue;
       }
@@ -193,7 +203,7 @@ export async function dispatchWhatsAppOutbox(limit = 20, messageId: string | nul
           summary.sent += 1;
         } catch {
           // Provider may have accepted the message. Do not retry, even if this worker lost its lease.
-          const recorded = await recordFailure(client, item, "unknown", "provider_accepted_local_confirmation_failed").catch(() => false);
+          const recorded = await recordFailure(client, item, "unknown", "provider_accepted_local_confirmation_failed", delivery.id).catch(() => false);
           if (recorded) summary.unknown += 1;
         }
         continue;
