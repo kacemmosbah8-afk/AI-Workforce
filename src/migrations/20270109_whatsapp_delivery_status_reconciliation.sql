@@ -5,7 +5,8 @@ CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
   p_external_message_id text,
   p_status text,
   p_errors jsonb,
-  p_provider_timestamp bigint
+  p_provider_timestamp bigint,
+  p_callback_data text
 ) RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -43,7 +44,10 @@ BEGIN
        OR EXISTS (
          SELECT 1 FROM public.whatsapp_outbox o
           WHERE o.workspace_id=m.workspace_id AND o.message_id=m.id
-            AND o.provider_message_id=p_external_message_id
+            AND (
+              o.provider_message_id=p_external_message_id
+              OR (p_callback_data IS NOT NULL AND o.message_id::text=p_callback_data)
+            )
        )
      )
    ORDER BY m.created_at DESC
@@ -105,23 +109,27 @@ BEGIN
 END;
 $$;
 
--- Preserve compatibility for any existing three-argument callers.
+-- Preserve compatibility for callers that do not provide callback correlation data.
 CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
-  p_external_message_id text,
-  p_status text,
-  p_errors jsonb DEFAULT '[]'::jsonb
+  p_external_message_id text,p_status text,p_errors jsonb,p_provider_timestamp bigint
 ) RETURNS boolean
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path=pg_catalog,public
-AS $$
-  SELECT public.apply_whatsapp_delivery_status(
-    p_external_message_id,p_status,p_errors,NULL::bigint
-  );
-$$;
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public
+AS $ SELECT public.apply_whatsapp_delivery_status(
+  p_external_message_id,p_status,p_errors,p_provider_timestamp,NULL::text
+); $;
 
+CREATE OR REPLACE FUNCTION public.apply_whatsapp_delivery_status(
+  p_external_message_id text,p_status text,p_errors jsonb DEFAULT '[]'::jsonb
+) RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public
+AS $ SELECT public.apply_whatsapp_delivery_status(
+  p_external_message_id,p_status,p_errors,NULL::bigint,NULL::text
+); $;
+
+REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb,bigint,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb,bigint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb,bigint,text) TO aiw_app;
 GRANT EXECUTE ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb,bigint) TO aiw_app;
 GRANT EXECUTE ON FUNCTION public.apply_whatsapp_delivery_status(text,text,jsonb) TO aiw_app;
 
