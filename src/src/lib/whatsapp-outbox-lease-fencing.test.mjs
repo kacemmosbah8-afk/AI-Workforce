@@ -18,6 +18,13 @@ test("outbound worker state transitions require the active, unexpired lease toke
   assert.match(worker, /if \(!updated\.rowCount\) \{[\s\S]{0,80}return "lease_lost"/);
 });
 
+test("provider acceptance IDs are persisted on unknown outcomes for later reconciliation", () => {
+  assert.match(worker, /provider_message_id=coalesce\(\$6,provider_message_id\)/);
+  assert.match(worker, /external_message_id=coalesce\(\$5,external_message_id\)/);
+  assert.match(worker, /provider_accepted_usage_persistence_failed/);
+  assert.match(worker, /recordFailure\(client, item, "unknown", "provider_accepted_local_confirmation_failed", delivery\.id\)/);
+});
+
 test("provider-accepted but unconfirmed outcomes are never automatically retried", () => {
   assert.match(worker, /provider_accepted_local_confirmation_failed/);
   assert.match(worker, /provider_response_ambiguous/);
