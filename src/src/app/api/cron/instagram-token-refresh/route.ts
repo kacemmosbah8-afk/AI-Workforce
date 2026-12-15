@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { getPlatformDatabasePool } from "@/lib/platform-db";
 import { seal, unseal } from "@/lib/crypto";
 import { refreshInstagramLongLivedToken } from "@/lib/instagram-token-refresh";
@@ -33,8 +32,27 @@ export async function GET(request: Request) {
 
   const client = await pool.connect();
   let candidates: RefreshCandidate[] = [];
+  let expiredDisabled = 0;
   try {
     await client.query("BEGIN");
+    const expired = await client.query(
+      `UPDATE public.channel_accounts ca
+          SET status='pending',connected_at=NULL,
+              credential_metadata=COALESCE(ca.credential_metadata,'{}'::jsonb) || '{"token_refresh_status":"expired_reconnect_required"}'::jsonb,
+              updated_at=now()
+         WHERE ca.channel='instagram' AND ca.status='connected'
+           AND EXISTS (SELECT 1 FROM public.channel_credentials cc
+                        WHERE cc.workspace_id=ca.workspace_id AND cc.channel_account_id=ca.id
+                          AND cc.expires_at <= now())
+         RETURNING ca.workspace_id,ca.id`,
+    );
+    expiredDisabled = expired.rowCount || 0;
+    await client.query(
+      `UPDATE public.agent_channels ac SET is_enabled=false
+        WHERE EXISTS (SELECT 1 FROM public.channel_credentials cc
+                       WHERE cc.workspace_id=ac.workspace_id AND cc.channel_account_id=ac.channel_account_id
+                         AND cc.expires_at <= now()) AND ac.is_enabled=true`,
+    );
     const claimed = await client.query(
       `WITH due AS (
          SELECT cc.workspace_id,cc.channel_account_id
@@ -43,7 +61,7 @@ export async function GET(request: Request) {
              ON ca.workspace_id=cc.workspace_id AND ca.id=cc.channel_account_id
           WHERE ca.channel='instagram'
             AND ca.status IN ('pending','connected')
-            AND cc.expires_at > now() + interval '24 hours'
+            AND cc.expires_at > now()
             AND cc.expires_at <= now() + interval '14 days'
             AND cc.token_issued_at <= now() - interval '24 hours'
             AND (cc.refresh_lease_expires_at IS NULL OR cc.refresh_lease_expires_at < now())
@@ -156,6 +174,6 @@ export async function GET(request: Request) {
     claimed: candidates.length,
     refreshed,
     deferred,
-    reconnectRequired,
+    reconnectRequired: reconnectRequired + expiredDisabled,
   }, { headers });
 }
