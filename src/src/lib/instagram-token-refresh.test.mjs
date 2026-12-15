@@ -89,8 +89,9 @@ test("refresh cron requires CRON_SECRET and uses a leased platform-only database
   assert.match(migration, /GRANT SELECT \(workspace_id, channel_account_id, encrypted_access_token/);
   assert.match(migration, /GRANT UPDATE \(is_enabled\) ON public\.agent_channels/);
   assert.doesNotMatch(migration, /GRANT SELECT, UPDATE ON public\.agent_channels/);
+  const failedRefreshPath = route.slice(route.indexOf("refresh_error='refresh_failed'"));
   assert.match(
-    route,
+    failedRefreshPath,
     /UPDATE public\.agent_channels ac SET is_enabled=false[\s\S]*?ca\.channel='instagram'/,
     "failed-refresh disablement must be restricted to Instagram accounts",
   );
