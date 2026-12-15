@@ -177,6 +177,7 @@ export default function IntegrationsPage() {
             </div>
             <p className="provider-readiness-footnote">This check confirms that required environment variables exist. It does not prove provider approval, valid credentials, available credits, webhook delivery or successful live calls. Verify each integration in staging before enabling it for customers.</p>
           </section>}
+          {providerStatus && !provisioning && providerStatus.providers?.some((provider: any) => provider.key === "platform_admin_database" && !provider.configured) && <div className="integration-warning">Platform channel provisioning is locked until the restricted server-only AIW_PLATFORM_DATABASE_URL connection is configured. Do not use the main database-owner URL.</div>}
           {providerStatus && provisioning && <section className="provider-readiness-panel">
             <div className="section-head"><div><div className="eyebrow">PLATFORM OWNER</div><h2>Provision a customer channel</h2><p>Assign a platform-managed email address or register an Instagram account for authorization. Provider credentials are never entered here.</p></div></div>
             <div className="provider-readiness-grid">
