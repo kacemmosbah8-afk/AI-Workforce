@@ -103,7 +103,10 @@ export async function POST(request: Request) {
     status = "connected";
   }
 
-  const platformPool = getPlatformDatabasePool();\n  if (!platformPool) return Response.json({ error: "Platform administration database access is not configured." }, { status: 503, headers });\n\n  const client = await platformPool.connect();
+  const platformPool = getPlatformDatabasePool();
+  if (!platformPool) return Response.json({ error: "Platform administration database access is not configured." }, { status: 503, headers });
+
+  const client = await platformPool.connect();
   try {
     await client.query("BEGIN");
     const target = await client.query(
