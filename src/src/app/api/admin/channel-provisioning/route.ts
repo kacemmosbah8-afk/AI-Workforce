@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth/server";
 import { isPlatformOwner } from "@/lib/platform-owner";
-import { pool } from "@/lib/db";
+import { getPlatformDatabasePool } from "@/lib/platform-db";
 import { assertChannelLimit, PlanLimitError } from "@/lib/usage";
 import { emailProvisioningReadiness, validateProvisionableAccount } from "@/lib/channel-provisioning";
 import { isJsonRequest, isSameOriginRequest, readJsonObject } from "@/lib/request-security";
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     status = "connected";
   }
 
-  const client = await pool.connect();
+  const platformPool = getPlatformDatabasePool();\n  if (!platformPool) return Response.json({ error: "Platform administration database access is not configured." }, { status: 503, headers });\n\n  const client = await platformPool.connect();
   try {
     await client.query("BEGIN");
     const target = await client.query(
