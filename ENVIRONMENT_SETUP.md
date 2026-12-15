@@ -15,6 +15,39 @@ This is the platform-owner setup checklist. Customers must not be asked to paste
 
 The provider-readiness endpoint exposes platform-wide integration status and must never be available to ordinary workspace owners. Configure `AIW_PLATFORM_OWNER_USER_IDS` with the comma-separated Neon Auth user IDs of platform operators (preferred), or `AIW_PLATFORM_OWNER_EMAILS` with verified operator emails. If neither list matches the signed-in user, the endpoint fails closed with 403. Do not use customer workspace roles as a substitute for platform-owner authorization.
 
+## Restricted platform administration database
+
+Cross-workspace provisioning must not use the normal `DATABASE_URL` connection. Configure `AIW_PLATFORM_DATABASE_URL` only after creating a dedicated Neon login role. The role needs `BYPASSRLS` because it serves only the authenticated platform-owner API, but it must not be a database owner and must not have access to customer messages, contacts, channel credentials, knowledge files or billing secrets.
+
+Create a dedicated login role with a strong password in the Neon SQL editor or role management UI, then grant only the following access. Replace the placeholder password locally; never commit it or paste it into chat.
+
+```sql
+CREATE ROLE aiw_platform_admin LOGIN BYPASSRLS PASSWORD 'REPLACE_WITH_A_LONG_RANDOM_SECRET';
+GRANT CONNECT ON DATABASE neondb TO aiw_platform_admin;
+GRANT USAGE ON SCHEMA public TO aiw_platform_admin;
+
+GRANT SELECT (id, name, slug, deleted_at, plan_key)
+  ON public.workspaces TO aiw_platform_admin;
+GRANT SELECT (id, workspace_id, name, status, current_version_id, deleted_at)
+  ON public.agents TO aiw_platform_admin;
+GRANT SELECT (plan_key, limits, is_active)
+  ON public.plans TO aiw_platform_admin;
+GRANT SELECT (workspace_id, status)
+  ON public.subscriptions TO aiw_platform_admin;
+GRANT SELECT (workspace_id, metric_key, period_start, period_end, quantity)
+  ON public.usage_records TO aiw_platform_admin;
+
+GRANT SELECT, INSERT, UPDATE
+  ON public.channel_accounts, public.agent_channels, public.integrations
+  TO aiw_platform_admin;
+GRANT INSERT (workspace_id, actor_user_id, action, resource_type, resource_id, metadata)
+  ON public.audit_logs TO aiw_platform_admin;
+```
+
+Use the role's pooled connection string as `AIW_PLATFORM_DATABASE_URL` in Preview first. The application uses it only after validating the signed-in user against the platform-owner allowlist. The API writes channel assignments and audit records; it cannot delete customer data or read stored channel tokens. Keep `DATABASE_URL` assigned to the separate least-privilege `aiw_app` role.
+
+After configuring the Preview variable, confirm the owner console can list workspaces and provision a test channel, then verify the role cannot select from `messages`, `contacts` or `channel_credentials`. Do not copy this privileged connection string into client-side variables.
+
 ## Environment variables
 
 | Variable | Required for | Format / source |
@@ -26,7 +59,7 @@ The provider-readiness endpoint exposes platform-wide integration status and mus
 | NEON_AI_GATEWAY_TOKEN | AI Employee inference | Neon AI Gateway credential |
 | NEON_AI_GATEWAY_CREDITS_READY | AI Employee inference readiness | Set to `true` only after verifying usable credits in the provider account |
 | AI_GATEWAY_BILLING_READY | AI Gateway billing readiness | Set to `true` only after billing/usage limits are verified |
-| AIW_PLATFORM_OWNER_USER_IDS | Platform owner console | Comma-separated Neon Auth user IDs; preferred allowlist |
+| AIW_PLATFORM_DATABASE_URL | Platform-owner cross-workspace provisioning | Dedicated server-only PostgreSQL role with BYPASSRLS and narrowly scoped grants; never the database-owner URL |\n| AIW_PLATFORM_OWNER_USER_IDS | Platform owner console | Comma-separated Neon Auth user IDs; preferred allowlist |
 | AIW_PLATFORM_OWNER_EMAILS | Platform owner console | Comma-separated verified owner emails; fallback allowlist |
 | NEON_AI_MODEL | Default model | Default: gpt-5-mini |
 | APP_ENCRYPTION_KEY | Encrypting tenant provider credentials | Exactly 64 hex characters (32 random bytes) |
