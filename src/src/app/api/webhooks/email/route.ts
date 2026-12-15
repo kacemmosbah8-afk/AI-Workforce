@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { pool } from "@/lib/db";
 import { ingestEmailMessage } from "@/lib/email-inbound";
 import { processAgentOrchestrationJobs } from "@/lib/agent-orchestration-worker";
 
@@ -12,14 +13,14 @@ function emailAddress(value: unknown) {
   if (typeof value !== "string") return "";
   const match = value.match(/<([^<>]+)>/);
   const candidate = (match?.[1] || value).trim().toLowerCase();
-  return /^\S+@\S+\.\S+$/.test(candidate) ? candidate : "";
+  return /^\\S+@\\S+\\.\\S+$/.test(candidate) ? candidate : "";
 }
 
 function verifySvix(raw: string, request: Request, secret: string) {
   const id = request.headers.get("svix-id") || "";
   const timestamp = request.headers.get("svix-timestamp") || "";
   const signatures = request.headers.get("svix-signature") || "";
-  if (!/^msg_[A-Za-z0-9]+$/.test(id) || !/^\d{10,}$/.test(timestamp)) return false;
+  if (!/^msg_[A-Za-z0-9]+$/.test(id) || !/^\\d{10,}$/.test(timestamp)) return false;
   const seconds = Number(timestamp);
   if (!Number.isSafeInteger(seconds) || Math.abs(Date.now()/1000-seconds)>300) return false;
   const encoded = secret.startsWith("whsec_") ? secret.slice(6) : secret;
@@ -36,19 +37,53 @@ function verifySvix(raw: string, request: Request, secret: string) {
   });
 }
 
+const outboundEmailEvents = new Set([
+  "email.sent",
+  "email.delivered",
+  "email.delivery_delayed",
+  "email.bounced",
+  "email.complained",
+  "email.opened",
+  "email.clicked",
+  "email.failed",
+  "email.suppressed",
+]);
+
 export async function POST(request: Request) {
   const secret=process.env.RESEND_WEBHOOK_SECRET?.trim();
-  const apiKey=process.env.RESEND_API_KEY?.trim();
-  if(!secret||!apiKey) return Response.json({error:"Inbound email is not configured."},{status:503,headers:privateHeaders});
+  if(!secret) return Response.json({error:"Email webhooks are not configured."},{status:503,headers:privateHeaders});
   const raw=await request.text();
   if(new TextEncoder().encode(raw).byteLength>1_000_000) return Response.json({error:"Payload too large."},{status:413,headers:privateHeaders});
   if(!verifySvix(raw,request,secret)) return Response.json({error:"Invalid webhook signature."},{status:401,headers:privateHeaders});
   let event:any;
   try{event=JSON.parse(raw);}catch{return Response.json({error:"Invalid JSON payload."},{status:400,headers:privateHeaders});}
+  const svixEventId=request.headers.get("svix-id") || "";
+  const data=event?.data||{};
+
+  if(outboundEmailEvents.has(event?.type)) {
+    const providerEmailId=typeof data.email_id==="string"?data.email_id:
+      typeof data.id==="string"?data.id:"";
+    if(!providerEmailId) return Response.json({error:"Missing provider email ID."},{status:400,headers:privateHeaders});
+    const occurredAt=typeof event.created_at==="string"&&Number.isFinite(Date.parse(event.created_at))
+      ? new Date(event.created_at).toISOString()
+      : typeof data.created_at==="string"&&Number.isFinite(Date.parse(data.created_at))
+        ? new Date(data.created_at).toISOString()
+        : null;
+    const applied=await pool.query(
+      "select public.apply_resend_email_event($1,$2,$3,$4::timestamptz) as applied",
+      [svixEventId,providerEmailId,event.type,occurredAt],
+    );
+    if(applied.rows[0]?.applied!==true) {
+      return Response.json({error:"Email event could not be recorded."},{status:500,headers:privateHeaders});
+    }
+    return Response.json({ok:true,recorded:true},{headers:privateHeaders});
+  }
+
   if(event?.type!=="email.received") return Response.json({ok:true,ignored:true},{headers:privateHeaders});
+  const apiKey=process.env.RESEND_API_KEY?.trim();
+  if(!apiKey) return Response.json({error:"Inbound email retrieval is not configured."},{status:503,headers:privateHeaders});
 
   try{
-    const data=event.data||{};
     const emailId=typeof data.email_id==="string"?data.email_id:typeof data.id==="string"?data.id:"";
     if(!emailId) return Response.json({error:"Missing inbound email ID."},{status:400,headers:privateHeaders});
     const response=await fetch("https://api.resend.com/emails/receiving/"+encodeURIComponent(emailId),{
