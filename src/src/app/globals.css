@@ -679,3 +679,167 @@ td b{color:#26372f}
 .app-shell td{font-size:13px}.app-shell th{font-size:11px}
 @media(max-width:950px){.app-shell .sidebar{width:210px}.app-shell .page-content{padding:26px 22px}.app-shell .topbar{padding:0 22px}}
 @media(max-width:680px){.app-shell .sidebar{width:60px;padding:16px 7px}.app-shell .page-content{padding:22px 12px}.app-shell .topbar{padding:0 12px}.app-shell .metric-card{padding:12px}.app-shell .metric-card strong{font-size:26px}.app-shell .metric-top{font-size:11px}.app-shell .panel-card{padding:15px}.app-shell .page-heading h1{font-size:26px}.app-shell .page-heading{align-items:flex-start}.app-shell .live-status{display:none}}
+
+
+/* AI Workforce — refined product UI pass */
+.app-shell{
+  --ink:#172b2b;--muted:#687a78;--line:#e2e9e5;--paper:#fff;--canvas:#f5f7f4;
+  --navy:#142b2b;--accent:#167765;--soft:#e9f3ee;--green:#167765;
+  background:var(--canvas);color:var(--ink);font-feature-settings:"ss01" on;
+}
+.app-shell .sidebar{
+  width:256px;background:#142927;border-right:1px solid #29413c;
+  padding:24px 15px 17px;box-shadow:3px 0 18px rgba(17,43,35,.035)
+}
+.app-shell .brand{font-size:21px;letter-spacing:-1.05px}
+.app-shell .brand-mark{width:34px;height:34px;border-radius:10px;background:#b9ebd4;color:#173e33}
+.app-shell .workspace-switch{background:#1d3833;border-color:#34534a;padding:11px;margin:26px 0 23px}
+.app-shell .side-nav{gap:3px}
+.app-shell .side-nav a,.app-shell .side-link{
+  min-height:38px;padding:9px 11px;border-radius:8px;font-size:12px;letter-spacing:.005em;
+  transition:background .16s ease,color .16s ease,transform .16s ease
+}
+.app-shell .side-nav a span{font-size:15px;opacity:.86}
+.app-shell .side-nav a.active{background:#d8f0e3;color:#17483c;box-shadow:inset 3px 0 #55a98a}
+.app-shell .side-nav a.active span{color:#176c62}
+.app-shell .side-nav a:not(.active):hover{background:#29453e;transform:translateX(2px)}
+.app-shell .sidebar-bottom{padding-top:12px}
+.app-shell .profile-mini{border-color:#345049}
+.app-shell .main-panel{background:#f5f7f4}
+.app-shell .topbar{
+  position:sticky;top:0;z-index:20;height:62px;padding:0 clamp(20px,3vw,42px);
+  background:rgba(255,255,255,.94);backdrop-filter:blur(14px);
+  border-bottom:1px solid #e5ebe7
+}
+.app-shell .breadcrumb{font-size:11px;color:#71817d}
+.app-shell .live-status{font-size:11px;color:#5c746b}
+.app-shell .page-content{max-width:1500px;padding:clamp(24px,3vw,40px) clamp(20px,3vw,42px) 64px}
+.app-shell .page-heading{margin-bottom:26px}
+.app-shell .page-heading h1{font-size:clamp(28px,2.8vw,37px);letter-spacing:-1.7px;line-height:1.12}
+.app-shell .page-heading p,.app-shell .section-head p{font-size:13px;color:#71817d}
+.app-shell .eyebrow{font-size:9px;letter-spacing:1.55px;color:#658178}
+.app-shell .primary-button,.app-shell .secondary-button{
+  min-height:39px;padding:10px 15px;border-radius:8px;font-size:12px;font-weight:650;
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease
+}
+.app-shell .primary-button{background:#176f5e;border-color:#176f5e;box-shadow:0 1px 2px rgba(16,65,51,.12)}
+.app-shell .primary-button:hover{background:#125b4d;border-color:#125b4d;box-shadow:0 4px 12px rgba(23,111,94,.17);transform:translateY(-1px)}
+.app-shell .secondary-button{background:#fff;border-color:#dce6e0;color:#345b50}
+.app-shell .secondary-button:hover{background:#f3f8f4;border-color:#bfd5c8}
+.app-shell .metric-grid{gap:13px}
+.app-shell .metric-card,.app-shell .panel-card{
+  border:1px solid #e1e9e4;border-radius:12px;box-shadow:0 1px 2px rgba(25,54,43,.025)
+}
+.app-shell .metric-card{padding:18px 20px;background:linear-gradient(180deg,#fff 0%,#fdfefd 100%)}
+.app-shell .metric-card strong{font-size:32px;letter-spacing:-1.6px}
+.app-shell .metric-icon{background:#edf5f0;color:#267561}
+.app-shell .panel-card{padding:22px}
+.app-shell .section-head h2{font-size:17px;letter-spacing:-.45px}
+.app-shell .text-link{color:#176f5e}
+.app-shell .status-pill{padding:5px 9px;font-size:10px;font-weight:650}
+.app-shell input,.app-shell select,.app-shell textarea{
+  border-color:#dce5df;border-radius:8px;color:#263c36;background:#fff
+}
+.app-shell input:focus,.app-shell select:focus,.app-shell textarea:focus{
+  outline:0;border-color:#76ad95;box-shadow:0 0 0 3px rgba(54,139,105,.11)
+}
+.app-shell a:focus-visible,.app-shell button:focus-visible{
+  outline:2px solid #26866e;outline-offset:3px
+}
+.app-shell .notice{border-radius:10px}
+.app-shell .bottom-banner{background:#e9f2eb;border-color:#d8e7dc}
+.app-shell table th{color:#71827c;background:#f8faf8}
+.app-shell table td{border-bottom-color:#edf1ed}
+.app-shell .loading-line{color:#82918b}
+
+/* Inbox: dense, calm, conversation-first workspace */
+.app-shell .inbox-page-content{max-width:1600px}
+.app-shell .inbox-layout{
+  display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);
+  min-height:min(740px,calc(100vh - 205px));height:calc(100vh - 205px);
+  background:#fff;border:1px solid #e0e8e2;border-radius:13px;overflow:hidden;
+  box-shadow:0 2px 8px rgba(22,52,41,.035)
+}
+.app-shell .inbox-list-panel{
+  min-width:0;max-height:none;overflow:auto;background:#fff;
+  border-right:1px solid #e7ede8;border-bottom:0;padding:16px 12px
+}
+.app-shell .inbox-list-heading{
+  height:auto;min-height:34px;padding:0 5px 12px;display:flex;align-items:center;justify-content:space-between
+}
+.app-shell .inbox-list-heading b{font-size:13px;color:#253b34;letter-spacing:-.2px}
+.app-shell .inbox-list-heading>span{
+  min-width:23px;height:22px;padding:0 7px;border-radius:20px;display:grid;place-items:center;
+  background:#eef4ef;color:#547166;font-size:10px;font-weight:700
+}
+.app-shell .inbox-filters{display:grid;gap:8px;padding:0 3px 13px;border-bottom:1px solid #edf1ed}
+.app-shell .inbox-filters input{width:100%;height:36px;padding:0 11px;font-size:11px;background:#fafcf9}
+.app-shell .inbox-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.app-shell .inbox-filter-row select{min-width:0;height:34px;padding:0 8px;font-size:10px}
+.app-shell .inbox-filters>.secondary-button{width:100%;min-height:33px;padding:7px 10px;font-size:10px}
+.app-shell .inbox-conversation{
+  position:relative;width:100%;display:flex;align-items:flex-start;gap:10px;
+  padding:12px 9px;margin-top:3px;border:0;border-bottom:1px solid #f0f3f0;
+  border-radius:8px;background:transparent;text-align:left;transition:background .15s ease
+}
+.app-shell .inbox-conversation:hover{background:#f7faf7}
+.app-shell .inbox-conversation.selected{background:#edf6f0;box-shadow:inset 2px 0 #26856c}
+.app-shell .inbox-contact-avatar{
+  width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:50%;
+  background:#e5f0e9;color:#286b56;font-size:12px;font-weight:700
+}
+.app-shell .inbox-conversation-copy{min-width:0;flex:1;display:grid;gap:4px}
+.app-shell .inbox-conversation-copy strong{font-size:11px;color:#263d35;font-weight:700}
+.app-shell .inbox-conversation-copy small{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:10px;line-height:1.5;color:#73827b
+}
+.app-shell .inbox-conversation-copy em{font-size:9px;color:#94a099}
+.app-shell .inbox-status{font-size:8px;white-space:nowrap;font-weight:700;letter-spacing:.045em}
+.app-shell .inbox-thread-panel{min-height:0;overflow:hidden;background:#fff}
+.app-shell .inbox-thread-header{
+  min-height:68px;height:auto;padding:12px 20px;border-bottom:1px solid #e9efea;
+  background:rgba(255,255,255,.96)
+}
+.app-shell .inbox-thread-header strong{font-size:13px;color:#263d35}
+.app-shell .inbox-thread-header small{font-size:10px;color:#7e8d85}
+.app-shell .inbox-assignment-controls select{height:35px;border-color:#dfe8e1;border-radius:8px;font-size:10px}
+.app-shell .inbox-messages{
+  padding:22px clamp(16px,3vw,34px);gap:13px;background:#f8faf8
+}
+.app-shell .inbox-message{
+  max-width:min(76%,620px);padding:11px 14px;border-radius:13px;
+  font-size:12px;line-height:1.65;box-shadow:0 1px 1px rgba(27,55,43,.025)
+}
+.app-shell .inbox-message.inbound{border-color:#e6ece7;border-top-left-radius:4px;background:#fff;color:#354b42}
+.app-shell .inbox-message.outbound{border-color:#d6eadd;border-top-right-radius:4px;background:#e8f4ec;color:#28513e}
+.app-shell .inbox-message small{font-size:9px;color:#82918a}
+.app-shell .inbox-internal-notes{padding:13px 18px;border-top:1px solid #edf1ed;background:#fbfcfb}
+.app-shell .inbox-internal-notes .inbox-list-heading{padding-bottom:7px}
+.app-shell .inbox-internal-note{border-color:#e7ede7;border-radius:8px}
+.app-shell .inbox-internal-note p{font-size:11px}
+.app-shell .inbox-composer{padding:14px 18px;border-top:1px solid #e7ede8;background:#fff}
+.app-shell .inbox-composer textarea{min-height:64px;padding:11px 12px;font-size:12px}
+.app-shell .inbox-composer>div{align-items:center;gap:12px}
+.app-shell .inbox-composer>div small{max-width:65%;font-size:9px;line-height:1.5;color:#7b8b83}
+.app-shell .inbox-composer .primary-button{white-space:nowrap}
+.app-shell .inbox-thread-empty{background:#fafcf9}
+.app-shell .inbox-thread-empty h3{font-size:15px;color:#40584d}
+.app-shell .inbox-thread-empty p{font-size:11px;color:#87958d}
+@media(max-width:1000px){
+  .app-shell .inbox-layout{grid-template-columns:minmax(260px,320px) minmax(0,1fr)}
+  .app-shell .inbox-thread-header{align-items:flex-start;flex-direction:column}
+  .app-shell .inbox-assignment-controls{width:100%;flex-wrap:wrap}
+}
+@media(max-width:680px){
+  .app-shell .inbox-layout{display:flex;flex-direction:column;height:auto;min-height:0}
+  .app-shell .inbox-list-panel{max-height:340px;border-right:0;border-bottom:1px solid #e7ede8}
+  .app-shell .inbox-thread-panel{min-height:520px}
+  .app-shell .inbox-message{max-width:90%}
+  .app-shell .inbox-composer>div{align-items:stretch;flex-direction:column}
+  .app-shell .inbox-composer>div small{max-width:none}
+  .app-shell .inbox-composer .primary-button{align-self:flex-end}
+}
+@media(prefers-reduced-motion:reduce){
+  .app-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
