@@ -630,3 +630,52 @@ td b{color:#26372f}
 @media(max-width:760px){.resource-cards{grid-template-columns:1fr}.resource-cards article p{min-height:0}.resource-related>div{grid-template-columns:1fr}.resource-hero{margin:65px auto 42px}.resource-body p{font-size:14px}.resource-body h2{font-size:22px}.resource-cta,.resource-index-cta{padding:22px}}
 
 .marketing-grid h2{font:700 16px/1.4 Manrope,sans-serif;letter-spacing:-.3px;margin:18px 0 8px}.marketing-grid h3{font:700 16px/1.4 Manrope,sans-serif;letter-spacing:-.3px;margin:18px 0 8px}
+
+/* Workforce workspace — product interface system */
+.app-shell{--ink:#17252c;--muted:#65747d;--line:#dfe5e7;--paper:#fff;--canvas:#f4f6f5;--navy:#14282c;--accent:#176c62;--soft:#e8f2ef;--green:#19745c;background:var(--canvas);font-family:'DM Sans',Arial,sans-serif}
+.app-shell .sidebar{background:#14282c;color:#d6e2df;border-right:1px solid #253b3e;padding:22px 14px 16px;width:250px}
+.app-shell .brand{font-size:22px;letter-spacing:-1.1px;gap:11px}
+.app-shell .brand-mark{background:#b5f2d8;color:#153d34;border-radius:9px;width:32px;height:32px}
+.app-shell .brand-dot{color:#a7e8c9}
+.app-shell .workspace-switch{margin:24px 0 20px;background:#20373a;border:1px solid #354b4d;border-radius:10px;padding:10px}
+.app-shell .workspace-avatar,.app-shell .profile-avatar{background:#d1ebdf;color:#204b40}
+.app-shell .nav-label{font-size:10px;letter-spacing:1.1px;color:#9aafab;padding:8px 10px}
+.app-shell .side-nav{gap:2px}
+.app-shell .side-nav a,.app-shell .side-link{font-size:13px;line-height:1.3;min-height:35px;padding:8px 11px;color:#c6d4d1;border-radius:7px}
+.app-shell .side-nav a.active{background:#d3f2e4;color:#163e34;font-weight:700}
+.app-shell .side-nav a.active span{color:#176c62}
+.app-shell .side-nav a:hover,.app-shell .side-link:hover{background:#2c4547;color:#fff}
+.app-shell .side-nav a.active:hover{background:#c1e9d6;color:#163e34}
+.app-shell .sidebar-bottom{padding-top:14px}
+.app-shell .topbar{background:#fff;height:64px;border-bottom:1px solid #dfe5e7;padding:0 36px}
+.app-shell .breadcrumb,.app-shell .live-status{font-size:12px;color:#596b70}
+.app-shell .page-content{max-width:1440px;padding:34px 36px 60px}
+.app-shell .page-heading{margin-bottom:24px;align-items:center}
+.app-shell .page-heading h1{font-size:clamp(27px,2.6vw,38px);letter-spacing:-1.6px;line-height:1.14;color:#172b30;margin:7px 0 8px}
+.app-shell .page-heading p,.app-shell .section-head p{font-size:14px;line-height:1.5;color:#62747a}
+.app-shell .eyebrow{font-size:10px;letter-spacing:1.3px;color:#60736e}
+.app-shell .primary-button{background:#176c62;color:white;border:1px solid #176c62;font-size:13px;border-radius:8px;padding:11px 16px;min-height:40px}
+.app-shell .primary-button:hover{background:#11574f}
+.app-shell .secondary-button{font-size:13px;border-radius:8px;min-height:40px;color:#24574e}
+.app-shell .metric-grid{gap:14px;margin-bottom:20px}
+.app-shell .metric-card,.app-shell .panel-card{background:#fff;border:1px solid #dce4e1;border-radius:12px;box-shadow:0 2px 4px rgba(23,48,40,.025)}
+.app-shell .metric-card{padding:18px 20px}
+.app-shell .metric-top{font-size:13px;color:#52666b;font-weight:600}
+.app-shell .metric-icon{background:#e8f3ee;color:#216f60;border-radius:8px;width:32px;height:32px;font-size:17px}
+.app-shell .metric-card strong{font-size:34px;letter-spacing:-1.5px;color:#172b30;margin:12px 0 3px}
+.app-shell .metric-card small,.app-shell .employee-info small,.app-shell .task-row small{font-size:12px;color:#65767a}
+.app-shell .panel-card{padding:22px}
+.app-shell .section-head h2{font-size:18px;letter-spacing:-.5px;color:#1a3034}
+.app-shell .text-link{font-size:12px;color:#176c62}
+.app-shell .employee-info b,.app-shell .task-row b{font-size:14px}
+.app-shell .status-pill{font-size:11px}
+.app-shell .empty-state h3{font-size:19px}
+.app-shell .empty-state p,.app-shell .muted-empty p{font-size:13px;color:#63767b}
+.app-shell .empty-symbol,.app-shell .employee-icon{background:#e8f3ee;color:#216f60}
+.app-shell .bottom-banner{background:#e5f0ea;border:1px solid #d4e5db;border-radius:12px}
+.app-shell .bottom-banner h2{font-size:19px;color:#1a3933}
+.app-shell .bottom-banner p{font-size:13px;color:#526c63}
+.app-shell input:focus-visible,.app-shell select:focus-visible,.app-shell button:focus-visible,.app-shell a:focus-visible{outline:2px solid #258c78;outline-offset:3px}
+.app-shell td{font-size:13px}.app-shell th{font-size:11px}
+@media(max-width:950px){.app-shell .sidebar{width:210px}.app-shell .page-content{padding:26px 22px}.app-shell .topbar{padding:0 22px}}
+@media(max-width:680px){.app-shell .sidebar{width:60px;padding:16px 7px}.app-shell .page-content{padding:22px 12px}.app-shell .topbar{padding:0 12px}.app-shell .metric-card{padding:12px}.app-shell .metric-card strong{font-size:26px}.app-shell .metric-top{font-size:11px}.app-shell .panel-card{padding:15px}.app-shell .page-heading h1{font-size:26px}.app-shell .page-heading{align-items:flex-start}.app-shell .live-status{display:none}}
