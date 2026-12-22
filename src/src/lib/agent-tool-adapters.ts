@@ -52,6 +52,7 @@ export type AgentToolDispatchResult =
 
 const AUTOMATIC_EXECUTION_ALLOWLIST = new Set<SandboxToolKey>([
   "crm.contact.update",
+  "crm.deal.create",
   "appointments.book",
   "tasks.create",
   "conversations.handoff",
@@ -111,6 +112,9 @@ export async function dispatchAgentTool(
       workspaceId: context.workspaceId,
       agentId: context.agentId,
     });
+    if (result.status !== "succeeded") {
+      throw new Error("Agent tool adapter reported a failed execution.");
+    }
     return { mode: "automatic", status: "executed", tool_key: validated.key, result };
   }
 
@@ -149,5 +153,8 @@ export async function dispatchAgentTool(
     workspaceId: context.workspaceId,
     agentId: context.agentId,
   });
+  if (result.status !== "succeeded") {
+    throw new Error("Agent tool adapter reported a failed execution.");
+  }
   return { mode: "live", status: "executed", tool_key: validated.key, result };
 }

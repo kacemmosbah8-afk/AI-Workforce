@@ -5,6 +5,17 @@ import { Pool } from "pg";
 
 const databaseUrl = process.env.MIGRATION_TEST_DATABASE_URL;
 
+test("orchestration lease heartbeat and completion reject expired tokens", async () => {
+  const migration = await readFile(
+    new URL("../../migrations/20261225_agent_orchestration_jobs.sql", import.meta.url),
+    "utf8",
+  );
+  const heartbeat = migration.match(/CREATE OR REPLACE FUNCTION public\.heartbeat_agent_orchestration_job[\s\S]*?\$\$;/)?.[0] || "";
+  const finish = migration.match(/CREATE OR REPLACE FUNCTION public\.finish_agent_orchestration_job[\s\S]*?\$\$;/)?.[0] || "";
+  assert.match(heartbeat, /lease_expires_at\s*>\s*clock_timestamp\(\)/);
+  assert.match(finish, /lease_expires_at\s*>\s*clock_timestamp\(\)/);
+});
+
 test("durable orchestration jobs enforce tenant scope, leases, cancellation and terminal immutability", {
   skip: !databaseUrl,
 }, async () => {
@@ -64,6 +75,7 @@ test("durable orchestration jobs enforce tenant scope, leases, cancellation and 
     assert.equal(claimed.rowCount, 1);
     assert.equal(claimed.rows[0].job_id, jobId);
     assert.equal(claimed.rows[0].attempt_count, 1);
+    assert.equal(claimed.rows[0].actor_user_id, owner);
     const leaseToken = claimed.rows[0].lease_token;
     assert.ok(leaseToken);
 
@@ -104,6 +116,79 @@ test("durable orchestration jobs enforce tenant scope, leases, cancellation and 
       can_update: true,
       can_delete: false,
     });
+
+    // An expired lease may be reclaimed, but the previous worker's token
+    // must no longer be able to complete or overwrite the job.
+    const reclaimedJobId = "50000000-0000-4000-8000-000000000002";
+    await client.query(
+      "INSERT INTO public.agent_orchestration_jobs(id,workspace_id,supervisor_agent_id,conversation_id,inbound_message_id,message_hash,plan) VALUES($1,$2,$3,$4,'message-2',$5,$6::jsonb)",
+      [reclaimedJobId, workspace, supervisor, conversation, "b".repeat(64), JSON.stringify({ steps: [] })],
+    );
+    const firstLease = await client.query(
+      "SELECT * FROM public.claim_agent_orchestration_jobs($1,1,15)",
+      [workerId],
+    );
+    assert.equal(firstLease.rowCount, 1);
+    const staleToken = firstLease.rows[0].lease_token;
+    await client.query(
+      "UPDATE public.agent_orchestration_jobs SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+      [reclaimedJobId],
+    );
+    const expiredHeartbeat = await client.query(
+      "SELECT public.heartbeat_agent_orchestration_job($1,$2,60) AS status",
+      [reclaimedJobId, staleToken],
+    );
+    assert.equal(expiredHeartbeat.rows[0].status, "lease_lost");
+    const expiredFinish = await client.query(
+      "SELECT public.finish_agent_orchestration_job($1,$2,'completed','[]'::jsonb,NULL) AS status",
+      [reclaimedJobId, staleToken],
+    );
+    assert.equal(expiredFinish.rows[0].status, "lease_lost");
+    const secondLease = await client.query(
+      "SELECT * FROM public.claim_agent_orchestration_jobs($1,1,15)",
+      [workerId],
+    );
+    assert.equal(secondLease.rowCount, 1);
+    assert.equal(secondLease.rows[0].attempt_count, 2);
+    assert.notEqual(secondLease.rows[0].lease_token, staleToken);
+    const staleFinish = await client.query(
+      "SELECT public.finish_agent_orchestration_job($1,$2,'completed','[]'::jsonb,NULL) AS status",
+      [reclaimedJobId, staleToken],
+    );
+    assert.equal(staleFinish.rows[0].status, "lease_lost");
+    const currentFinish = await client.query(
+      "SELECT public.finish_agent_orchestration_job($1,$2,'completed','[]'::jsonb,NULL) AS status",
+      [reclaimedJobId, secondLease.rows[0].lease_token],
+    );
+    assert.equal(currentFinish.rows[0].status, "completed");
+
+    // Exhausted leases become terminal rather than cycling forever.
+    const exhaustedJobId = "50000000-0000-4000-8000-000000000003";
+    await client.query(
+      "INSERT INTO public.agent_orchestration_jobs(id,workspace_id,supervisor_agent_id,conversation_id,inbound_message_id,message_hash,plan,max_attempts) VALUES($1,$2,$3,$4,'message-3',$5,$6::jsonb,1)",
+      [exhaustedJobId, workspace, supervisor, conversation, "c".repeat(64), JSON.stringify({ steps: [] })],
+    );
+    const finalLease = await client.query(
+      "SELECT * FROM public.claim_agent_orchestration_jobs($1,1,15)",
+      [workerId],
+    );
+    assert.equal(finalLease.rowCount, 1);
+    await client.query(
+      "UPDATE public.agent_orchestration_jobs SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+      [exhaustedJobId],
+    );
+    const exhaustedClaim = await client.query(
+      "SELECT * FROM public.claim_agent_orchestration_jobs($1,1,15)",
+      [workerId],
+    );
+    assert.equal(exhaustedClaim.rowCount, 0);
+    const exhaustedState = await client.query(
+      "SELECT status,error_code,completed_at FROM public.agent_orchestration_jobs WHERE id=$1",
+      [exhaustedJobId],
+    );
+    assert.equal(exhaustedState.rows[0].status, "failed");
+    assert.equal(exhaustedState.rows[0].error_code, "LEASE_EXPIRED_MAX_ATTEMPTS");
+    assert.ok(exhaustedState.rows[0].completed_at);
   } finally {
     await client.query("RESET ROLE").catch(() => undefined);
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT ALL ON SCHEMA public TO postgres; GRANT USAGE ON SCHEMA public TO PUBLIC;").catch(() => undefined);

@@ -1,8 +1,10 @@
 import { tenant } from "@/lib/tenant";
-import { sendText } from "@/lib/whatsapp-send";
+import { after } from "next/server";
+import { dispatchWhatsAppOutbox } from "@/lib/whatsapp-outbox";
 import { readJsonObject } from "@/lib/request-security";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -101,7 +103,8 @@ export async function POST(request: Request, { params }: Context) {
         }
         return { missing:false as const,unsupported:false as const,message:inserted.rows[0] };
       }
-      if (conversation.rows[0].channel !== "whatsapp") return { missing: false as const, unsupported: true as const, channel: conversation.rows[0].channel || "unknown" };
+      if (["closed","archived"].includes(conversation.rows[0].status)) return { missing:false as const, closed:true as const };
+      if (!["whatsapp","instagram","email"].includes(conversation.rows[0].channel)) return { missing: false as const, unsupported: true as const, channel: conversation.rows[0].channel || "unknown" };
       const inserted = await client.query(
         `insert into public.messages
           (workspace_id,conversation_id,direction,sender_type,content,status)
@@ -109,27 +112,32 @@ export async function POST(request: Request, { params }: Context) {
          returning id,conversation_id,direction,sender_type,content,status,created_at`,
         [workspaceId, id, content],
       );
-      const delivery = await sendText(client, workspaceId, id, content);
-      if (delivery?.retryable) throw new Error("Temporary WhatsApp delivery failure.");
-      const saved = await client.query(
-        `update public.messages set status=$1,external_message_id=$2,
-           metadata=metadata || jsonb_build_object('provider_error_code',$3)
-         where workspace_id=$4 and id=$5
-         returning id,conversation_id,direction,sender_type,content,status,external_message_id,created_at`,
-        [delivery?.ok ? "sent" : "failed", delivery?.id || null, delivery?.error_code || null, workspaceId, inserted.rows[0].id],
+      await client.query(
+        `insert into public.whatsapp_outbox(workspace_id,message_id,status)
+         values($1,$2,'queued')
+         on conflict(workspace_id,message_id) do nothing`,
+        [workspaceId, inserted.rows[0].id],
       );
       await client.query(
         "update public.conversations set last_message_at=now(),updated_at=now() where workspace_id=$1 and id=$2",
         [workspaceId, id],
       );
-      return { missing: false as const, unsupported: false as const, message: saved.rows[0] };
+      return { missing: false as const, unsupported: false as const, message: inserted.rows[0] };
     });
 
     if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers: privateHeaders });
     if (result.missing) return Response.json({ error: "Conversation not found." }, { status: 404, headers: privateHeaders });
     if (result.unsupported) return Response.json({ error: "Human replies for this channel are not available yet.", channel: result.channel }, { status: 409, headers: privateHeaders });
     if ("closed" in result && result.closed) return Response.json({ error: "This conversation is closed. Reopen it before replying." }, { status: 409, headers: privateHeaders });
-    return Response.json({ message: result.message }, { status: result.message.status === "sent" ? 201 : 202, headers: privateHeaders });
+    if (!("message" in result)) return Response.json({ error: "Could not queue the reply." }, { status: 500, headers: privateHeaders });
+    const message = result.message;
+    if (message.status === "queued" && message.id) {
+      const messageId = message.id;
+      after(async () => {
+        try { await dispatchWhatsAppOutbox(1, messageId); } catch { /* Durable outbox cron will recover. */ }
+      });
+    }
+    return Response.json({ message, queued: message.status === "queued" }, { status: message.status === "sent" ? 201 : 202, headers: privateHeaders });
   } catch {
     return Response.json({ error: "Could not send the reply. Please retry." }, { status: 502, headers: privateHeaders });
   }

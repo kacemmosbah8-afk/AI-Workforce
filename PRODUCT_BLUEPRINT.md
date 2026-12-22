@@ -2,6 +2,32 @@
 
 > Product contract and implementation north star. This document describes the intended complete product, not a claim that every capability is already implemented.
 
+> Owner-only technical prerequisites and release gates: see [docs/LAUNCH_READINESS.md](docs/LAUNCH_READINESS.md). This separates platform engineering work from external accounts, approvals and credentials that the platform owner must supply.
+
+## Launch decisions (owner-approved)
+
+These are the approved commercial defaults for the first public launch:
+
+- Target market: global from day one.
+- Primary plan and billing currency: USD.
+- Free trial: 7 days.
+- Billing cadence: monthly and annual subscriptions.
+- Launch product language: English.
+- Localization architecture: locale-aware from the start; Arabic and French can be added later without restructuring product data or UI.
+- Customer setup principle remains unchanged: customers sign up, choose a plan, and use the product; platform-owned provider credentials and infrastructure are configured by the platform owner.
+
+Implementation notes:
+- Keep prices and subscription amounts in integer minor units with an explicit ISO currency code; never assume every tenant uses the same currency for their own business records.
+- Model trial start/end, conversion, cancellation, expiration, grace periods, and entitlement enforcement explicitly.
+- Support UTC persistence and tenant-local display/timezone preferences for a global customer base.
+- Global availability is not a promise that every payment provider, channel, or country is supported; verify merchant-country eligibility, payout, tax, and provider coverage before enabling checkout in a market.
+- Trial requires a payment card at signup; clearly disclose the 7-day trial end date, first charge date, renewal amount, and cancellation path before confirmation.
+- Billing must be provider-agnostic behind an internal payment adapter and normalized subscription/payment webhook model. Stripe or Paddle may be integrated later after merchant eligibility, payout, tax, and compliance checks; do not hard-code provider-specific assumptions into entitlements.
+- Proposed launch pricing (commercial recommendation, not yet live checkout configuration): Starter $49/month or $490/year; Growth $149/month or $1,490/year; Business $399/month or $3,990/year; Enterprise custom quote. Annual pricing is equivalent to 10 months of monthly billing.
+- Proposed plan packaging: Starter up to 3 seats and 2 AI employees; Growth up to 10 seats and 10 AI employees; Business up to 25 seats and 25 AI employees; Enterprise custom limits. These are initial packaging targets and must be calibrated against measured inference, voice, messaging, storage, and support costs before public launch.
+- Keep external provider pass-through fees (for example, Meta messaging and telephony) transparent and separate from platform subscription entitlements, or deduct them from clearly disclosed prepaid usage balances. Never promise unlimited costly provider usage on a fixed subscription.
+- Final checkout activation is blocked until a payment provider confirms merchant onboarding and card processing for the platform owner's legal entity and payout country.
+
 ## Product vision
 
 AI Workforce is a multi-tenant SaaS platform that lets a company create, manage, supervise, and improve a coordinated team of AI employees. It is not a single chatbot. Each employee has a role, identity, instructions, knowledge, tools, channels, permissions, goals, and measurable outcomes.
@@ -54,7 +80,7 @@ Provider OAuth/embedded onboarding, credential vaulting, webhooks, public API ke
 - Input validation, rate limits, secret management, CSRF/origin protections where applicable.
 - Idempotency for provider webhooks and side-effecting operations.
 - Structured logs, audit events, tracing/correlation IDs, health checks, and actionable errors.
-- Accessibility, responsive layouts, localization (Arabic/English initially), timezone/currency/locale handling.
+- Accessibility, responsive layouts, English-first launch with locale-ready architecture for Arabic and French, timezone/currency/locale handling.
 - Automated unit, integration, authorization, tenant-isolation, and end-to-end tests.
 - Feature flags for incomplete or provider-dependent capabilities.
 - No production rollout until CI, migration review, staging runtime, and explicit release approval pass.

@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db";
 import { assertPlanFeature, assertPlanLimit, recordUsage } from "@/lib/usage";
-import { executeWorkflowSteps } from "@/lib/workflow-executor";
+import { executeWorkflowSteps, safeWorkflowError } from "@/lib/workflow-executor";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -30,9 +30,17 @@ export async function GET(request: Request) {
 
     for (const workflow of claimed.rows) {
       const workspaceId = workflow.workspace_id;
-      await client.query(
-        "select set_config('app.workspace_id',$1,true)",
+      const actor = await client.query(
+        `select user_id::text as user_id from public.workspace_members
+          where workspace_id=$1 and status='active'
+          order by case role when 'owner' then 0 when 'admin' then 1 else 2 end, created_at
+          limit 1`,
         [workspaceId],
+      );
+      if (!actor.rows[0]?.user_id) throw new Error("Scheduled workflow workspace has no active member.");
+      await client.query(
+        "select set_config('app.workspace_id',$1,true),set_config('app.user_id',$2,true)",
+        [workspaceId, actor.rows[0].user_id],
       );
       const workflowRow = await client.query(
         "select id,definition,schedule_frequency,schedule_timezone,next_run_at from public.workflows where workspace_id=$1 and id=$2 for update",
@@ -69,7 +77,7 @@ export async function GET(request: Request) {
       } catch (error) {
         await client.query("ROLLBACK TO SAVEPOINT scheduled_workflow_actions");
         await client.query("RELEASE SAVEPOINT scheduled_workflow_actions");
-        const message = String(error instanceof Error ? error.message : "Scheduled workflow failed").slice(0, 1000);
+        const message = safeWorkflowError(error);
         await client.query(
           "update public.workflow_runs set status='failed',error=$3,output='[]'::jsonb,finished_at=now() where workspace_id=$1 and id=$2",
           [workspaceId, run.rows[0].id, message],

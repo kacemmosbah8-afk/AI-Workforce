@@ -240,7 +240,7 @@ export default function WhatsAppPage() {
           {loading ? <div className="wa-loading">Preparing your connection…</div> : !config?.configured ? (
             <div className="wa-setup-needed">
               <strong>Platform setup is still in progress</strong>
-              <p>Action required from the AI Workforce platform owner: complete the Meta app setup and add the WhatsApp Embedded Signup configuration. Customers will not need API keys or technical credentials.</p>
+              <p>Action required from the platform owner: finish the Meta app, Embedded Signup, webhook verification and server encryption setup. Customers will not need API keys or technical credentials.</p>
             </div>
           ) : (
             <>

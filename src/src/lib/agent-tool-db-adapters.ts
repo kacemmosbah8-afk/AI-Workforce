@@ -36,6 +36,42 @@ export function createDatabaseAgentToolAdapters(
     },
   };
 
+  const deal: AgentToolAdapter = {
+    key: "crm.deal.create",
+    async execute(input) {
+      const contactId = requiredText(input, "contact_id");
+      const title = requiredText(input, "title");
+      const contact = await client.query(
+        "select id from public.contacts where workspace_id=$1 and id=$2 limit 1",
+        [workspaceId,contactId],
+      );
+      if (!contact.rows[0]) throw new Error("Deal contact not found in this workspace.");
+      const ownerId = typeof input.owner_user_id === "string" ? input.owner_user_id : null;
+      if (ownerId) {
+        const member = await client.query(
+          "select 1 from public.workspace_members where workspace_id=$1 and user_id=$2 and status='active' limit 1",
+          [workspaceId,ownerId],
+        );
+        if (!member.rows[0]) throw new Error("Deal owner is not an active member of this workspace.");
+      }
+      const inserted = await client.query(
+        `insert into public.crm_deals
+          (workspace_id,contact_id,title,amount,currency,stage,probability,expected_close_date,source,notes,owner_user_id,created_by)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         returning id,title,contact_id,amount,currency,stage,probability,expected_close_date,source,notes,owner_user_id,created_at`,
+        [
+          workspaceId,contactId,title,Number(input.amount ?? 0),String(input.currency || "USD"),
+          String(input.stage || "lead"),Number(input.probability ?? 10),
+          typeof input.expected_close_date === "string" ? input.expected_close_date : null,
+          typeof input.source === "string" ? input.source : null,
+          typeof input.notes === "string" ? input.notes : null,
+          ownerId,actorId,
+        ],
+      );
+      return { status: "succeeded", data: inserted.rows[0] };
+    },
+  };
+
   const order: AgentToolAdapter = {
     key: "orders.create",
     async execute(input) {
@@ -146,6 +182,7 @@ export function createDatabaseAgentToolAdapters(
 
   return {
     "crm.contact.update": crm,
+    "crm.deal.create": deal,
     "orders.create": order,
     "appointments.book": appointment,
     "tasks.create": task,

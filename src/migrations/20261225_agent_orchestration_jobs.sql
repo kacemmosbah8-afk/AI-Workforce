@@ -131,21 +131,22 @@ CREATE OR REPLACE FUNCTION public.claim_agent_orchestration_jobs(
 RETURNS TABLE(
   job_id uuid, workspace_id uuid, supervisor_agent_id uuid,
   conversation_id uuid, inbound_message_id text, message_hash text,
-  plan jsonb, lease_token uuid, attempt_count integer, cancel_requested boolean
+  plan jsonb, lease_token uuid, attempt_count integer, cancel_requested boolean,
+  actor_user_id uuid
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  UPDATE public.agent_orchestration_jobs
+  UPDATE public.agent_orchestration_jobs AS job
      SET status = CASE WHEN status = 'cancel_requested' THEN 'cancelled' ELSE 'failed' END,
          error_code = CASE WHEN status = 'cancel_requested' THEN 'CANCELLED_AFTER_LEASE_EXPIRY' ELSE 'LEASE_EXPIRED_MAX_ATTEMPTS' END,
          lease_token = NULL, lease_expires_at = NULL,
          completed_at = clock_timestamp(), updated_at = clock_timestamp()
-   WHERE status IN ('leased','cancel_requested')
-     AND lease_expires_at <= clock_timestamp()
-     AND attempt_count >= max_attempts;
+   WHERE job.status IN ('leased','cancel_requested')
+     AND job.lease_expires_at <= clock_timestamp()
+     AND job.attempt_count >= job.max_attempts;
 
   RETURN QUERY
   WITH due AS (
@@ -175,7 +176,11 @@ BEGIN
   )
   SELECT c.id,c.workspace_id,c.supervisor_agent_id,c.conversation_id,
          c.inbound_message_id,c.message_hash,c.plan,c.lease_token,
-         c.attempt_count,(c.status = 'cancel_requested')
+         c.attempt_count,(c.status = 'cancel_requested'),
+         (SELECT m.user_id FROM public.workspace_members m
+           WHERE m.workspace_id=c.workspace_id AND m.status='active'
+           ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.user_id
+           LIMIT 1)
     FROM claimed c;
 END;
 $$;
@@ -195,6 +200,7 @@ BEGIN
          lease_expires_at = clock_timestamp() + make_interval(secs => greatest(15, least(coalesce(p_lease_seconds,60),120))),
          updated_at = clock_timestamp()
    WHERE id = p_job_id AND lease_token = p_lease_token
+     AND lease_expires_at > clock_timestamp()
      AND status IN ('leased','cancel_requested')
   RETURNING status INTO current_status;
   RETURN coalesce(current_status,'lease_lost');
@@ -229,6 +235,7 @@ BEGIN
          lease_token = NULL, lease_expires_at = NULL,
          completed_at = clock_timestamp(), updated_at = clock_timestamp()
    WHERE id = p_job_id AND lease_token = p_lease_token
+     AND lease_expires_at > clock_timestamp()
      AND status IN ('leased','cancel_requested')
   RETURNING status INTO final_status;
   RETURN coalesce(final_status,'lease_lost');

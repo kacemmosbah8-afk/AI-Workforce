@@ -10,6 +10,7 @@ test("workflow scheduler migration claims due rows once and preserves timezone r
 }, async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 5000 });
   const setup = await pool.connect();
+  await setup.query("SET ROLE aiw_preview");
   let workerA;
   let workerB;
   try {
@@ -51,8 +52,9 @@ test("workflow scheduler migration claims due rows once and preserves timezone r
     workerA = await pool.connect();
     workerB = await pool.connect();
     await workerA.query("BEGIN");
-    await workerA.query("SET ROLE aiw_app");
-    await workerB.query("SET ROLE aiw_app");
+    await workerA.query("SET LOCAL ROLE aiw_app");
+    await workerB.query("BEGIN");
+    await workerB.query("SET LOCAL ROLE aiw_app");
     const first = await workerA.query("SELECT workflow_id FROM public.claim_due_workflows(10)");
     assert.equal(first.rows.length, 1);
     await workerA.query(
@@ -66,6 +68,7 @@ test("workflow scheduler migration claims due rows once and preserves timezone r
 
     const subsequent = await workerB.query("SELECT workflow_id FROM public.claim_due_workflows(10)");
     assert.equal(subsequent.rows.length, 0);
+    await workerB.query("COMMIT");
 
     const dst = await setup.query(
       "SELECT public.next_workflow_run('daily','America/New_York','2027-03-13T13:00:00Z','2027-03-13T13:00:00Z') AS next_at",

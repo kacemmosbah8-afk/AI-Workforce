@@ -1,8 +1,18 @@
 import { pool } from "@/lib/db";
-export const runtime="nodejs";
-export async function GET(){
-  const checks:any={application:"ok",database:"unknown",ai_gateway:Boolean(process.env.NEON_AI_GATEWAY_TOKEN&&process.env.NEON_AI_GATEWAY_BASE_URL),retell:Boolean(process.env.RETELL_API_KEY),whatsapp:Boolean(process.env.WHATSAPP_VERIFY_TOKEN&&process.env.META_APP_SECRET)};
-  try{await pool.query("select 1");checks.database="ok"}catch{checks.database="unavailable"}
-  const healthy=checks.database==="ok";
-  return Response.json({status:healthy?"ok":"degraded",checks,checked_at:new Date().toISOString()},{status:healthy?200:503});
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const headers = { "Cache-Control": "no-store" };
+
+export async function GET() {
+  try {
+    await pool.query("select 1");
+    return Response.json({ status: "ok", database: "ok" }, { headers });
+  } catch {
+    return Response.json(
+      { status: "degraded", database: "unavailable" },
+      { status: 503, headers },
+    );
+  }
 }

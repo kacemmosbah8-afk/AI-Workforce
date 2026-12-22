@@ -45,6 +45,7 @@ export default function VoicePage() {
   const [selectedAgentId, setSelectedAgentId] = useState("");
   const [destination, setDestination] = useState("");
   const [placingCall, setPlacingCall] = useState(false);
+  const [callRequestKey, setCallRequestKey] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -83,18 +84,21 @@ export default function VoicePage() {
     setError("");
     setNotice("");
     try {
+      const requestKey = callRequestKey || window.crypto.randomUUID();
+      setCallRequestKey(requestKey);
       const response = await fetch("/api/voice/calls", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": requestKey },
         body: JSON.stringify({ agent_id: selectedAgentId, to_number: destination.trim() }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Could not start the call.");
       if (body.call) {
         const employee = employees.find((item) => item.id === selectedAgentId);
-        setCalls((current) => [{ ...body.call, agent_name: employee?.name || "AI employee" }, ...current]);
+        setCalls((current) => [{ ...body.call, agent_name: employee?.name || "AI employee" }, ...current.filter((call) => call.id !== body.call.id)]);
       }
       setDestination("");
+      setCallRequestKey("");
       setNewCallOpen(false);
       setNotice("Call request sent. The call will update as Retell reports its status.");
     } catch (cause) {
@@ -144,12 +148,12 @@ export default function VoicePage() {
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {newCallOpen && <form className="inline-create" onSubmit={placeCall}>
             <div><b>Start an outbound call</b><small>Choose a provisioned AI employee and enter the customer's phone number.</small></div>
-            <select aria-label="AI employee" value={selectedAgentId} onChange={(event) => setSelectedAgentId(event.target.value)} required disabled={!employees.length}>
+            <select aria-label="AI employee" value={selectedAgentId} onChange={(event) => { setSelectedAgentId(event.target.value); setCallRequestKey(""); }} required disabled={!employees.length}>
               {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
             </select>
-            <input aria-label="Destination phone number" type="tel" inputMode="tel" placeholder="+15551234567" value={destination} onChange={(event) => setDestination(event.target.value)} pattern="^[+][1-9][0-9]{7,14}$" required />
+            <input aria-label="Destination phone number" type="tel" inputMode="tel" placeholder="+15551234567" value={destination} onChange={(event) => { setDestination(event.target.value); setCallRequestKey(""); }} pattern="^[+][1-9][0-9]{7,14}$" required />
             <button className="primary-button" disabled={placingCall || !employees.length}>{placingCall ? "Connecting…" : "Place call"}</button>
-            <button type="button" className="cancel-button" onClick={() => setNewCallOpen(false)}>Cancel</button>
+            <button type="button" className="cancel-button" onClick={() => { setNewCallOpen(false); setCallRequestKey(""); }}>Cancel</button>
             {!employees.length && <small>Voice is awaiting platform provisioning. Your team does not need to enter provider IDs or API keys.</small>}
           </form>}
           <div className="crm-summary-grid">

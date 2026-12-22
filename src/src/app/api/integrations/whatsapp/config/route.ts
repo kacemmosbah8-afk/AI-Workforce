@@ -18,6 +18,7 @@ export async function GET() {
     process.env.META_APP_SECRET &&
     process.env.APP_ENCRYPTION_KEY &&
     /^[a-f0-9]{64}$/i.test(process.env.APP_ENCRYPTION_KEY) &&
+    process.env.WHATSAPP_VERIFY_TOKEN?.trim() &&
     /^v\d+\.\d+$/.test(graphVersion)
   );
 

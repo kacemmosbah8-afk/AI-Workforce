@@ -8,6 +8,7 @@ type ClaimedWebhook = {
   owner_user_id: string;
   payload: Record<string, any>;
   attempt_count: number;
+  processing_token: string;
 };
 
 type RetrySummary = {
@@ -17,18 +18,23 @@ type RetrySummary = {
   failed: number;
 };
 
-async function finish(eventId: string, outcome: "processed" | "ignored" | "failed", error?: string) {
+async function finish(
+  eventId: string,
+  processingToken: string,
+  outcome: "processed" | "ignored" | "failed",
+  error?: string,
+) {
   const result = await pool.query(
-    "select public.finish_whatsapp_webhook_event($1,$2,$3) as finished",
-    [eventId, outcome, error || null],
+    "select public.finish_whatsapp_webhook_event($1,$2::uuid,$3,$4) as finished",
+    [eventId, processingToken, outcome, error || null],
   );
   return result.rows[0]?.finished === true;
 }
 
 /**
  * Retries signed WhatsApp events already durably accepted by the webhook.
- * Claiming and completion are security-definer DB operations; this worker
- * never performs broad direct updates against the RLS-protected event table.
+ * Claiming and completion are security-definer DB operations; each claim
+ * carries a fencing token so an expired worker cannot finish a newer lease.
  */
 export async function processDueWhatsAppWebhookEvents(
   limit = 2,
@@ -48,17 +54,17 @@ export async function processDueWhatsAppWebhookEvents(
       : null;
 
     if (!message || typeof message?.text?.body !== "string" || !message.text.body.trim()) {
-      if (await finish(event.event_id, "ignored")) summary.ignored += 1;
+      if (await finish(event.event_id, event.processing_token, "ignored")) summary.ignored += 1;
       else summary.failed += 1;
       continue;
     }
 
     try {
       await inbound(value, message);
-      if (await finish(event.event_id, "processed")) summary.processed += 1;
+      if (await finish(event.event_id, event.processing_token, "processed")) summary.processed += 1;
       else summary.failed += 1;
     } catch {
-      await finish(event.event_id, "failed", "Inbound processing failed").catch(() => false);
+      await finish(event.event_id, event.processing_token, "failed", "Inbound processing failed").catch(() => false);
       summary.failed += 1;
     }
   }

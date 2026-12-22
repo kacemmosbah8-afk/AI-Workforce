@@ -17,8 +17,9 @@ declare global {
 const usageLabels: Record<string, { label: string; limitKey: string; unit: string }> = {
   ai_requests: { label: "AI requests", limitKey: "ai_requests_per_month", unit: "requests" },
   ai_tokens: { label: "AI tokens", limitKey: "ai_tokens_per_month", unit: "tokens" },
-  whatsapp_messages: { label: "WhatsApp messages", limitKey: "whatsapp_messages_per_month", unit: "messages" },
+  outbound_messages: { label: "Outbound messages (all channels)", limitKey: "outbound_messages_per_month", unit: "messages" },
   workflow_runs: { label: "Workflow runs", limitKey: "workflow_runs_per_month", unit: "runs" },
+  voice_minutes: { label: "Voice minutes", limitKey: "voice_minutes_per_month", unit: "minutes" },
 };
 
 export default function BillingPage() {
@@ -28,6 +29,7 @@ export default function BillingPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [paddleReady, setPaddleReady] = useState(false);
+  const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/billing", { cache: "no-store" });
@@ -75,12 +77,13 @@ export default function BillingPage() {
     }
   }, [data?.paddle_client_token, data?.payment_environment, refresh]);
 
-  async function checkout(planKey: string) {
-    setBusy(planKey); setError(""); setNotice("");
+  async function checkout(planKey: string, interval: "month" | "year") {
+    const busyKey = planKey + ":" + interval;
+    setBusy(busyKey); setError(""); setNotice("");
     try {
       const response = await fetch("/api/billing/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_key: planKey }),
+        body: JSON.stringify({ plan_key: planKey, billing_interval: interval }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not start checkout.");
@@ -105,6 +108,14 @@ export default function BillingPage() {
   const currentSubscription = data?.subscription;
   const limits = currentSubscription?.limits || data?.current_plan?.limits || {};
   const usage = data?.usage || {};
+  const hasPaidSubscription = currentSubscription && ["active", "trialing", "past_due", "paused"].includes(currentSubscription.status);
+  const currentBillingInterval = currentSubscription?.billing_interval === "year" ? "year" : "month";
+  const currentPlanDetails = (data?.plans || []).find((plan: any) => plan.plan_key === currentPlan);
+  const currentPrice = currentPlanDetails?.prices?.[currentBillingInterval] || null;
+  const trialEnd = currentSubscription?.trial_ends_at ? new Date(currentSubscription.trial_ends_at) : null;
+  const trialDaysRemaining = trialEnd && Number.isFinite(trialEnd.getTime())
+    ? Math.ceil((trialEnd.getTime() - Date.now()) / 86400000)
+    : null;
 
   function money(price: any) {
     if (!price) return "Price not configured";
@@ -141,30 +152,70 @@ export default function BillingPage() {
           {notice && <div className="notice compact" role="status">{notice}</div>}
           {loading ? <p className="loading-line">Loading plans and usage…</p> : <>
             <section className="billing-current-card">
-              <div><span className="eyebrow">CURRENT WORKSPACE PLAN</span><h2>{data?.current_plan?.plan_name || "Free"}</h2><p>{currentSubscription ? "Subscription status: " + currentSubscription.status : "No paid subscription is active for this workspace."}</p></div>
+              <div><span className="eyebrow">CURRENT WORKSPACE PLAN</span><h2>{data?.current_plan?.plan_name || "Free"}</h2><p>{currentSubscription ? [
+                  "Subscription status: " + currentSubscription.status,
+                  currentSubscription.trial_ends_at && currentSubscription.status === "trialing"
+                    ? "Trial ends " + new Date(currentSubscription.trial_ends_at).toLocaleDateString()
+                    : null,
+                  currentSubscription.cancel_at_period_end
+                    ? "Cancellation scheduled for " + (currentSubscription.current_period_end ? new Date(currentSubscription.current_period_end).toLocaleDateString() : "the end of the current billing period")
+                    : currentSubscription.next_billed_at
+                      ? "Next billing date " + new Date(currentSubscription.next_billed_at).toLocaleDateString()
+                      : null,
+                ].filter(Boolean).join(" · ") : "No paid subscription is active for this workspace."}</p></div>
               <div className="billing-current-actions">{currentSubscription?.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Manage subscription ↗"}</button>}<span className={"billing-status " + (currentSubscription?.status === "active" ? "active" : "")}>{currentSubscription?.status || "Free plan"}</span></div>
             </section>
 
-            <div className="billing-section-heading"><div><h2>Choose your plan</h2><p>Paid plans activate only after Paddle confirms the subscription by signed webhook.</p></div><span className="billing-provider-label">SECURE CHECKOUT BY PADDLE</span></div>
+            {data?.notifications?.length > 0 && <section className="billing-history-card" aria-label="Billing notices">
+              <div className="billing-section-heading"><div><h2>Account notices</h2><p>Important trial and payment updates for this workspace.</p></div></div>
+              <div className="billing-notice-list">
+                {data.notifications.map((notice: any) => <article className={notice.notice_type === "payment_past_due" ? "billing-setup-note" : "billing-trial-disclosure"} key={notice.id}>
+                  <b>{notice.title}</b>
+                  <p>{notice.body}</p>
+                  <small>{new Date(notice.created_at).toLocaleString()}</small>
+                </article>)}
+              </div>
+            </section>}
+
+            {currentSubscription?.status === "past_due" && <section className="billing-setup-note" role="alert"><b>Payment needs attention.</b><p>Paddle has reported an overdue payment for this subscription. Update your payment method in the billing portal to avoid an interruption to your AI workforce.</p><button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>{busy === "portal" ? "Opening…" : "Update payment method ↗"}</button></section>}
+            {currentSubscription?.status === "trialing" && trialEnd && <section className="billing-trial-disclosure" role="status"><b>{trialDaysRemaining !== null && trialDaysRemaining <= 1 ? "Your free trial ends soon" : "Your free trial is active"}</b><p>{trialDaysRemaining !== null && trialDaysRemaining < 0 ? "The recorded trial end date has passed. Subscription status is being confirmed by the billing provider." : "Your trial ends " + trialEnd.toLocaleString() + "."}{currentPrice ? " The configured renewal price is " + money(currentPrice) + " per " + currentBillingInterval + " after the trial." : ""} You can manage or cancel your subscription through the billing portal.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Manage trial ↗</button>}</section>}
+            {currentSubscription?.cancel_at_period_end && <section className="billing-trial-disclosure" role="status"><b>Cancellation is scheduled</b><p>Your paid access is expected to continue until {currentSubscription.current_period_end ? new Date(currentSubscription.current_period_end).toLocaleString() : "the end of the current billing period"}. The billing provider remains the source of truth for the final cancellation date.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Review cancellation ↗</button>}</section>}
+            {currentSubscription?.status === "paused" && <section className="billing-setup-note" role="status"><b>This subscription is paused.</b><p>Paid features may be unavailable while the provider reports this status. Review your subscription in the billing portal.</p>{currentSubscription.provider === "paddle" && <button className="secondary-button" onClick={manageBilling} disabled={busy === "portal"}>Review subscription ↗</button>}</section>}
+
+            <div className="billing-section-heading"><div><h2>Choose your plan</h2><p>Every paid plan starts with a seven-day free trial and requires a payment method at signup.</p></div><span className="billing-provider-label">SECURE CHECKOUT BY PADDLE</span></div>
+            <div className="billing-interval-switch" role="group" aria-label="Billing interval">
+              <button type="button" className={billingInterval === "month" ? "selected" : ""} aria-pressed={billingInterval === "month"} onClick={() => setBillingInterval("month")}>Monthly</button>
+              <button type="button" className={billingInterval === "year" ? "selected" : ""} aria-pressed={billingInterval === "year"} onClick={() => setBillingInterval("year")}>Annual</button>
+            </div>
             <div className="billing-plan-grid">
               {(data?.plans || []).map((plan: any) => {
                 const isCurrent = currentPlan === plan.plan_key;
                 const free = plan.plan_key === "free";
+                const selectedPrice = plan.prices?.[billingInterval] || null;
+                const canCheckout = Boolean(selectedPrice?.checkout_ready) && !hasPaidSubscription;
+                const busyKey = plan.plan_key + ":" + billingInterval;
+                const monthlyAmount = Number(plan.prices?.month?.amount);
+                const annualAmount = Number(plan.prices?.year?.amount);
+                const savesTwoMonths = Number.isFinite(monthlyAmount) && Number.isFinite(annualAmount) &&
+                  monthlyAmount > 0 && Math.abs(annualAmount - monthlyAmount * 10) < 0.02;
                 return <article key={plan.id} className={"billing-plan-card " + (plan.plan_key === "pro" ? "featured" : "")}>
                   <div className="billing-plan-top"><div><span className="eyebrow">{plan.plan_key.toUpperCase()}</span><h3>{plan.name}</h3></div>{isCurrent && <span className="billing-current-label">CURRENT</span>}</div>
-                  <div className="billing-price">{free ? "Free" : money(plan.price)}<small>{!free && plan.price?.interval ? " / " + plan.price.interval : !free ? " / monthly" : " forever"}</small></div>
+                  <div className="billing-price">{free ? "Free" : money(selectedPrice)}<small>{free ? " forever" : billingInterval === "year" ? " / year" : " / month"}</small></div>
+                  {!free && billingInterval === "year" && savesTwoMonths && <p className="billing-interval-note">Equivalent to 10 monthly payments — two months free</p>}
                   <p className="billing-plan-description">{plan.description}</p>
+                  {!free && selectedPrice?.trial_ready && <div className="billing-trial-disclosure"><b>7-day free trial · card required</b><p>No charge today. After the trial, your subscription renews at {money(selectedPrice)} per {billingInterval === "year" ? "year" : "month"} unless you cancel before the trial ends.</p></div>}
+                  {!free && selectedPrice && !selectedPrice.trial_ready && <div className="billing-trial-disclosure warning"><b>Trial setup incomplete</b><p>This price is not configured for the required seven-day card-required free trial. Checkout is disabled.</p></div>}
                   <ul>{Object.entries(plan.features || {}).filter(([, enabled]) => enabled === true).map(([feature]) => <li key={feature}><span>✓</span>{feature.replace(/_/g," ")}</li>)}</ul>
                   {free ? <button className="billing-plan-button muted" disabled>{isCurrent ? "Current plan" : "Included"}</button> :
-                    <button className="billing-plan-button" disabled={!plan.checkout_ready || isCurrent || busy !== null} onClick={() => void checkout(plan.plan_key)}>
-                      {busy === plan.plan_key ? "Preparing checkout…" : isCurrent ? "Current plan" : plan.checkout_ready ? "Choose " + plan.name : "Awaiting platform setup"}
+                    <button className="billing-plan-button" disabled={!canCheckout || isCurrent || busy !== null} onClick={() => void checkout(plan.plan_key, billingInterval)}>
+                      {busy === busyKey ? "Preparing checkout…" : hasPaidSubscription ? "Manage current subscription" : isCurrent ? "Current plan" : canCheckout ? "Start 7-day trial" : "Awaiting platform setup"}
                     </button>}
                 </article>;
               })}
             </div>
 
             <section className="billing-usage-card">
-              <div className="billing-section-heading"><div><h2>Monthly usage</h2><p>Usage resets at the start of each billing month.</p></div></div>
+              <div className="billing-section-heading"><div><h2>Monthly usage</h2><p>Usage resets at the start of each calendar month. WhatsApp: {Number(usage.whatsapp_messages || 0).toLocaleString()} · Instagram: {Number(usage.instagram_messages || 0).toLocaleString()} · Email: {Number(usage.email_messages || 0).toLocaleString()}</p></div></div>
               <div className="billing-usage-grid">
                 {Object.entries(usageLabels).map(([metric, item]) => {
                   const used = Number(usage[metric] || 0);
@@ -189,6 +240,18 @@ export default function BillingPage() {
               {!data?.transactions?.length ? <div className="muted-empty"><span>▤</span><p>Your invoices and payment records will appear here after the first successful checkout.</p></div> :
                 <div className="table-scroll"><table><thead><tr><th>TRANSACTION</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th>INVOICE</th></tr></thead><tbody>{data.transactions.map((item: any) => <tr key={item.provider_transaction_id}><td><b>{item.provider_transaction_id.slice(0,14)}…</b></td><td>{new Date(item.completed_at || item.created_at).toLocaleDateString()}</td><td>{item.currency_code || ""} {item.total_amount ?? "—"}</td><td>{item.status}</td><td>{item.invoice_url ? <a href={item.invoice_url} target="_blank" rel="noreferrer">View invoice ↗</a> : "—"}</td></tr>)}</tbody></table></div>}
             </section>
+            {data?.adjustments?.length > 0 && <section className="billing-history-card">
+              <div className="billing-section-heading"><div><h2>Refunds & payment adjustments</h2><p>Refund approvals, credits and disputes reported by Paddle.</p></div></div>
+              <div className="table-scroll"><table><thead><tr><th>ADJUSTMENT</th><th>RELATED TRANSACTION</th><th>TYPE</th><th>STATUS</th><th>AMOUNT</th></tr></thead><tbody>
+                {data.adjustments.map((item: any) => <tr key={item.provider_adjustment_id}>
+                  <td><b>{item.provider_adjustment_id.slice(0,14)}…</b></td>
+                  <td>{item.provider_transaction_id.slice(0,14)}…</td>
+                  <td>{item.action.replace(/_/g," ")}</td>
+                  <td>{item.status.replace(/_/g," ")}</td>
+                  <td>{item.currency_code || ""} {item.total_amount ?? "—"}</td>
+                </tr>)}
+              </tbody></table></div>
+            </section>}
             {!data?.payment_provider_ready && <div className="billing-setup-note"><b>Paid checkout is not active yet.</b><p>The platform owner must configure Paddle API credentials, the signed webhook destination and paid-plan price IDs. Workspace customers do not need to enter payment API keys.</p></div>}
           </>}
         </div>

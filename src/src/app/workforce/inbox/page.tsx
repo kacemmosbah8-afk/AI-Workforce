@@ -12,6 +12,7 @@ type Conversation = {
   id: string;
   contact_name?: string;
   phone?: string;
+  email?: string;
   agent_name?: string;
   channel?: string;
   status?: string;
@@ -115,7 +116,7 @@ export default function InboxPage() {
       if (!response.ok) throw new Error(data.error || "Could not send message.");
       setDraft("");
       setMessages((current) => [...current, data.message]);
-      setNotice(data.message?.status === "sent" ? "Message sent." : data.message?.status === "failed" ? "Message could not be delivered. Check the WhatsApp connection and plan limits." : "Message queued. Delivery status will update when Meta responds.");
+      setNotice(data.ambiguous ? "Delivery outcome is uncertain. Check WhatsApp before resending; a human handoff has been opened." : data.message?.status === "sent" ? "Message sent." : data.message?.status === "failed" ? "Message could not be delivered. Check the WhatsApp connection and plan limits." : "Message queued. Delivery status will update when Meta responds.");
       await loadConversations();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not send message.");
@@ -204,10 +205,10 @@ export default function InboxPage() {
             <div className="inbox-list-panel">
               <div className="inbox-list-heading"><b>Conversations</b><span>{items.length}</span></div>
               <form className="inbox-filters" onSubmit={applyFilters}>
-                <input aria-label="Search conversations" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Search name, phone or message" maxLength={120}/>
+                <input aria-label="Search conversations" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Search name, email, phone or message" maxLength={120}/>
                 <div className="inbox-filter-row">
                   <select aria-label="Filter by channel" value={filters.channel} onChange={(event) => updateFilter("channel", event.target.value)}>
-                    <option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="webchat">Live chat</option>
+                    <option value="">All channels</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="email">Email</option><option value="webchat">Live chat</option>
                   </select>
                   <select aria-label="Filter by status" value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
                     <option value="">All statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="handed_off">Handed off</option><option value="closed">Closed</option><option value="archived">Archived</option>
@@ -219,7 +220,7 @@ export default function InboxPage() {
                 items.map((item) => (
                   <button type="button" key={item.id} className={"inbox-conversation " + (selected?.id === item.id ? "selected" : "")} onClick={() => setSelected(item)}>
                     <span className="inbox-contact-avatar">{(item.contact_name || item.phone || "C").slice(0,1).toUpperCase()}</span>
-                    <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {(item.channel || "channel").replace("webchat", "Live chat")}</em></span>
+                    <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {(item.channel || "channel").replace("webchat", "Live chat").replace("instagram", "Instagram").replace("email", "Email")}</em></span>
                     <span className={"inbox-status " + (item.status || "open")}>{item.status || "open"}</span>
                   </button>
                 ))
@@ -227,12 +228,12 @@ export default function InboxPage() {
             </div>
             <div className="inbox-thread-panel">
               {!selected ? <div className="inbox-thread-empty"><span>▤</span><h3>Select a conversation</h3><p>Customer messages and replies will appear here.</p></div> : <>
-                <div className="inbox-thread-header"><div><strong>{selected.contact_name || selected.phone || "Customer"}</strong><small>{selected.phone || "Customer"} · {selected.agent_name || "AI employee"} · {selected.assigned_user_name || (selected.assigned_user_id ? "Assigned to team member" : "Unassigned")}</small></div><div className="inbox-assignment-controls"><select aria-label="Assign conversation to teammate" value={selected.assigned_user_id || ""} disabled={sending || selected.status === "closed" || selected.status === "archived"} onChange={(event) => void assignConversation(event.target.value)}><option value="">Unassigned</option>{teamMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email} · {member.role}</option>)}</select><button className="secondary-button" disabled={sending || selected.assigned_user_id === currentUserId || selected.status === "closed" || selected.status === "archived"} onClick={handoff}>{selected.assigned_user_id === currentUserId ? "Assigned to you" : "Take conversation"}</button></div></div>
+                <div className="inbox-thread-header"><div><strong>{selected.contact_name || selected.phone || "Customer"}</strong><small>{selected.phone || selected.email || "Customer"} · {selected.agent_name || "AI employee"} · {selected.assigned_user_name || (selected.assigned_user_id ? "Assigned to team member" : "Unassigned")}</small></div><div className="inbox-assignment-controls"><select aria-label="Assign conversation to teammate" value={selected.assigned_user_id || ""} disabled={sending || selected.status === "closed" || selected.status === "archived"} onChange={(event) => void assignConversation(event.target.value)}><option value="">Unassigned</option>{teamMembers.map((member) => <option key={member.user_id} value={member.user_id}>{member.full_name || member.email} · {member.role}</option>)}</select><button className="secondary-button" disabled={sending || selected.assigned_user_id === currentUserId || selected.status === "closed" || selected.status === "archived"} onClick={handoff}>{selected.assigned_user_id === currentUserId ? "Assigned to you" : "Take conversation"}</button></div></div>
                 <div className="inbox-messages">
                   {messages.length === 0 ? <p className="inbox-empty">No messages in this conversation.</p> : messages.map((message) => (
                     <div key={message.id} className={"inbox-message " + (message.direction === "outbound" ? "outbound" : "inbound")}>
                       <span>{message.content}</span>
-                      <small>{message.sender_type} · {new Date(message.created_at).toLocaleString()} · {message.status}</small>
+                      <small>{message.sender_type} · {new Date(message.created_at).toLocaleString()} · {message.metadata?.delivery_state === "unknown" ? "Delivery uncertain — verify before resending" : message.status}</small>
                     </div>
                   ))}
                 </div>
@@ -250,8 +251,8 @@ export default function InboxPage() {
                   </form>
                 </section>
                 <form className="inbox-composer" onSubmit={sendMessage}>
-                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={selected.channel === "whatsapp" || selected.channel === "webchat" ? "Write a reply…" : "Replies for this channel are not available yet"} rows={2} maxLength={4096} disabled={sending || (selected.channel !== "whatsapp" && selected.channel !== "webchat")}/>
-                  <div><small>{selected.channel === "whatsapp" ? "Replies are sent from the connected WhatsApp business number." : selected.channel === "webchat" ? "Replies appear in the visitor’s website chat and hand the conversation to your team." : "This channel is visible in the shared inbox; outbound human replies are not enabled yet."}</small><button className="primary-button" disabled={sending || !draft.trim() || (selected.channel !== "whatsapp" && selected.channel !== "webchat")}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
+                  <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Write a reply…" rows={2} maxLength={4096} disabled={sending || !["whatsapp","webchat","instagram","email"].includes(selected.channel || "")}/>
+                  <div><small>{selected.channel === "whatsapp" ? "Sent from the connected WhatsApp Business number." : selected.channel === "webchat" ? "Reply appears in the visitor’s website chat and hands the conversation to your team." : selected.channel === "instagram" ? "Sent from the connected Instagram professional account. Meta’s messaging window and permissions apply." : selected.channel === "email" ? "Sent from your platform-managed verified email address." : "Outbound replies are not enabled for this channel yet."}</small><button className="primary-button" disabled={sending || !draft.trim() || !["whatsapp","webchat","instagram","email"].includes(selected.channel || "")}>{sending ? "Sending…" : "Send reply ↗"}</button></div>
                 </form>
               </>}
             </div>

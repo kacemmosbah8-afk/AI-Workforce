@@ -9,11 +9,12 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export async function GET() {
   const result = await tenant(async (client, workspaceId) => {
-    const [workflows, runs] = await Promise.all([
+    const [workflows, runs, contacts] = await Promise.all([
       client.query("select * from public.workflows where workspace_id=$1 order by created_at desc", [workspaceId]),
       client.query("select r.*,w.name as workflow_name from public.workflow_runs r left join public.workflows w on w.workspace_id=r.workspace_id and w.id=r.workflow_id where r.workspace_id=$1 order by r.created_at desc limit 30", [workspaceId]),
+      client.query("select id,name,email,phone from public.contacts where workspace_id=$1 order by name asc limit 500", [workspaceId]),
     ]);
-    return { workflows: workflows.rows, runs: runs.rows };
+    return { workflows: workflows.rows, runs: runs.rows, contacts: contacts.rows };
   });
   return result === null
     ? Response.json({ error: "Unauthorized" }, { status: 401, headers })
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unsupported trigger type." }, { status: 400, headers });
   }
   const eventType = triggerType === "event" ? body?.event_type : null;
-  if (triggerType === "event" && !["order.created", "appointment.created", "contact.created", "order.updated", "appointment.updated", "contact.updated", "inventory.low_stock"].includes(eventType)) {
+  if (triggerType === "event" && !["order.created", "appointment.created", "contact.created", "order.updated", "appointment.updated", "contact.updated", "deal.created", "deal.updated", "inventory.low_stock"].includes(eventType)) {
     return Response.json({ error: "Choose a supported event trigger." }, { status: 400, headers });
   }
   let scheduleFrequency: string | null = null;
@@ -84,6 +85,76 @@ export async function POST(request: Request) {
         return Response.json({ error: "Task due date is invalid." }, { status: 400, headers });
       }
       normalized.push({ type: "create_task", title, description: String(step.description || "").slice(0, 2000), priority, due_at: dueAt });
+      continue;
+    }
+    if (step.type === "create_deal") {
+      const contactId = typeof step.contact_id === "string" ? step.contact_id.trim() : "";
+      const title = typeof step.title === "string" ? step.title.trim() : "";
+      const amount = Number(step.amount ?? 0);
+      const currency = typeof step.currency === "string" ? step.currency.trim().toUpperCase() : "USD";
+      const stage = step.stage || "lead";
+      const probability = Number(step.probability ?? 10);
+      const closeDate = step.expected_close_date || null;
+      if (!uuid.test(contactId) || !title || title.length > 200 ||
+          !Number.isFinite(amount) || amount < 0 || amount > 999999999999.99 ||
+          !/^[A-Z]{3}$/.test(currency) ||
+          !["lead","qualified","proposal","negotiation","won","lost"].includes(stage) ||
+          !Number.isInteger(probability) || probability < 0 || probability > 100 ||
+          (closeDate && (typeof closeDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(closeDate) ||
+            !Number.isFinite(Date.parse(closeDate)) || new Date(closeDate + "T00:00:00Z").toISOString().slice(0,10) !== closeDate))) {
+        return Response.json({ error: "CRM deal steps need a valid contact ID, title, amount, currency, stage, probability and close date." }, { status: 400, headers });
+      }
+      normalized.push({
+        type: "create_deal", contact_id: contactId, title, amount, currency, stage, probability,
+        expected_close_date: closeDate, source: "workflow",
+      });
+      continue;
+    }
+    if (step.type === "condition") {
+      const field = typeof step.field === "string" ? step.field.trim() : "";
+      const operator = typeof step.operator === "string" ? step.operator : "";
+      const operators = new Set(["exists","not_exists","equals","not_equals","contains","not_contains","greater_than","greater_or_equal","less_than","less_or_equal"]);
+      const forbiddenPath = field.split(".").some((part: string) => ["__proto__","prototype","constructor"].includes(part));
+      const scalar = step.value === undefined || step.value === null ||
+        ["string","number","boolean"].includes(typeof step.value);
+      const numericOperator = ["greater_than","greater_or_equal","less_than","less_or_equal"].includes(operator);
+      if (!field || field.length > 160 || !/^[a-zA-Z0-9_.]+$/.test(field) || forbiddenPath ||
+          !operators.has(operator) || !scalar ||
+          (numericOperator && (typeof step.value !== "number" || !Number.isFinite(step.value))) ||
+          (typeof step.value === "string" && step.value.length > 2000) ||
+          (typeof step.value === "number" && !Number.isFinite(step.value))) {
+        return Response.json({ error: "Condition steps need a safe field path, supported operator and scalar value." }, { status: 400, headers });
+      }
+      const normalizeBranch = (branch: unknown) => {
+        if (branch === undefined) return [];
+        if (!Array.isArray(branch) || branch.length > 10) return null;
+        const result: any[] = [];
+        for (const action of branch) {
+          if (!action || typeof action !== "object" || Array.isArray(action) || action.type !== "create_task") return null;
+          const title = typeof action.title === "string" ? action.title.trim() : "";
+          const priority = action.priority || "normal";
+          const dueAt = action.due_at || null;
+          if (!title || title.length > 160 || !priorities.has(priority) ||
+              (dueAt && (typeof dueAt !== "string" || !Number.isFinite(Date.parse(dueAt))))) return null;
+          result.push({
+            type: "create_task", title,
+            description: String(action.description || "").slice(0, 2000),
+            priority,
+            due_at: dueAt,
+          });
+        }
+        return result;
+      };
+      const thenSteps = normalizeBranch(step.then_steps);
+      const elseSteps = normalizeBranch(step.else_steps);
+      if (thenSteps === null || elseSteps === null) {
+        return Response.json({ error: "Condition branches can contain up to 10 valid task actions." }, { status: 400, headers });
+      }
+      normalized.push({
+        type: "condition", field, operator,
+        ...(operator === "exists" || operator === "not_exists" ? {} : { value: step.value }),
+        then_steps: thenSteps, else_steps: elseSteps,
+      });
       continue;
     }
     if (step.type === "create_appointment") {

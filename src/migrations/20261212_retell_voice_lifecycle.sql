@@ -41,21 +41,21 @@ CREATE INDEX IF NOT EXISTS idx_voice_call_events_workspace_received
 
 REVOKE ALL ON public.voice_call_events FROM PUBLIC, aiw_app;
 
-CREATE OR REPLACE FUNCTION public.ingest_retell_call_event(p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.ingest_retell_call_event(p_event jsonb)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $voice$
 DECLARE
-  v_event text := p_payload->>'event';
-  v_call jsonb := p_payload->'call';
-  v_call_id text := p_payload#>>'{call,call_id}';
-  v_retell_agent_id text := p_payload#>>'{call,agent_id}';
+  v_event text := p_event->>'event';
+  v_call jsonb := p_event->'call';
+  v_call_id text := p_event#>>'{call,call_id}';
+  v_retell_agent_id text := p_event#>>'{call,agent_id}';
   v_workspace_id uuid;
   v_agent_id uuid;
-  v_from text := p_payload#>>'{call,from_number}';
-  v_to text := p_payload#>>'{call,to_number}';
+  v_from text := p_event#>>'{call,from_number}';
+  v_to text := p_event#>>'{call,to_number}';
   v_platform_number text;
   v_direction text;
   v_status text;
@@ -72,7 +72,7 @@ DECLARE
   v_inserted uuid;
   v_mapping_count integer;
 BEGIN
-  IF jsonb_typeof(p_payload) <> 'object'
+  IF jsonb_typeof(p_event) <> 'object'
      OR jsonb_typeof(v_call) <> 'object'
      OR v_event NOT IN ('call_started','call_ended','call_analyzed')
      OR v_call_id IS NULL OR length(v_call_id) NOT BETWEEN 1 AND 256
@@ -201,18 +201,18 @@ GRANT EXECUTE ON FUNCTION public.ingest_retell_call_event(jsonb) TO aiw_app;
 
 -- Resolve inbound numbers to exactly one entitled tenant employee. Unknown or
 -- ambiguous numbers are rejected rather than falling back to another tenant's agent.
-CREATE OR REPLACE FUNCTION public.resolve_retell_inbound_call(p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.resolve_retell_inbound_call(p_event jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $inbound$
 DECLARE
-  v_event text := p_payload->>'event';
-  v_call jsonb := p_payload->'call_inbound';
-  v_call_id text := p_payload#>>'{call_inbound,call_id}';
-  v_from text := p_payload#>>'{call_inbound,from_number}';
-  v_to text := p_payload#>>'{call_inbound,to_number}';
+  v_event text := p_event->>'event';
+  v_call jsonb := p_event->'call_inbound';
+  v_call_id text := p_event#>>'{call_inbound,call_id}';
+  v_from text := p_event#>>'{call_inbound,from_number}';
+  v_to text := p_event#>>'{call_inbound,to_number}';
   v_mapping_count integer;
   v_workspace_id uuid;
   v_agent_id uuid;

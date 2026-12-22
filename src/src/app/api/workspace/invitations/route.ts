@@ -95,15 +95,53 @@ export async function POST(request: Request) {
        returning id,email,role,expires_at,created_at`,
       [workspaceId, email, tokenHash],
     );
-    return { invitation: inserted.rows[0], token };
+    const workspace = await client.query("select name from public.workspaces where id=$1", [workspaceId]);
+    return { invitation: inserted.rows[0], token, workspaceName: workspace.rows[0]?.name || "your workspace" };
   });
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("forbidden" in result) return Response.json({ error: "Only workspace owners and admins can invite members." }, { status: 403, headers });
   if ("conflict" in result) return Response.json({ error: result.conflict }, { status: 409, headers });
+
+  const requestOrigin = new URL(request.url).origin;
+  const configuredBaseUrl = process.env.APP_BASE_URL?.trim();
+  const baseUrl = process.env.VERCEL_ENV === "production" && configuredBaseUrl ? configuredBaseUrl : requestOrigin;
+  const invitationUrl = new URL("/invite/accept?token=" + encodeURIComponent(result.token), baseUrl).toString();
+  let emailDelivery: "sent" | "manual_link_required" = "manual_link_required";
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim();
+  if (resendKey && fromEmail) {
+    const htmlEntities: Record<string, string> = {
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    };
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => htmlEntities[character] || character);
+    try {
+      const delivery = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + resendKey,
+          "Content-Type": "application/json",
+          "Idempotency-Key": "workspace-invitation:" + result.invitation.id,
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [email],
+          subject: "You're invited to " + result.workspaceName + " on AI Workforce",
+          text: "You've been invited to join " + result.workspaceName + " on AI Workforce. Accept your invitation: " + invitationUrl,
+          html: "<p>You've been invited to join <strong>" + escapeHtml(result.workspaceName) + "</strong> on AI Workforce.</p><p><a href=\"" + escapeHtml(invitationUrl) + "\">Accept invitation</a></p><p>This link expires in seven days and can only be used by the invited email address.</p>",
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000),
+      });
+      if (delivery.ok) emailDelivery = "sent";
+    } catch {
+      // Keep the invitation usable through the one-time link if email delivery is unavailable.
+    }
+  }
   return Response.json({
     invitation: result.invitation,
-    // The raw token is returned once only. Persisted storage contains only its SHA-256 hash.
-    // Email delivery and token acceptance are separate release-gated steps.
+    invitation_url: invitationUrl,
+    email_delivery: emailDelivery,
+    // The raw token is returned once only; only its SHA-256 hash is persisted.
     token: result.token,
   }, { status: 201, headers });
 }

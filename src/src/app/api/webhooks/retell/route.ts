@@ -75,6 +75,12 @@ export async function POST(request: Request) {
 
   try {
     await pool.query("select public.ingest_retell_call_event($1::jsonb)", [JSON.stringify(payload)]);
+    if (payload.event === "call_analyzed") {
+      await pool.query(
+        "select public.reconcile_voice_call_reservation($1)",
+        [payload.call.call_id],
+      );
+    }
     return new Response(null, { status: 204 });
   } catch {
     // Non-2xx asks Retell to retry; the database function is idempotent per call and event type.

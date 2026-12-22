@@ -10,6 +10,7 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
 }, async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 3, connectionTimeoutMillis: 5000 });
   const setup = await pool.connect();
+  await setup.query("SET ROLE aiw_preview");
   let workerA;
   let workerB;
   try {
@@ -77,8 +78,9 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
     workerA = await pool.connect();
     workerB = await pool.connect();
     await workerA.query("BEGIN");
-    await workerA.query("SET ROLE aiw_app");
-    await workerB.query("SET ROLE aiw_app");
+    await workerA.query("SET LOCAL ROLE aiw_app");
+    await workerB.query("BEGIN");
+    await workerB.query("SET LOCAL ROLE aiw_app");
     const first = await workerA.query("SELECT public.run_due_reports() AS processed");
     assert.equal(first.rows[0].processed, 1);
 
@@ -96,6 +98,7 @@ test("scheduled report migration serializes concurrent workers and avoids duplic
 
     const subsequent = await workerB.query("SELECT public.run_due_reports() AS processed");
     assert.equal(subsequent.rows[0].processed, 0);
+    await workerB.query("COMMIT");
 
     const privileges = await setup.query(`
       SELECT NOT EXISTS (

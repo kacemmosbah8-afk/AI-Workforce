@@ -28,6 +28,30 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
       },
     },
   },
+  "crm.deal.create": {
+    type: "function",
+    function: {
+      name: "crm_deal_create",
+      description: "Create a sales opportunity for a customer in the workspace CRM. This runs automatically only when the workspace owner explicitly enables automatic execution for this employee; otherwise it requires owner/admin approval.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          contact_id: { type: "string", format: "uuid", description: "Existing customer contact ID" },
+          title: { type: "string", minLength: 1, maxLength: 200 },
+          amount: { type: "number", minimum: 0, maximum: 999999999999.99 },
+          currency: { type: "string", pattern: "^[A-Z]{3}$" },
+          stage: { type: "string", enum: ["lead","qualified","proposal","negotiation","won","lost"] },
+          probability: { type: "integer", minimum: 0, maximum: 100 },
+          expected_close_date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+          source: { type: "string", maxLength: 120 },
+          notes: { type: "string", maxLength: 5000 },
+          owner_user_id: { type: "string", format: "uuid" },
+        },
+        required: ["contact_id","title"],
+      },
+    },
+  },
   "orders.create": {
     type: "function",
     function: {
@@ -115,6 +139,7 @@ const TOOL_SCHEMAS: Record<SandboxToolKey, AgentFunctionTool> = {
 
 export const AGENT_TOOL_FUNCTION_KEYS: Record<string, SandboxToolKey> = {
   crm_contact_update: "crm.contact.update",
+  crm_deal_create: "crm.deal.create",
   orders_create: "orders.create",
   appointments_book: "appointments.book",
   tasks_create: "tasks.create",

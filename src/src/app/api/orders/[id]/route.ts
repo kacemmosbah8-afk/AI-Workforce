@@ -1,6 +1,7 @@
 import { tenant } from "@/lib/tenant";
 import { canTransitionOrderStatus, restockOrderInventory } from "@/lib/order-status";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -68,5 +69,6 @@ export async function PATCH(request: Request, { params }: Context) {
       current_status: result.current_status,
     }, { status: 409, headers });
   }
+  wakeWorkflowEventWorker();
   return Response.json({ order: result }, { headers });
 }

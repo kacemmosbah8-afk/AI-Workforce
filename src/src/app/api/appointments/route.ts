@@ -1,5 +1,6 @@
 import { tenant } from "@/lib/tenant";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -90,5 +91,6 @@ export async function POST(request: Request) {
   if (result === null) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if ("invalidAgent" in result) return Response.json({ error: "The selected AI employee is not active in this workspace." }, { status: 422, headers });
   if ("conflict" in result) return Response.json({ error: "This time overlaps an existing appointment." }, { status: 409, headers });
+  wakeWorkflowEventWorker();
   return Response.json(result, { status: 201, headers });
 }

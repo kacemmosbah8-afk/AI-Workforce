@@ -1,11 +1,12 @@
 export type SandboxToolKey =
   | "crm.contact.update"
+  | "crm.deal.create"
   | "orders.create"
   | "appointments.book"
   | "tasks.create"
   | "conversations.handoff";
 
-type Field = { name: string; type: "string" | "uuid" | "integer" | "array"; required: boolean; description: string };
+type Field = { name: string; type: "string" | "uuid" | "integer" | "number" | "array"; required: boolean; description: string };
 type Definition = { key: SandboxToolKey; label: string; description: string; fields: Field[] };
 
 export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
@@ -14,6 +15,18 @@ export const SANDBOX_TOOL_DEFINITIONS: Definition[] = [
     { name: "name", type: "string", required: false, description: "New contact name" },
     { name: "email", type: "string", required: false, description: "New contact email" },
     { name: "phone", type: "string", required: false, description: "New contact phone" },
+  ] },
+  { key: "crm.deal.create", label: "Create CRM opportunity", description: "Create a sales opportunity linked to a customer in the workspace CRM. Automatic execution is available only when explicitly enabled by an owner/admin.", fields: [
+    { name: "contact_id", type: "uuid", required: true, description: "Existing customer contact ID" },
+    { name: "title", type: "string", required: true, description: "Opportunity name" },
+    { name: "amount", type: "number", required: false, description: "Expected deal value in the selected currency" },
+    { name: "currency", type: "string", required: false, description: "Three-letter currency code" },
+    { name: "stage", type: "string", required: false, description: "lead, qualified, proposal, negotiation, won or lost" },
+    { name: "probability", type: "integer", required: false, description: "Win probability from 0 to 100" },
+    { name: "expected_close_date", type: "string", required: false, description: "Expected close date in YYYY-MM-DD format" },
+    { name: "source", type: "string", required: false, description: "Lead source" },
+    { name: "notes", type: "string", required: false, description: "Internal opportunity notes" },
+    { name: "owner_user_id", type: "uuid", required: false, description: "Optional active workspace member responsible for the deal" },
   ] },
   { key: "orders.create", label: "Create order", description: "Create an order using trusted catalog pricing. Owner/admin approval is always required.", fields: [
     { name: "contact_id", type: "uuid", required: true, description: "Customer contact identifier" },
@@ -75,6 +88,33 @@ export function validateSandboxInput(toolKey: string, raw: unknown): { key: Sand
     }
     if (input.email && !email.test(String(input.email))) throw new Error('"email" must be a valid email address.');
     if (Object.keys(input).length === 1) throw new Error("Provide at least one CRM field to update.");
+  } else if (definition.key === "crm.deal.create") {
+    if (!uuid.test(String(raw.contact_id || ""))) throw new Error('"contact_id" must be a valid UUID.');
+    input.contact_id = raw.contact_id;
+    input.title = cleanString(raw.title, "title", 200);
+    const amount = raw.amount === undefined ? 0 : Number(raw.amount);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999.99) throw new Error('"amount" must be a non-negative number.');
+    input.amount = amount;
+    const currency = raw.currency === undefined ? "USD" : cleanString(raw.currency, "currency", 3).toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) throw new Error('"currency" must be a three-letter code.');
+    input.currency = currency;
+    const stage = raw.stage === undefined ? "lead" : cleanString(raw.stage, "stage", 20);
+    if (!["lead","qualified","proposal","negotiation","won","lost"].includes(stage)) throw new Error('"stage" is not a supported CRM pipeline stage.');
+    input.stage = stage;
+    const probability = raw.probability === undefined ? (stage === "won" ? 100 : stage === "lost" ? 0 : 10) : Number(raw.probability);
+    if (!Number.isInteger(probability) || probability < 0 || probability > 100) throw new Error('"probability" must be an integer from 0 to 100.');
+    input.probability = probability;
+    if (raw.expected_close_date !== undefined) {
+      const date = cleanString(raw.expected_close_date, "expected_close_date", 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + "T00:00:00Z").toISOString().slice(0,10) !== date) throw new Error('"expected_close_date" must be a real YYYY-MM-DD date.');
+      input.expected_close_date = date;
+    }
+    if (raw.source !== undefined) input.source = cleanString(raw.source, "source", 120);
+    if (raw.notes !== undefined) input.notes = cleanString(raw.notes, "notes", 5000);
+    if (raw.owner_user_id !== undefined) {
+      if (!uuid.test(String(raw.owner_user_id))) throw new Error('"owner_user_id" must be a valid UUID.');
+      input.owner_user_id = raw.owner_user_id;
+    }
   } else if (definition.key === "orders.create") {
     if (!uuid.test(String(raw.contact_id || ""))) throw new Error('"contact_id" must be a valid UUID.');
     if (!Array.isArray(raw.items) || raw.items.length < 1 || raw.items.length > 30) throw new Error('"items" must contain between 1 and 30 items.');
@@ -127,6 +167,7 @@ export function createSandboxSimulation(toolKey: SandboxToolKey, input: Record<s
   const definition = SANDBOX_TOOL_DEFINITIONS.find((item) => item.key === toolKey)!;
   const steps: Record<SandboxToolKey, string[]> = {
     "crm.contact.update": ["Resolve the contact inside the current workspace", "Authorize the requested field changes", "Prepare the CRM update; live write is blocked"],
+    "crm.deal.create": ["Resolve the customer and responsible workspace member", "Validate amount, currency and sales pipeline stage", "Prepare the CRM opportunity; live write is blocked"],
     "orders.create": ["Resolve the customer and products inside the current workspace", "Recalculate prices from the trusted catalog and check order policy", "Prepare the order; live write is blocked"],
     "appointments.book": ["Resolve the customer and requested service", "Check calendar availability, timezone and booking policy", "Prepare the booking; provider call and live write are blocked"],
     "tasks.create": ["Resolve the task assignee inside the current workspace", "Validate task policy and due date", "Prepare the task; live write is blocked"],

@@ -1,20 +1,21 @@
 import { createHash } from "node:crypto";
 import { getAgentContext } from "./agent-context.ts";
 import { assertPlanLimit, recordUsage } from "./usage.ts";
+import { recordProviderUsage } from "./provider-usage.ts";
 import { makeReply } from "./agent-runtime.ts";
-import { planAgentDelegations } from "./agent-orchestration.ts";
+import { planAgentDelegations, type DelegationPlan } from "./agent-orchestration.ts";
 import type { RoutableAgent } from "./agent-router.ts";
 
 type RuntimeClient = {
   query(sql: string, values?: unknown[]): Promise<{ rows: Array<Record<string, any>> }>;
 };
 
-const ORCHESTRATION_BUDGET_MS = 45_000;
-const SUPERVISOR_RESERVE_MS = 20_000;
+const ORCHESTRATION_BUDGET_MS = 35_000;
+const SUPERVISOR_RESERVE_MS = 15_000;
 
 type GatewayResponse = {
   choices?: Array<{ message?: { content?: string | null } }>;
-  usage?: { total_tokens?: number };
+  usage?: { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
 };
 
 async function analyzeWithSpecialist(
@@ -25,6 +26,7 @@ async function analyzeWithSpecialist(
   intent: string,
   priorNotes: readonly string[],
   timeoutMs: number,
+  usageEventKey: string,
 ): Promise<string> {
   const agent = await getAgentContext(client, workspaceId, agentId, message);
   if (!agent) throw new Error("Specialist is unavailable.");
@@ -70,6 +72,33 @@ async function analyzeWithSpecialist(
   if (data.usage?.total_tokens) {
     await recordUsage(client, workspaceId, agentId, "ai_tokens", data.usage.total_tokens, "token");
   }
+  await recordProviderUsage(client, workspaceId, {
+    provider: "neon_ai_gateway",
+    service: "llm",
+    metricKey: "inference_requests",
+    quantity: 1,
+    unit: "request",
+    idempotencyKey: usageEventKey + ":request",
+    agentId,
+    model: agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini",
+    inputTokens: data.usage?.prompt_tokens ?? null,
+    outputTokens: data.usage?.completion_tokens ?? null,
+    metadata: { execution_role: "read_only_specialist", intent },
+  });
+  if (data.usage?.total_tokens) {
+    await recordProviderUsage(client, workspaceId, {
+      provider: "neon_ai_gateway",
+      service: "llm",
+      metricKey: "total_tokens",
+      quantity: data.usage.total_tokens,
+      unit: "token",
+      idempotencyKey: usageEventKey + ":tokens",
+      agentId,
+      model: agent.model_name || process.env.NEON_AI_MODEL || "gpt-5-mini",
+      inputTokens: data.usage?.prompt_tokens ?? null,
+      outputTokens: data.usage?.completion_tokens ?? null,
+    });
+  }
   const result = data.choices?.[0]?.message?.content;
   if (typeof result !== "string" || !result.trim()) throw new Error("Specialist returned no analysis.");
   return result.trim().slice(0, 3500);
@@ -88,6 +117,7 @@ export async function makeOrchestratedReply(
   inboundMessageId?: string,
   conversationId?: string,
   contactId?: string,
+  persistedPlan?: DelegationPlan,
 ): Promise<string> {
   const rosterResult = await client.query(
     `select id,name,role,goal
@@ -98,12 +128,41 @@ export async function makeOrchestratedReply(
     [workspaceId],
   );
   const roster = rosterResult.rows as unknown as RoutableAgent[];
-  const plan = planAgentDelegations(message, roster, fallbackAgentId, 3);
+  const activeAgentIds = new Set(roster.map((agent) => agent.id));
+  const validIntents = new Set(["sales", "support", "appointments", "billing", "operations"]);
+  const storedSteps = persistedPlan?.steps;
+  const persistedPlanIsValid = !!persistedPlan &&
+    persistedPlan.version === 1 &&
+    persistedPlan.fallbackAgentId === fallbackAgentId &&
+    Number.isInteger(persistedPlan.maxSteps) &&
+    persistedPlan.maxSteps >= 1 && persistedPlan.maxSteps <= 3 &&
+    Array.isArray(storedSteps) &&
+    storedSteps.length <= persistedPlan.maxSteps &&
+    storedSteps.every((step, index) =>
+      !!step &&
+      validIntents.has(step.intent) &&
+      typeof step.agentId === "string" &&
+      step.agentId !== fallbackAgentId &&
+      activeAgentIds.has(step.agentId) &&
+      step.sequence === index + 1
+    ) &&
+    new Set(storedSteps.map((step) => step.agentId)).size === storedSteps.length &&
+    ((persistedPlan.status === "ready" && storedSteps.length > 0) ||
+      (persistedPlan.status === "fallback" && storedSteps.length === 0));
+  // Prefer the exact persisted plan for retry determinism, but discard stale or
+  // malformed plans if a specialist has since been disabled or removed.
+  const plan = persistedPlanIsValid
+    ? persistedPlan
+    : planAgentDelegations(message, roster, fallbackAgentId, 3);
 
-  // Preserve the existing single-agent path and its routing behavior.
-  if (plan.steps.length < 2) {
-    const selected = plan.steps[0]?.agentId || fallbackAgentId;
-    return makeReply(client, workspaceId, selected, message, inboundMessageId, conversationId, contactId);
+  // The supervisor remains the sole customer-facing employee. A single
+  // specialist still contributes read-only analysis before supervisor synthesis.
+  if (plan.steps.length === 0) {
+    return makeReply(
+      client, workspaceId, fallbackAgentId, message, inboundMessageId, conversationId, contactId,
+      undefined,
+      Date.now() + ORCHESTRATION_BUDGET_MS,
+    );
   }
 
   const traceResult = await client.query(
@@ -139,7 +198,10 @@ export async function makeOrchestratedReply(
     try {
       const specialistBudget = Math.min(8000, orchestrationDeadlineAt - Date.now() - SUPERVISOR_RESERVE_MS);
       if (specialistBudget <= 0) throw Object.assign(new Error("Supervisor time reserve reached."), { name: "TimeoutError" });
-      const analysis = await analyzeWithSpecialist(client, workspaceId, step.agentId, message, step.intent, notes, specialistBudget);
+      const analysis = await analyzeWithSpecialist(
+        client, workspaceId, step.agentId, message, step.intent, notes, specialistBudget,
+        (inboundMessageId || String(traceId)) + ":specialist:" + step.sequence + ":" + step.agentId,
+      );
       results.push({
         sequence: step.sequence,
         intent: step.intent,

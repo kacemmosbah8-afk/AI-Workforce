@@ -120,6 +120,107 @@ test("compound requests use read-only specialists, share bounded context and syn
 });
 
 
+test("a single specialist remains read-only and the supervisor writes the customer-facing reply", async () => {
+  const client = makeClient();
+  const originalFetch = globalThis.fetch;
+  const previousToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
+  const requests = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    const system = body.messages[0].content;
+    if (system.includes("read-only specialist consultant")) {
+      assert.match(system, /support aspect/);
+      assert.equal(body.tools, undefined);
+      return jsonResponse({ choices: [{ message: { content: "Read-only support findings." } }] });
+    }
+    assert.match(system, /Read-only support findings/);
+    return jsonResponse({ choices: [{ message: { content: "Supervisor-owned reply." } }] });
+  };
+  const persistedPlan = {
+    version: 1,
+    status: "ready",
+    maxSteps: 3,
+    steps: [{ intent: "support", agentId: "support", sequence: 1 }],
+    fallbackAgentId: "supervisor",
+  };
+  try {
+    const reply = await makeOrchestratedReply(
+      client, workspaceId, "supervisor",
+      "I need help with a refund",
+      "message-single-specialist", "conversation-single-specialist", "contact-single-specialist",
+      persistedPlan,
+    );
+    assert.equal(reply, "Supervisor-owned reply.");
+    assert.equal(requests.length, 2);
+    assert.ok(client.statements.some((item) => item.sql.includes("insert into public.agent_orchestration_runs")));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN;
+    else process.env.NEON_AI_GATEWAY_TOKEN = previousToken;
+    if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL;
+    else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
+  }
+});
+
+test("durable retries honor the validated delegation plan persisted at enqueue time", async () => {
+  const client = makeClient();
+  const originalFetch = globalThis.fetch;
+  const previousToken = process.env.NEON_AI_GATEWAY_TOKEN;
+  const previousBase = process.env.NEON_AI_GATEWAY_BASE_URL;
+  process.env.NEON_AI_GATEWAY_TOKEN = "test-token";
+  process.env.NEON_AI_GATEWAY_BASE_URL = "https://gateway.test";
+  const requests = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    const system = body.messages[0].content;
+    if (system.includes("read-only specialist consultant")) {
+      if (system.includes("support aspect")) {
+        assert.equal(requests.filter((item) => item.messages[0].content.includes("read-only specialist consultant")).length, 1);
+        return jsonResponse({ choices: [{ message: { content: "Stored support findings." } }], usage: { total_tokens: 20 } });
+      }
+      assert.match(system, /sales aspect/);
+      return jsonResponse({ choices: [{ message: { content: "Stored sales findings." } }], usage: { total_tokens: 21 } });
+    }
+    assert.match(system, /Stored support findings/);
+    assert.match(system, /Stored sales findings/);
+    return jsonResponse({ choices: [{ message: { content: "Persisted-plan supervisor reply." } }], usage: { total_tokens: 25 } });
+  };
+  const persistedPlan = {
+    version: 1,
+    status: "ready",
+    maxSteps: 3,
+    steps: [
+      { intent: "support", agentId: "support", sequence: 1 },
+      { intent: "sales", agentId: "sales", sequence: 2 },
+    ],
+    fallbackAgentId: "supervisor",
+  };
+  try {
+    const reply = await makeOrchestratedReply(
+      client, workspaceId, "supervisor",
+      "I want to buy a product and also need help with a refund",
+      "message-persisted", "conversation-persisted", "contact-persisted",
+      persistedPlan,
+    );
+    assert.equal(reply, "Persisted-plan supervisor reply.");
+    assert.equal(requests.length, 3, "the persisted support-then-sales order and supervisor synthesis should run");
+    assert.match(requests[0].messages[0].content, /support aspect/);
+    assert.match(requests[1].messages[0].content, /sales aspect/);
+    assert.equal(client.statements.some((item) => item.sql.includes("insert into public.agent_orchestration_runs")), true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousToken === undefined) delete process.env.NEON_AI_GATEWAY_TOKEN;
+    else process.env.NEON_AI_GATEWAY_TOKEN = previousToken;
+    if (previousBase === undefined) delete process.env.NEON_AI_GATEWAY_BASE_URL;
+    else process.env.NEON_AI_GATEWAY_BASE_URL = previousBase;
+  }
+});
+
 test("a failed specialist is recorded as partial and the supervisor safely continues", async () => {
   const client = makeClient();
   const originalFetch = globalThis.fetch;

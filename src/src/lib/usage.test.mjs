@@ -8,11 +8,13 @@ import {
   assertKnowledgeStorageLimit,
   assertChannelLimit,
   PlanLimitError,
+  WorkspaceSubscriptionPausedError,
 } from "./usage.ts";
 
 test("usage limits allow actions below the monthly allowance", async () => {
   let calls = 0;
   const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limits: { ai_requests_per_month: 10 } }] };
@@ -25,6 +27,7 @@ test("usage limits allow actions below the monthly allowance", async () => {
 test("usage limits fail closed at the exact quota boundary", async () => {
   let calls = 0;
   const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limits: { ai_requests_per_month: 10 } }] };
@@ -47,6 +50,7 @@ test("missing plan limits fail closed rather than granting unlimited usage", asy
 test("active employee count is checked before creating another employee", async () => {
   let calls = 0;
   const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limit_value: "1" }] };
@@ -61,6 +65,7 @@ test("active employee count is checked before creating another employee", async 
 test("workflow count is checked against the plan maximum", async () => {
   let calls = 0;
   const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limit_value: "2" }] };
@@ -75,6 +80,7 @@ test("workflow count is checked against the plan maximum", async () => {
 test("knowledge storage quota includes existing tenant storage", async () => {
   let calls = 0;
   const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     calls += 1;
     if (calls === 1) return { rows: [{ limit_value: "1000" }] };
@@ -90,6 +96,7 @@ test("monthly quota checks acquire a workspace-and-metric transaction lock befor
   const calls = [];
   const client = { async query(sql, params) {
     calls.push({ sql: String(sql), params });
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     if (String(sql).includes("select p.limits")) return { rows: [{ limits: { ai_requests_per_month: 5 } }] };
     if (String(sql).includes("sum(quantity)")) return { rows: [{ used: "2" }] };
@@ -97,9 +104,9 @@ test("monthly quota checks acquire a workspace-and-metric transaction lock befor
   } };
   const result = await assertPlanLimit(client, "workspace-a", "ai_requests_per_month", "ai_requests", 1);
   assert.equal(result.remaining, 3);
-  assert.match(calls[0].sql, /pg_advisory_xact_lock/);
-  assert.deepEqual(calls[0].params, ["workspace-a:quota:ai_requests"]);
-  assert.match(calls[2].sql, /sum\(quantity\)/);
+  assert.match(calls[1].sql, /pg_advisory_xact_lock/);
+  assert.deepEqual(calls[1].params, ["workspace-a:quota:ai_requests"]);
+  assert.match(calls[3].sql, /sum\(quantity\)/);
 });
 
 
@@ -107,6 +114,7 @@ test("channel quota serializes connection checks and recognizes an existing acco
   const calls = [];
   const client = { async query(sql, params) {
     calls.push({ sql: String(sql), params });
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "active" }] };
     if (String(sql).includes("pg_advisory_xact_lock")) return { rows: [] };
     if (String(sql).includes("limit_value")) return { rows: [{ limit_value: "1" }] };
     if (String(sql).includes("select id from public.channel_accounts")) return { rows: [{ id: "existing-account" }] };
@@ -114,10 +122,10 @@ test("channel quota serializes connection checks and recognizes an existing acco
   } };
   const result = await assertChannelLimit(client, "workspace-a", "whatsapp", "phone-123");
   assert.equal(result.limit, 1);
-  assert.equal(calls.length, 3);
-  assert.match(calls[0].sql, /pg_advisory_xact_lock/);
-  assert.deepEqual(calls[0].params, ["workspace-a:quota:channels"]);
-  assert.match(calls[2].sql, /external_account_id/);
+  assert.equal(calls.length, 4);
+  assert.match(calls[1].sql, /pg_advisory_xact_lock/);
+  assert.deepEqual(calls[1].params, ["workspace-a:quota:channels"]);
+  assert.match(calls[3].sql, /external_account_id/);
 });
 
 test("plan feature gates reject disabled features and allow enabled features", async () => {
@@ -128,4 +136,18 @@ test("plan feature gates reject disabled features and allow enabled features", a
   );
   const enabled = { async query() { return { rows: [{ enabled: true }] }; } };
   await assert.doesNotReject(() => assertPlanFeature(enabled, "workspace-a", "voice"));
+});
+
+
+test("paused subscriptions reject quota-backed writes with a stable read-only error", async () => {
+  const client = { async query(sql) {
+    if (String(sql).includes("select status from public.subscriptions")) return { rows: [{ status: "paused" }] };
+    throw new Error("No quota query should run for a paused subscription.");
+  } };
+  await assert.rejects(
+    () => assertPlanLimit(client, "workspace-a", "ai_requests_per_month", "ai_requests", 1),
+    (error) => error instanceof WorkspaceSubscriptionPausedError &&
+      error.code === "WORKSPACE_SUBSCRIPTION_PAUSED" &&
+      /Resume billing/.test(error.message),
+  );
 });

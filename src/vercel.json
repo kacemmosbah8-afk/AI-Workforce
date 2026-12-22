@@ -1,9 +1,32 @@
 {
   "crons": [
-    { "path": "/api/cron/reports", "schedule": "0 7 * * *" },
-    { "path": "/api/cron/whatsapp-outbox", "schedule": "5 7 * * *" },
-    { "path": "/api/cron/workflows", "schedule": "10 7 * * *" },
-    { "path": "/api/cron/workflow-events", "schedule": "15 7 * * *" },
-    { "path": "/api/cron/webchat-replies", "schedule": "20 7 * * *" }
+    {
+      "path": "/api/cron/reports",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/whatsapp-outbox",
+      "schedule": "5 7 * * *"
+    },
+    {
+      "path": "/api/cron/workflows",
+      "schedule": "10 7 * * *"
+    },
+    {
+      "path": "/api/cron/workflow-events",
+      "schedule": "15 7 * * *"
+    },
+    {
+      "path": "/api/cron/webchat-replies",
+      "schedule": "20 7 * * *"
+    },
+    {
+      "path": "/api/cron/agent-orchestration",
+      "schedule": "25 7 * * *"
+    },
+    {
+      "path": "/api/cron/instagram-token-refresh",
+      "schedule": "0 8 * * *"
+    }
   ]
 }

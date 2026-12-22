@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 
 type Member = { user_id: string; role: string; full_name?: string | null; email?: string | null; avatar_url?: string | null };
 type Invitation = { id: string; email: string; role: string; expires_at: string; created_at: string; status: "pending" | "expired" };
-type IssuedInvitation = { email: string; token: string; expires_at: string };
+type IssuedInvitation = { email: string; token: string; expires_at: string; url: string };
 
 export default function TeamPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -69,9 +69,9 @@ export default function TeamPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create invitation.");
-      setIssued({ email: data.invitation.email, token: data.token, expires_at: data.invitation.expires_at });
+      setIssued({ email: data.invitation.email, token: data.token, expires_at: data.invitation.expires_at, url: data.invitation_url });
       setInviteEmail("");
-      setNotice("Invitation created. Copy the link now; the secret token is shown only once.");
+      setNotice(data.email_delivery === "sent" ? "Invitation email sent. You can also copy the acceptance link below." : "Invitation created. Email delivery is unavailable; share the acceptance link below.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create invitation.");
@@ -97,7 +97,7 @@ export default function TeamPage() {
 
   async function copyInvitation() {
     if (!issued) return;
-    try { await navigator.clipboard.writeText(issued.token); setNotice("Invitation token copied."); }
+    try { await navigator.clipboard.writeText(issued.url); setNotice("Invitation link copied."); }
     catch { setError("Clipboard access was blocked. Select and copy the invitation link manually."); }
   }
 
@@ -138,8 +138,8 @@ export default function TeamPage() {
             </form>
             {issued && <div className="invitation-issued" role="status">
               <strong>Invitation token for {issued.email}</strong>
-              <p>This one-time secret is stored as a hash and shown only once. Email delivery and the member acceptance page are not yet enabled, so this token cannot be redeemed by a teammate yet.</p>
-              <div className="invitation-link-row"><input aria-label="Invitation token" readOnly value={issued.token} onFocus={(event) => event.currentTarget.select()} /><button className="secondary-button" type="button" onClick={() => void copyInvitation()}>Copy token</button></div>
+              <p>This one-time secret is stored only as a hash. Your teammate can open the link, sign in with this email address, and accept the invitation after verifying their email.</p>
+              <div className="invitation-link-row"><input aria-label="Invitation acceptance link" readOnly value={issued.url} onFocus={(event) => event.currentTarget.select()} /><button className="secondary-button" type="button" onClick={() => void copyInvitation()}>Copy link</button></div>
               <small>Expires {new Date(issued.expires_at).toLocaleString()}</small>
             </div>}
             <div className="section-head invitation-list-heading"><div><h3>Open invitations</h3><p>Pending invitations for this workspace</p></div></div>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { tenant } from "@/lib/tenant";
 import { readJsonObject } from "@/lib/request-security";
+import { wakeWorkflowEventWorker } from "@/lib/workflow-event-wake";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -113,5 +114,6 @@ export async function PATCH(request: Request) {
   if ("already_tracked" in result) return Response.json({ error: "Inventory tracking is already enabled for this product.", product: result.product }, { status: 409, headers });
   if ("not_tracked" in result) return Response.json({ error: "Enable inventory tracking for this product before adjusting stock." }, { status: 409, headers });
   if ("invalid_stock" in result) return Response.json({ error: "Stock cannot become negative or exceed one million units." }, { status: 409, headers });
+  wakeWorkflowEventWorker();
   return Response.json(result, { headers });
 }

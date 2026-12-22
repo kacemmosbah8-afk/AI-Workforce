@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluateWorkflowCondition, executeWorkflowSteps } from "./workflow-executor.ts";
+import { evaluateWorkflowCondition, executeWorkflowSteps, safeWorkflowError } from "./workflow-executor.ts";
 
 test("workflow executor creates tenant-scoped business tasks", async () => {
   const calls = [];
@@ -141,4 +141,60 @@ test("workflow condition branches skip actions when the condition is false", asy
   assert.equal(output[0].passed,false);
   assert.equal(output[0].output[0].title,"Restock required");
   assert.equal(calls,1);
+});
+
+
+test("workflow executor creates a CRM deal only for a contact in the same workspace", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, values) {
+      calls.push({ sql: String(sql), values });
+      if (String(sql).includes("from public.contacts")) return { rows: [{ id: values[1] }] };
+      return { rows: [{
+        id: "deal-1", title: values[2], contact_id: values[1], amount: values[3],
+        currency: values[4], stage: values[5], probability: values[6],
+      }] };
+    },
+  };
+  const contactId = "123e4567-e89b-42d3-a456-426614174000";
+  const output = await executeWorkflowSteps(client, "workspace-1", [{
+    type: "create_deal", contact_id: contactId, title: "Expansion {{payload.customer}}",
+    amount: 1250.5, currency: "USD", stage: "qualified", probability: 45,
+  }], { payload: { customer: "Acme" } });
+  assert.equal(output[0].id, "deal-1");
+  assert.equal(output[0].title, "Expansion Acme");
+  assert.match(calls[0].sql, /from public\.contacts/);
+  assert.equal(calls[0].values[0], "workspace-1");
+  assert.match(calls[1].sql, /insert into public\.crm_deals/);
+  assert.equal(calls[1].values[0], "workspace-1");
+  assert.equal(calls[1].values[1], contactId);
+  assert.equal(calls[1].values[3], 1250.5);
+});
+
+test("workflow executor refuses cross-workspace CRM contacts and invalid deal stages before insert", async () => {
+  let inserts = 0;
+  const client = {
+    async query(sql) {
+      if (String(sql).includes("from public.contacts")) return { rows: [] };
+      if (String(sql).includes("insert into public.crm_deals")) inserts += 1;
+      return { rows: [] };
+    },
+  };
+  const step = {
+    type: "create_deal",
+    contact_id: "123e4567-e89b-42d3-a456-426614174000",
+    title: "Expansion",
+    stage: "qualified",
+  };
+  await assert.rejects(() => executeWorkflowSteps(client, "workspace-1", [step]), /not found in this workspace/);
+  await assert.rejects(() => executeWorkflowSteps(client, "workspace-1", [{ ...step, stage: "closed" }]), /Invalid CRM deal workflow step/);
+  assert.equal(inserts, 0);
+});
+
+
+test("workflow diagnostics preserve approved user-safe errors and redact database internals", () => {
+  assert.equal(safeWorkflowError(new Error("Appointment conflicts with an existing booking.")), "Appointment conflicts with an existing booking.");
+  assert.equal(safeWorkflowError(new Error('duplicate key value violates unique constraint "crm_deals_pkey"')), "An action failed. Check the workflow configuration and try again.");
+  assert.equal(safeWorkflowError(new Error("permission denied for table crm_deals")), "An action failed. Check the workflow configuration and try again.");
+  assert.equal(safeWorkflowError(new Error("provider token=secret-value")), "An action failed. Check the workflow configuration and try again.");
 });
