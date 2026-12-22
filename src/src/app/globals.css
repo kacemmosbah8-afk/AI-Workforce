@@ -843,3 +843,11 @@ td b{color:#26372f}
 @media(prefers-reduced-motion:reduce){
   .app-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Final restraint pass: keep surfaces tactile, not decorative */
+.app-shell .topbar{backdrop-filter:none;background:#fff}
+.app-shell .metric-card{background:#fff}
+.app-shell .side-nav a.active{box-shadow:none}
+.app-shell .side-nav a.active:hover{background:#ccebd9}
+.app-shell .inbox-conversation.selected{box-shadow:none}
