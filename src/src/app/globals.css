@@ -1328,3 +1328,40 @@ html,body{background:var(--canvas)}
  .auth-copy>p{font-size:13px;margin:0}
  .auth-system,.auth-copy .auth-proof{display:none}
 }
+
+
+/* Product typography and workspace shortcuts */
+.auth-brand{color:#17372a;padding:0;font-size:22px}
+.auth-brand .brand-mark{width:34px;height:34px;background:#123b2a;color:#c5f7d5}
+.auth-brand .brand-dot{color:#087d59}
+.auth-copy h1,.auth-form h2,.app-shell h1,.app-shell h2{font-family:Manrope,'DM Sans',Arial,sans-serif}
+.app-shell .page-content{background:#f4f7f4}
+.app-shell .sidebar .brand{font-size:20px}
+.app-shell .side-nav a:hover{background:#203c30;color:#f2fff4}
+.app-shell .side-nav a.active{background:#284a37;color:#e2ffea}
+.app-shell .page-heading h1{line-height:1.15}
+.app-shell .page-heading p{color:#5c6e62}
+.app-shell .primary-button{box-shadow:0 2px 5px #0b553b20}
+.app-shell .primary-button:hover{background:#066a49}
+.app-shell .secondary-button{color:#21563c;border-color:#cdded1}
+.overview-section-label{display:flex;align-items:center;gap:12px;margin:27px 0 14px;color:#5c7162;font-size:10px;font-weight:700;letter-spacing:1.5px}
+.overview-rule{height:1px;flex:1;background:#dbe6dd}
+.workspace-shortcuts{margin-top:26px}
+.shortcut-heading h2{font-size:20px;letter-spacing:-.6px;margin:6px 0 14px}
+.shortcut-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.shortcut-grid>a{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #dce6de;border-radius:12px;padding:16px;transition:border-color .15s,background .15s}
+.shortcut-grid>a:hover{border-color:#80ad90;background:#fafffa}
+.shortcut-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:10px;background:#e8f4eb;color:#276b46}
+.shortcut-grid b,.shortcut-grid small{display:block}
+.shortcut-grid b{font-size:14px;color:#193b29}
+.shortcut-grid small{font-size:12px;color:#68796d;margin-top:3px}
+.shortcut-arrow{margin-left:auto;color:#698271}
+.workforce-overview .bottom-banner{background:#173d2b;color:#f1fff4;border:1px solid #254d36}
+.workforce-overview .bottom-banner .eyebrow,.workforce-overview .bottom-banner p{color:#bcd7c4}
+.workforce-overview .bottom-banner .secondary-button{background:#e3f6e7;color:#17432a;border-color:#e3f6e7}
+@media(max-width:760px){
+ .auth-brand{font-size:20px}
+ .shortcut-grid{grid-template-columns:1fr}
+ .shortcut-grid>a{padding:12px}
+ .app-shell .page-heading{flex-wrap:wrap}
+}
