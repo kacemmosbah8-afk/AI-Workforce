@@ -1189,3 +1189,59 @@ html,body{background:var(--canvas)}
  .workforce-overview .panel-card{padding:16px}
  .workforce-overview .sidebar-bottom .side-link{font-size:0}
 }
+
+
+/* Workspace shell and operational hierarchy */
+.workforce-overview .sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#395847 transparent;padding:22px 14px 16px}
+.workforce-overview .side-nav{gap:2px}
+.workforce-overview .side-nav a{gap:12px;padding:9px 12px;line-height:1.35}
+.workforce-overview .side-nav .nav-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px}
+.workforce-overview .workspace-switch{margin:24px 0 22px}
+.workforce-overview .sidebar-bottom{padding-top:22px}
+.workforce-overview .topbar{height:64px;border-bottom:1px solid #dce5de}
+.workforce-overview .breadcrumb{font-size:13px;font-weight:600;color:#52675a}
+.workforce-overview .overview-heading{align-items:center;margin-bottom:30px}
+.workforce-overview .overview-heading h1{font-size:clamp(30px,3.3vw,46px);font-weight:800;margin:8px 0 6px}
+.workforce-overview .metric-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.workforce-overview .metric-card{position:relative;overflow:hidden;border-radius:14px;min-height:135px}
+.workforce-overview .metric-card strong{font-size:36px;line-height:1.1;font-variant-numeric:tabular-nums}
+.workforce-overview .metric-top{gap:8px}
+.workforce-overview .content-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.workforce-overview .content-grid .panel-card{margin:0;min-width:0}
+.workforce-overview .section-head{padding-bottom:18px;border-bottom:1px solid #e7eee8;align-items:flex-start}
+.workforce-overview .section-head h2{font-size:20px;font-weight:800}
+.workforce-overview .text-link{white-space:nowrap;padding-top:4px}
+.workforce-overview .empty-state{padding:34px 12px 20px}
+.workforce-overview .empty-state h3{font-size:19px;letter-spacing:-.5px}
+.workforce-overview .empty-state p,.workforce-overview .muted-empty p{font-size:13px;line-height:1.6}
+.workforce-overview .empty-symbol{width:48px;height:48px;border-radius:14px}
+.workforce-overview .employee-row{padding:15px 0}
+.workforce-overview .employee-info b,.workforce-overview .task-row b{font-size:14px}
+.workforce-overview .employee-info small,.workforce-overview .task-row small{font-size:12px}
+.workforce-overview .status-pill{font-size:11px}
+.workforce-overview .bottom-banner{margin-top:20px;padding:24px;gap:18px}
+.workforce-overview .bottom-banner h2{font-size:20px}
+.workforce-overview .bottom-banner p{font-size:13px}
+.workforce-overview .secondary-button{font-size:13px;border-radius:9px}
+@media(max-width:1100px){.workforce-overview .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workforce-overview .content-grid{grid-template-columns:1fr}}
+@media(max-width:680px){
+ .workforce-overview.app-shell{display:block}
+ .workforce-overview .sidebar{position:relative;top:auto;width:100%;height:auto;overflow:visible;padding:12px 14px}
+ .workforce-overview .sidebar .brand{justify-content:flex-start;padding:0}
+ .workforce-overview .sidebar .brand>span:last-child{font-size:19px}
+ .workforce-overview .sidebar .workspace-switch,.workforce-overview .sidebar .nav-label,.workforce-overview .sidebar-bottom{display:none}
+ .workforce-overview .side-nav{display:flex;overflow-x:auto;gap:5px;margin:10px -14px -12px;padding:0 14px 9px;scrollbar-width:thin}
+ .workforce-overview .side-nav a,.workforce-overview .side-nav a:not(.active),.workforce-overview .side-nav a.active{font-size:12px;white-space:nowrap;flex:0 0 auto;min-height:36px;padding:8px 10px;gap:6px}
+ .workforce-overview .side-nav .nav-icon{width:16px;flex-basis:16px}
+ .workforce-overview .side-nav svg{width:16px;height:16px}
+ .workforce-overview .main-panel{width:100%}
+ .workforce-overview .topbar{height:46px}
+ .workforce-overview .page-content{padding:22px 14px 36px}
+ .workforce-overview .overview-heading{align-items:flex-start;gap:14px;margin-bottom:20px}
+ .workforce-overview .overview-heading h1{font-size:30px}
+ .workforce-overview .metric-grid{gap:9px}
+ .workforce-overview .metric-card{min-height:112px}
+ .workforce-overview .metric-card strong{font-size:27px}
+ .workforce-overview .section-head h2{font-size:17px}
+ .workforce-overview .bottom-banner{align-items:flex-start}
+}
