@@ -1121,3 +1121,71 @@ td b{color:#26372f}
 @media(prefers-reduced-motion:reduce){
  .app-shell .integration-card,.app-shell .billing-plan-card,.app-shell .billing-plan-button,.app-shell .team-member-row,.app-shell .report-action{transition:none;transform:none}
 }
+
+
+/* Workspace visual refresh: restrained emerald, stronger hierarchy, mobile-first forms. */
+:root{--ink:#15241f;--muted:#66766f;--line:#dfe7e2;--paper:#fff;--canvas:#f4f7f5;--navy:#10241f;--accent:#087d59;--green:#087d59}
+html,body{background:var(--canvas)}
+.workforce-overview .sidebar{background:#10241f;border-right:1px solid #263d34}
+.workforce-overview .brand-mark,.auth-brand .brand-mark{background:#b5f3cf;color:#103a29;border-radius:9px}
+.workforce-overview .brand-dot,.auth-brand .brand-dot{color:#079467}
+.workforce-overview .side-nav a{font-size:13px;color:#c5d4cb;min-height:38px}
+.workforce-overview .side-nav a.active{background:#244738;color:#d3ffe3;box-shadow:inset 3px 0 #75e5a6}
+.workforce-overview .side-nav a span{color:#9bb8a6}
+.workforce-overview .workspace-switch{border-color:#365044;background:#192f26}
+.workforce-overview .sidebar{width:244px}
+.workforce-overview .topbar{background:#fbfdfb}
+.workforce-overview .page-content{max-width:1500px;padding-top:42px}
+.workforce-overview .page-heading h1{font-size:clamp(28px,3vw,40px);letter-spacing:-1.7px;line-height:1.15}
+.workforce-overview .page-heading p,.workforce-overview .section-head p{font-size:14px;line-height:1.55}
+.workforce-overview .eyebrow,.auth-page .eyebrow{color:#557366;font-size:10px;letter-spacing:1.6px}
+.workforce-overview .metric-grid{gap:16px}
+.workforce-overview .metric-card,.workforce-overview .panel-card{border:1px solid #dfe7e2;border-radius:15px;box-shadow:0 3px 12px rgba(25,53,36,.035)}
+.workforce-overview .metric-card{padding:22px;background:#fff}
+.workforce-overview .metric-top{font-size:13px;color:#52665a;font-weight:600}
+.workforce-overview .metric-card strong{font-size:34px;color:#142c20;margin:17px 0 6px}
+.workforce-overview .metric-card small{font-size:12px;color:#63776a}
+.workforce-overview .metric-icon,.workforce-overview .employee-icon,.workforce-overview .empty-symbol{background:#e6f5ec;color:#14754d}
+.workforce-overview .metric-icon{width:36px;height:36px;border-radius:10px}
+.workforce-overview .panel-card{padding:24px}
+.workforce-overview .section-head h2{font-size:19px;letter-spacing:-.6px}
+.workforce-overview .primary-button,.auth-page .primary-button{background:#087d59;color:#fff;border-radius:9px;font-size:13px;padding:13px 18px}
+.workforce-overview .primary-button:hover,.auth-page .primary-button:hover{background:#056344}
+.workforce-overview .text-link{color:#087d59;font-size:12px}
+.workforce-overview .bottom-banner{background:#e4f2e9;border:1px solid #d3e9da;border-radius:15px}
+.auth-page{background:#f2f6f2;color:#16291e;padding:28px clamp(20px,5vw,80px)}
+.auth-layout{max-width:1160px;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:0;align-items:stretch;min-height:620px;margin:42px auto}
+.auth-copy{background:#102b20;color:#f2fff6;border-radius:20px 0 0 20px;padding:clamp(32px,5vw,70px);display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.auth-copy:after{content:"";position:absolute;width:240px;height:240px;right:-110px;bottom:-110px;border:1px solid #416e52;border-radius:50%;box-shadow:0 0 0 35px #183c2b,0 0 0 36px #416e52,0 0 0 70px #183c2b,0 0 0 71px #416e52;pointer-events:none}
+.auth-copy .eyebrow{color:#9bdfb5}
+.auth-copy h1{font-size:clamp(38px,4.6vw,64px);letter-spacing:-2.8px;line-height:1.08}
+.auth-copy>p{color:#c3d9c9;font-size:16px}
+.auth-proof{color:#e0f3e5;font-size:14px;line-height:2.6;z-index:1}
+.auth-proof span{color:#9bdfb5}
+.auth-form{border:1px solid #dce7de;border-radius:0 20px 20px 0;padding:clamp(28px,4vw,52px);display:flex;flex-direction:column;justify-content:center;box-shadow:0 12px 38px #193c2210}
+.auth-form h2{font-size:30px;letter-spacing:-1.2px;line-height:1.2}
+.auth-form>p{font-size:14px;line-height:1.5;color:#65776a}
+.auth-form label{font-size:13px;color:#354c3d;margin:12px 0}
+.auth-form input{font-size:16px;border:1px solid #cbd9cf;border-radius:9px;padding:14px;min-height:48px}
+.auth-form input:focus{border-color:#087d59;box-shadow:0 0 0 3px #087d5918}
+.auth-switch{font-size:13px}.auth-switch a{color:#087d59}.auth-legal{font-size:11px}
+.form-error,.form-success{font-size:13px;padding:12px}
+@media(max-width:950px){.workforce-overview .sidebar{width:210px}.auth-layout{grid-template-columns:1fr 1fr}.auth-copy{padding:28px}}
+@media(max-width:680px){
+ .auth-page{padding:16px;background:#f2f6f2}
+ .auth-layout{display:flex;flex-direction:column;margin:20px auto;min-height:0;padding:0;gap:14px}
+ .auth-form{order:-1;border-radius:16px;padding:24px}
+ .auth-copy{border-radius:16px;padding:24px}
+ .auth-copy h1{font-size:30px;letter-spacing:-1.3px}
+ .auth-copy>p{font-size:14px}.auth-proof{margin-top:12px}
+ .workforce-overview .sidebar{width:58px}
+ .workforce-overview .main-panel{width:calc(100% - 58px)}
+ .workforce-overview .page-content{padding:22px 12px}
+ .workforce-overview .metric-card{padding:13px}
+ .workforce-overview .metric-top{font-size:11px;gap:4px}
+ .workforce-overview .metric-icon{width:24px;height:24px}
+ .workforce-overview .metric-card strong{font-size:26px}
+ .workforce-overview .metric-card small{font-size:10px}
+ .workforce-overview .panel-card{padding:16px}
+ .workforce-overview .sidebar-bottom .side-link{font-size:0}
+}
