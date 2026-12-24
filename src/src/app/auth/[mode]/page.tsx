@@ -110,10 +110,16 @@ export default function AuthPage({ params }: { params: Promise<{ mode: string }>
       <a className="brand auth-brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></a>
       <section className="auth-layout">
         <div className="auth-copy">
-          <div className="eyebrow">THE WORKFORCE PLATFORM</div>
-          <h1>Give great people<br/>a team that works<br/>around the clock.</h1>
-          <p>Build, manage and grow your AI workforce from one calm, connected workspace.</p>
-          <div className="auth-proof"><span>01</span> One workspace. Every channel.<br/><span>02</span> Your business context, built in.<br/><span>03</span> Humans stay in control.</div>
+          <div className="auth-kicker"><span className="auth-kicker-dot"/> AI WORKFORCE PLATFORM</div>
+          <h1>One workspace.<br/>A smarter team.</h1>
+          <p>Coordinate AI employees, customer conversations and business operations in one connected workspace.</p>
+          <div className="auth-system" aria-label="Platform overview">
+            <div className="auth-system-head"><span>WORKSPACE SYSTEM</span><span className="auth-system-live"><i/> Connected</span></div>
+            <div className="auth-system-row"><span className="auth-system-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 10h8M8 14h5"/></svg></span><span><b>AI employees</b><small>Roles & responsibilities</small></span><span className="auth-system-arrow">↗</span></div>
+            <div className="auth-system-row"><span className="auth-system-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 5h16v12H9l-5 4z"/><path d="M8 10h8"/></svg></span><span><b>Conversations</b><small>Connected channels</small></span><span className="auth-system-arrow">↗</span></div>
+            <div className="auth-system-row"><span className="auth-system-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><span><b>Operations</b><small>Tasks & follow-ups</small></span><span className="auth-system-arrow">↗</span></div>
+          </div>
+          <div className="auth-proof"><span className="auth-proof-line"/> Human oversight, built in.</div>
         </div>
         <section className="auth-form">
           <div className="eyebrow">{verificationPending ? "EMAIL VERIFICATION" : signup ? "GET STARTED" : "WELCOME BACK"}</div>
