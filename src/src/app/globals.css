@@ -1645,3 +1645,56 @@ html,body{background:var(--canvas)}
  .workforce-overview .metric-card .metric-icon{width:28px;height:28px}
  .workforce-overview .overview-section-label{margin:18px 0 10px}
 }
+
+/* Overview refinement: compact navigation, clearer type and actionable tools */
+.workforce-overview{--ov-ink:#172c23;--ov-muted:#52665b;--ov-line:#dce5df;--ov-accent:#176441}
+.workforce-overview .main-panel{background:#f5f7f5}
+.workforce-overview .page-content{max-width:1520px}
+.workforce-overview .sidebar{background:#10251f}
+.workforce-overview .sidebar .nav-group{margin-bottom:12px}
+.workforce-overview .sidebar .side-nav a{transition:background .15s,color .15s}
+.workforce-overview .sidebar .side-nav a:hover{background:#203d30;color:#fff}
+.workforce-overview .sidebar .side-nav a.active{background:#254c39;color:#f5fff7;box-shadow:inset 3px 0 #83dba5}
+.workforce-overview .sidebar .nav-label{color:#a5b9ad;font-size:10px}
+.workforce-overview .workspace-switch{border-color:#355343;background:#193328}
+.workforce-overview .workspace-avatar{background:#315e45;color:#e4ffeb}
+.workforce-overview .topbar{border-bottom:1px solid var(--ov-line)}
+.workforce-overview .breadcrumb{font-size:13px;color:#52665b}
+.workforce-overview .overview-heading h1,.workforce-overview .section-head h2,.workforce-overview .shortcut-heading h2{color:var(--ov-ink)}
+.workforce-overview .primary-button{background:#176441;color:#fff}
+.workforce-overview .primary-button:hover{background:#104d31}
+.workforce-overview .metric-card{padding:20px 22px;border-color:var(--ov-line)}
+.workforce-overview .metric-top{font-weight:650;color:#43594d}
+.workforce-overview .metric-card strong{font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.workforce-overview .metric-card small,.workforce-overview .section-head p{color:var(--ov-muted)}
+.workforce-overview .panel-card{border-color:var(--ov-line);padding:24px}
+.workforce-overview .employee-info b,.workforce-overview .task-row b{font-size:14px;color:var(--ov-ink)}
+.workforce-overview .employee-info small,.workforce-overview .task-row small{font-size:12px;color:var(--ov-muted)}
+.workforce-overview .status-pill{font-size:11px;font-weight:650}
+.workforce-overview .text-link{font-size:13px;white-space:nowrap}
+.workforce-overview .empty-state{padding:30px 12px}
+.workforce-overview .empty-state h3{font-size:18px;color:var(--ov-ink)}
+.workforce-overview .empty-state p,.workforce-overview .muted-empty p{font-size:14px;color:var(--ov-muted)}
+.workforce-overview .empty-symbol{width:48px;height:48px;background:#e7f2e9;color:var(--ov-accent)}
+.workforce-overview .workspace-shortcuts{padding:24px;background:#fff;border:1px solid var(--ov-line);border-radius:16px;box-shadow:0 3px 8px #17362708}
+.workforce-overview .shortcut-heading h2{font:700 20px Manrope,sans-serif;letter-spacing:-.035em;margin:6px 0 18px}
+.workforce-overview .shortcut-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.workforce-overview .shortcut-grid>a{display:flex;align-items:center;gap:12px;min-width:0;padding:15px;border:1px solid var(--ov-line);border-radius:12px;background:#fafcf9;transition:background .15s,border-color .15s}
+.workforce-overview .shortcut-grid>a:hover{background:#edf5ee;border-color:#9bbda5}
+.workforce-overview .shortcut-icon{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;background:#e5f1e8;color:var(--ov-accent)}
+.workforce-overview .shortcut-grid b,.workforce-overview .shortcut-grid small{display:block}
+.workforce-overview .shortcut-grid b{font-size:14px;color:var(--ov-ink)}
+.workforce-overview .shortcut-grid small{font-size:12px;color:var(--ov-muted);margin-top:4px;line-height:1.4}
+.workforce-overview .shortcut-arrow{margin-left:auto;color:var(--ov-accent);font-size:16px}
+.workforce-overview .overview-channel-banner{padding:24px;border-color:#cadfce}
+.workforce-overview .overview-channel-banner h2{color:var(--ov-ink);font-size:20px}
+.workforce-overview .overview-channel-banner p{color:var(--ov-muted);font-size:14px}
+@media(max-width:1000px){.workforce-overview .shortcut-grid{grid-template-columns:1fr}}
+@media(max-width:680px){
+ .workforce-overview .panel-card,.workforce-overview .workspace-shortcuts{padding:17px}
+ .workforce-overview .metric-card{padding:13px}
+ .workforce-overview .metric-card small{font-size:11px}
+ .workforce-overview .section-head{flex-wrap:wrap}
+ .workforce-overview .shortcut-grid{gap:8px}
+ .workforce-overview .sidebar .side-nav a.active{box-shadow:inset 0 -2px #83dba5}
+}
