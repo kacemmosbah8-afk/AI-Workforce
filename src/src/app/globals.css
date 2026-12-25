@@ -1698,3 +1698,57 @@ html,body{background:var(--canvas)}
  .workforce-overview .shortcut-grid{gap:8px}
  .workforce-overview .sidebar .side-nav a.active{box-shadow:inset 0 -2px #83dba5}
 }
+
+/* Overview: cohesive product chrome and accessible operational density */
+.workforce-overview{--ov-accent:#14754d;--ov-ink:#142a20;--ov-muted:#506458;--ov-line:#dce5df}
+.workforce-overview .sidebar{background:#10251f}
+.workforce-overview .brand{letter-spacing:-.06em;font-size:23px}
+.workforce-overview .brand-mark{width:34px;height:34px;font-size:18px}
+.workforce-overview .sidebar .nav-group{margin-bottom:17px}
+.workforce-overview .sidebar .side-nav a{min-height:39px;border-radius:8px}
+.workforce-overview .sidebar .side-nav a.active{background:#28543d;box-shadow:inset 3px 0 #8ce8ae}
+.workforce-overview .sidebar .nav-label{letter-spacing:.13em}
+.workforce-overview .workspace-switch{margin:26px 0 24px;padding:12px}
+.workforce-overview .workspace-switch b,.workforce-overview .profile-mini b{font-size:13px;overflow-wrap:anywhere}
+.workforce-overview .workspace-switch small,.workforce-overview .profile-mini small{font-size:11px}
+.workforce-overview .topbar{height:62px}
+.workforce-overview .live-status{border:1px solid #dce8df;border-radius:20px;background:#f1f7f2;color:#315d40;padding:7px 11px;font-size:12px;font-weight:600}
+.workforce-overview .live-status.is-unavailable{background:#fff4eb;color:#855128;border-color:#ead4bf}
+.workforce-overview .live-status.is-unavailable i{background:#b56c36}
+.workforce-overview .overview-kicker{display:flex;align-items:center;gap:8px}
+.workforce-overview .kicker-line{display:inline-block;width:20px;height:2px;background:#278456}
+.workforce-overview .overview-heading{border-bottom:0;padding-bottom:0;margin-bottom:28px}
+.workforce-overview .overview-heading h1{font-size:clamp(32px,3.5vw,48px)}
+.workforce-overview .overview-heading p{font-size:15px;line-height:1.6}
+.workforce-overview .overview-heading .primary-button{background:#176441;box-shadow:0 2px 4px #123c2420}
+.workforce-overview .overview-section-label{margin:24px 0 12px}
+.workforce-overview .metric-card{min-height:150px;box-shadow:0 2px 5px #17362708;border-radius:12px}
+.workforce-overview .metric-card .metric-icon{background:#eaf4ed;border:1px solid #dcece0}
+.workforce-overview .metric-card strong{font-size:36px;line-height:1.2}
+.workforce-overview .panel-card{border-radius:12px}
+.workforce-overview .panel-card .section-head{border-bottom:1px solid var(--ov-line);padding-bottom:16px;margin-bottom:4px}
+.workforce-overview .section-head h2{font-size:20px}
+.workforce-overview .section-head p{font-size:13px}
+.workforce-overview .empty-state{padding:30px 16px 22px}
+.workforce-overview .empty-state .primary-button{margin-top:2px}
+.workforce-overview .muted-empty{padding:32px 12px 20px}
+.workforce-overview .empty-task-icon{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 12px;background:#eef5ef;border-radius:12px;color:#38734d}
+.workforce-overview .workspace-shortcuts{border-radius:12px}
+.workforce-overview .shortcut-grid>a{background:#fff}
+.workforce-overview .overview-channel-banner{background:#e8f2e9}
+@media(min-width:681px){
+ .workforce-overview .sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;scrollbar-width:thin}
+ .workforce-overview .sidebar-bottom{padding-top:12px}
+}
+@media(max-width:680px){
+ .workforce-overview .sidebar .brand{justify-content:flex-start}
+ .workforce-overview .sidebar .side-nav{gap:6px}
+ .workforce-overview .sidebar .nav-group{margin:0;display:flex;gap:6px}
+ .workforce-overview .sidebar .side-nav a.active{box-shadow:inset 0 -2px #8ce8ae}
+ .workforce-overview .overview-heading h1{font-size:30px}
+ .workforce-overview .overview-heading p{font-size:14px}
+ .workforce-overview .metric-card{min-height:124px}
+ .workforce-overview .metric-card strong{font-size:28px}
+ .workforce-overview .topbar{height:auto}
+}
+@media(prefers-reduced-motion:reduce){.workforce-overview *{transition:none!important;scroll-behavior:auto!important}}
