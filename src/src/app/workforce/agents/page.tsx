@@ -57,11 +57,20 @@ export default function AgentsPage() {
         <header className="topbar"><div className="breadcrumb"><a href="/workforce">Workspace</a> <span>/</span> AI employees</div><div className="top-actions"><span className="live-status"><i/> Team management</span></div></header>
         <div className="page-content">
           <div className="page-heading"><div><div className="eyebrow">YOUR DIGITAL TEAM</div><h1>AI employees</h1><p>Manage every employee, review its role and open its workspace.</p></div><a className="primary-button" href="/workforce/agents/new">＋ Add AI employee</a></div>
-          <div className="panel-card">
-            <div className="section-head"><div><h2>All employees</h2><p>{agents.length} employee{agents.length === 1 ? "" : "s"} in this workspace</p></div><input aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employees…" style={{ maxWidth: 260, width: "100%", border: "1px solid var(--line)", borderRadius: 7, padding: "10px 12px", fontSize: 11 }} /></div>
+          <section className="panel-card employee-directory">
+            <div className="section-head directory-head"><div><h2>Employee directory</h2><p>{agents.length} employee{agents.length === 1 ? "" : "s"} in this workspace</p></div>
+              <input className="directory-search" aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employees…" />
+            </div>
             {error && <div className="notice compact" role="alert">{error}</div>}
-            {loading ? <div className="loading-line">Loading your AI employees…</div> : visible.length === 0 ? <div className="muted-empty"><span>◈</span><p>{agents.length ? "No employees match this search." : "Your team is ready for its first AI employee."}</p>{!agents.length && <a className="primary-button" href="/workforce/agents/new">Explore employee templates</a>}</div> : <div className="employee-list">{visible.map((agent) => <div className="employee-row" key={agent.id}><span className="employee-icon">{agent.name.slice(0, 1).toUpperCase()}</span><div className="employee-info"><b>{agent.name}</b><small>{agent.agent_type.replaceAll("_", " ")}</small></div><span className={"status-pill " + agent.status}>{agent.status.replaceAll("_", " ")}</span><a className="row-arrow" href={"/workforce/agents/" + encodeURIComponent(agent.id)} aria-label={"Open " + agent.name}>↗</a></div>)}</div>}
-          </div>
+            {loading ? <div className="loading-line" role="status">Loading your AI employees…</div> : error ? null : visible.length === 0 ?
+              <div className="directory-empty"><div className="directory-empty-icon" aria-hidden="true">◇</div><h3>{agents.length ? "No matching employees" : "Build your AI team"}</h3><p>{agents.length ? "Try a different search term." : "Create an employee from a template to get started."}</p>{!agents.length && <a className="primary-button" href="/workforce/agents/new">Explore templates</a>}</div> :
+              <div className="directory-grid">{visible.map((agent) => <article className="directory-card" key={agent.id}>
+                <div className="directory-card-top"><span className="employee-icon">{agent.name.slice(0, 1).toUpperCase()}</span><span className={"status-pill " + agent.status}>{agent.status.replaceAll("_", " ")}</span></div>
+                <h3>{agent.name}</h3><p className="directory-role">{agent.agent_type.replaceAll("_", " ")}</p>
+                {agent.description && <p className="directory-description">{agent.description}</p>}
+                <a className="directory-open" href={"/workforce/agents/" + encodeURIComponent(agent.id)}>Open employee <span aria-hidden="true">↗</span></a>
+              </article>)}</div>}
+          </section>
         </div>
       </section>
     </main>
