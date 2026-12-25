@@ -1802,3 +1802,14 @@ html,body{background:var(--canvas)}
 .employee-workspace :focus-visible{outline:2px solid #16845b;outline-offset:3px}
 @media(max-width:680px){.employee-workspace .page-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}.employee-workspace .employee-directory{padding:16px}.employee-workspace .directory-head{align-items:stretch;flex-direction:column}.employee-workspace .directory-search{width:100%}.employee-workspace .directory-card{padding:16px}.employee-workspace .sidebar .side-nav{display:flex}.employee-workspace .page-heading h1{font-size:30px}}
 @media(prefers-reduced-motion:reduce){.employee-workspace .directory-card{transition:none}}
+
+/* Directory controls and compact status filters */
+.employee-workspace .directory-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.employee-workspace .directory-controls select{min-height:42px;padding:8px 30px 8px 12px;border:1px solid #cbd8ce;border-radius:9px;background:#fff;color:#263e30;font:inherit;font-size:13px}
+.employee-workspace .directory-search{width:210px;font-size:13px}
+.employee-workspace .directory-card{position:relative;gap:2px}
+.employee-workspace .directory-card .status-pill{border-radius:20px;padding:5px 10px;font-size:11px;font-weight:650}
+.employee-workspace .directory-card .directory-open{padding-top:14px;margin-top:auto}
+.employee-workspace .directory-description{margin-bottom:18px}
+.employee-workspace .directory-card .directory-open span{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#edf5ee}
+@media(max-width:680px){.employee-workspace .directory-controls{display:grid;grid-template-columns:1fr;gap:8px}.employee-workspace .directory-controls select,.employee-workspace .directory-search{width:100%}}
