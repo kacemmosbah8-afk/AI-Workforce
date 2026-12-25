@@ -1365,3 +1365,48 @@ html,body{background:var(--canvas)}
  .shortcut-grid>a{padding:12px}
  .app-shell .page-heading{flex-wrap:wrap}
 }
+
+
+/* Refined workspace system: compact navigation, clearer surfaces, accessible states */
+:root{--canvas:#f5f7f5;--ink:#182820;--muted:#607267;--line:#dce5de;--green:#087d59}
+.app-shell .sidebar{background:#12251d;border-right:1px solid #294034}
+.workforce-overview .sidebar{padding:22px 12px 16px}
+.workforce-overview .sidebar .brand{padding:0 10px}
+.workforce-overview .workspace-switch{margin:24px 4px 16px;padding:10px;border-radius:10px}
+.workforce-overview .side-nav{display:flex;flex-direction:column;gap:17px}
+.workforce-overview .nav-group{display:grid;gap:2px}
+.workforce-overview .nav-group .nav-label{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#91ab99;padding:0 12px 5px}
+.workforce-overview .side-nav a{min-height:36px;padding:8px 12px;border-radius:8px;color:#c8d8ce;font-weight:500}
+.workforce-overview .side-nav a.active{background:#294b39;color:#edfff1;box-shadow:inset 3px 0 #8be5a9;font-weight:650}
+.workforce-overview .sidebar-bottom{padding:15px 4px 0;margin-top:auto}
+.workforce-overview .sidebar-bottom .nav-label{padding-top:10px}
+.app-shell .topbar{background:#fff;border-bottom:1px solid #dce5de}
+.app-shell .page-content{background:#f5f7f5}
+.app-shell .page-heading h1{font-weight:750;letter-spacing:-1.5px}
+.app-shell .page-heading p,.app-shell .section-head p{color:#596e60}
+.app-shell .metric-card,.app-shell .panel-card{background:#fff;border:1px solid #dce5de;box-shadow:0 2px 5px rgba(23,48,31,.035)}
+.workforce-overview .metric-card{border-radius:12px;min-height:142px;display:flex;flex-direction:column}
+.workforce-overview .metric-card strong{margin:12px 0 4px;font-size:36px;letter-spacing:-1.8px}
+.workforce-overview .metric-card small{color:#5c7062}
+.workforce-overview .metric-icon{border:1px solid #d4eadb;background:#edf7ef}
+.workforce-overview .section-head{gap:16px}
+.workforce-overview .section-head h2{font-size:20px;letter-spacing:-.65px}
+.workforce-overview .empty-state{padding:34px 14px}
+.workforce-overview .empty-state p,.workforce-overview .muted-empty p{color:#5f7265}
+.workforce-overview .employee-row,.workforce-overview .task-row{border-color:#e3eae4}
+.app-shell .primary-button,.auth-page .primary-button{font-weight:650;letter-spacing:0}
+.app-shell .primary-button:focus-visible,.app-shell .secondary-button:focus-visible,.app-shell a:focus-visible{outline:2px solid #2b9a66;outline-offset:3px}
+.app-shell .panel-card .section-head input{font-size:14px!important;min-height:40px}
+.app-shell .status-pill{font-size:12px}
+.app-shell .employee-info b,.app-shell .task-row b{font-size:14px}
+.app-shell .employee-info small,.app-shell .task-row small{font-size:12px}
+@media(max-width:680px){
+ .workforce-overview .side-nav{display:flex;flex-direction:row;gap:6px;overflow-x:auto;scrollbar-width:thin}
+ .workforce-overview .nav-group{display:contents}
+ .workforce-overview .nav-group .nav-label{display:none}
+ .workforce-overview .sidebar-bottom{display:flex;gap:8px;align-items:center;margin:0;padding:0}
+ .workforce-overview .sidebar-bottom .nav-label,.workforce-overview .profile-mini{display:none}
+ .workforce-overview .metric-card{min-height:108px}
+ .workforce-overview .metric-card strong{font-size:28px;margin:8px 0 3px}
+ .app-shell .section-head{flex-wrap:wrap}
+}
