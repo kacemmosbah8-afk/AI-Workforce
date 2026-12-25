@@ -39,7 +39,7 @@ export default function AgentsPage() {
         <div className="nav-label">WORKSPACE</div>
         <nav className="side-nav">
           <a href="/workforce"><span>▦</span> Overview</a>
-          <a className="active" href="/workforce/agents"><span>◈</span> AI employees</a>
+          <a className="active" aria-current="page" href="/workforce/agents"><span>◈</span> AI employees</a>
           <a href="/workforce/inbox"><span>▤</span> Inbox</a>
           <a href="/workforce/calendar"><span>▦</span> Calendar</a>
           <a href="/workforce/tasks"><span>☑</span> Tasks</a>
@@ -60,8 +60,9 @@ export default function AgentsPage() {
           <div className="page-heading directory-heading"><div><div className="eyebrow">YOUR DIGITAL TEAM</div><h1>AI employees</h1><p>Manage every employee, review its role and open its workspace.</p></div><a className="primary-button" href="/workforce/agents/new">＋ Add AI employee</a></div>
           <section className="panel-card employee-directory">
             <div className="section-head directory-head"><div><h2>Employee directory</h2><p>{agents.length} employee{agents.length === 1 ? "" : "s"} in this workspace</p></div>
-              <div className="directory-controls"><select aria-label="Filter employees by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{Array.from(new Set(agents.map(agent => agent.status))).sort().map(status => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select><input className="directory-search" aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employees…" /></div>
+              <div className="directory-controls"><select aria-label="Filter employees by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{Array.from(new Set(agents.map(agent => agent.status))).sort().map(status => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select><input className="directory-search" aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search employees…" />{(query || statusFilter !== "all") && <button type="button" className="directory-reset" onClick={() => { setQuery(""); setStatusFilter("all"); }}>Clear filters</button>}</div>
             </div>
+            {!loading && !error && (query || statusFilter !== "all") && <p className="directory-result-count" role="status">Showing {visible.length} of {agents.length} employees</p>}
             {error && <div className="notice compact" role="alert">{error}</div>}
             {loading ? <div className="loading-line" role="status">Loading your AI employees…</div> : error ? null : visible.length === 0 ?
               <div className="directory-empty"><div className="directory-empty-icon" aria-hidden="true">◇</div><h3>{agents.length ? "No matching employees" : "Build your AI team"}</h3><p>{agents.length ? "Try a different search term or status filter." : "Create an employee from a template to get started."}</p>{!agents.length && <a className="primary-button" href="/workforce/agents/new">Explore templates</a>}</div> :
