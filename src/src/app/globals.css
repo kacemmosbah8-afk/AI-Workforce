@@ -1752,3 +1752,23 @@ html,body{background:var(--canvas)}
  .workforce-overview .topbar{height:auto}
 }
 @media(prefers-reduced-motion:reduce){.workforce-overview *{transition:none!important;scroll-behavior:auto!important}}
+
+/* Mobile workspace navigation: complete, labeled and keyboard accessible. */
+.workforce-overview .mobile-workspace-menu{display:none}
+@media(max-width:680px){
+ .workforce-overview .sidebar{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;z-index:5;padding:12px 16px;overflow:visible}
+ .workforce-overview .sidebar .side-nav{display:none}
+ .workforce-overview .mobile-workspace-menu{display:block;color:#f4fff7}
+ .workforce-overview .mobile-workspace-menu summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:9px 12px;border:1px solid #41604c;border-radius:9px;font-size:12px;font-weight:650;background:#1c382a}
+ .workforce-overview .mobile-workspace-menu summary::-webkit-details-marker{display:none}
+ .workforce-overview .mobile-workspace-menu[open] summary{background:#2a503a}
+ .workforce-overview .mobile-workspace-menu nav{position:absolute;top:100%;left:0;right:0;max-height:65vh;overflow:auto;background:#10251f;padding:12px 16px 18px;border-top:1px solid #355343;box-shadow:0 12px 20px #10251f30}
+ .workforce-overview .mobile-workspace-menu .nav-label{display:block;color:#a5b9ad;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:12px 8px 5px}
+ .workforce-overview .mobile-workspace-menu nav a{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;color:#e7f4eb;font-size:14px;text-decoration:none}
+ .workforce-overview .mobile-workspace-menu nav a[aria-current=page],.workforce-overview .mobile-workspace-menu nav a:hover{background:#28543d}
+ .workforce-overview .topbar{min-height:44px;padding:8px 16px}
+ .workforce-overview .overview-heading .primary-button{width:100%;justify-content:center}
+ .workforce-overview .overview-heading{margin-bottom:18px}
+ .workforce-overview .metric-card{min-height:116px}
+ .workforce-overview .overview-channel-banner{padding:18px}
+}
