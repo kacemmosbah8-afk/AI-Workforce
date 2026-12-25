@@ -1772,3 +1772,33 @@ html,body{background:var(--canvas)}
  .workforce-overview .metric-card{min-height:116px}
  .workforce-overview .overview-channel-banner{padding:18px}
 }
+
+/* Employee directory: product-grade hierarchy and responsive cards */
+.employee-workspace{--dir-ink:#142a20;--dir-muted:#52665a;--dir-line:#dce5df;--dir-accent:#176441}
+.employee-workspace .main-panel{background:#f5f7f5}
+.employee-workspace .page-heading{align-items:center;gap:20px;margin-bottom:28px}
+.employee-workspace .page-heading h1{font-size:clamp(32px,3.5vw,48px);letter-spacing:-.055em;line-height:1.1;color:var(--dir-ink);margin:8px 0}
+.employee-workspace .page-heading p,.employee-workspace .section-head p{color:var(--dir-muted);line-height:1.55}
+.employee-workspace .eyebrow{color:#387354;font-size:11px;letter-spacing:.13em}
+.employee-workspace .employee-directory{padding:24px;border:1px solid var(--dir-line);border-radius:16px;background:#fff;box-shadow:0 2px 8px #17362708}
+.employee-workspace .directory-head{gap:16px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--dir-line);margin-bottom:20px}
+.employee-workspace .directory-head h2{font-size:21px;letter-spacing:-.035em;color:var(--dir-ink)}
+.employee-workspace .directory-search{border:1px solid #cbd8ce;border-radius:9px;background:#fafcf9;padding:11px 14px;min-height:42px;color:var(--dir-ink);max-width:100%}
+.employee-workspace .directory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}
+.employee-workspace .directory-card{display:flex;flex-direction:column;align-items:stretch;padding:20px;border:1px solid var(--dir-line);border-radius:13px;background:#fff;box-shadow:0 2px 5px #17362708;transition:border-color .15s,box-shadow .15s}
+.employee-workspace .directory-card:hover{border-color:#9cbea8;box-shadow:0 5px 16px #17362712}
+.employee-workspace .directory-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.employee-workspace .directory-card .employee-icon{width:48px;height:48px;border-radius:13px;background:#e5f1e8;color:var(--dir-accent);font-size:21px;font-weight:700}
+.employee-workspace .directory-card h3{font-size:19px;line-height:1.3;letter-spacing:-.025em;color:var(--dir-ink);margin:0 0 4px;overflow-wrap:anywhere}
+.employee-workspace .directory-role{font-size:13px;color:var(--dir-muted);text-transform:capitalize;margin:0 0 12px}
+.employee-workspace .directory-description{font-size:14px;line-height:1.55;color:var(--dir-muted);overflow-wrap:anywhere}
+.employee-workspace .directory-open{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:16px;border-top:1px solid var(--dir-line);color:var(--dir-accent);font-size:14px;font-weight:650;text-decoration:none}
+.employee-workspace .directory-open:hover{text-decoration:underline}
+.employee-workspace .directory-empty{padding:40px 16px;text-align:center}
+.employee-workspace .directory-empty-icon{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 14px;border-radius:14px;background:#e5f1e8;color:var(--dir-accent);font-size:25px}
+.employee-workspace .directory-empty h3{color:var(--dir-ink);font-size:20px}
+.employee-workspace .directory-empty p{color:var(--dir-muted);line-height:1.5}
+.employee-workspace .primary-button{background:var(--dir-accent);color:white;border-radius:9px;min-height:42px}
+.employee-workspace :focus-visible{outline:2px solid #16845b;outline-offset:3px}
+@media(max-width:680px){.employee-workspace .page-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}.employee-workspace .employee-directory{padding:16px}.employee-workspace .directory-head{align-items:stretch;flex-direction:column}.employee-workspace .directory-search{width:100%}.employee-workspace .directory-card{padding:16px}.employee-workspace .sidebar .side-nav{display:flex}.employee-workspace .page-heading h1{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.employee-workspace .directory-card{transition:none}}
