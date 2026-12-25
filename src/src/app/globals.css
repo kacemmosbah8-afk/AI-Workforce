@@ -1410,3 +1410,22 @@ html,body{background:var(--canvas)}
  .workforce-overview .metric-card strong{font-size:28px;margin:8px 0 3px}
  .app-shell .section-head{flex-wrap:wrap}
 }
+
+
+/* Employee directory */
+.employee-directory .directory-head{align-items:center;gap:16px;flex-wrap:wrap}
+.directory-search{width:260px;max-width:100%;min-height:42px;padding:10px 14px;border:1px solid #cbd9cf;border-radius:9px;background:#fff;color:#182820;font-size:14px}
+.directory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:22px}
+.directory-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:20px;border:1px solid #dce5de;border-radius:14px;background:#fff;box-shadow:0 2px 6px #17301f09}
+.directory-card-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px}
+.directory-card .employee-icon{width:44px;height:44px;border-radius:12px;font-size:19px;font-weight:700}
+.directory-card h3{font-size:19px;letter-spacing:-.5px;margin:18px 0 4px;overflow-wrap:anywhere}
+.directory-role{font-size:13px;color:#557060;text-transform:capitalize;margin:0}
+.directory-description{font-size:14px;line-height:1.55;color:#596e60;overflow-wrap:anywhere}
+.directory-open{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:auto;padding-top:16px;color:#087d59;font-size:13px;font-weight:600}
+.directory-open:hover{text-decoration:underline}
+.directory-empty{text-align:center;padding:44px 16px}
+.directory-empty-icon{display:grid;place-items:center;width:48px;height:48px;margin:auto;background:#e8f4eb;border-radius:14px;color:#087d59;font-size:25px}
+.directory-empty h3{font-size:20px;letter-spacing:-.5px;margin:14px 0 6px}
+.directory-empty p{font-size:14px;color:#596e60;margin:0 0 18px}
+@media(max-width:680px){.directory-search{width:100%}.directory-card{padding:16px}}
