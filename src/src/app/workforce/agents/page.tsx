@@ -8,6 +8,7 @@ type Agent = { id: string; name: string; agent_type: string; status: string; des
 export default function AgentsPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -27,8 +28,8 @@ export default function AgentsPage() {
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return agents.filter((agent) => !term || [agent.name, agent.agent_type, agent.status, agent.description || ""].join(" ").toLowerCase().includes(term));
-  }, [agents, query]);
+    return agents.filter((agent) => (statusFilter === "all" || agent.status === statusFilter) && (!term || [agent.name, agent.agent_type, agent.status, agent.description || ""].join(" ").toLowerCase().includes(term)));
+  }, [agents, query, statusFilter]);
 
   return (
     <main className="app-shell employee-workspace">
@@ -59,11 +60,11 @@ export default function AgentsPage() {
           <div className="page-heading directory-heading"><div><div className="eyebrow">YOUR DIGITAL TEAM</div><h1>AI employees</h1><p>Manage every employee, review its role and open its workspace.</p></div><a className="primary-button" href="/workforce/agents/new">＋ Add AI employee</a></div>
           <section className="panel-card employee-directory">
             <div className="section-head directory-head"><div><h2>Employee directory</h2><p>{agents.length} employee{agents.length === 1 ? "" : "s"} in this workspace</p></div>
-              <input className="directory-search" aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employees…" />
+              <div className="directory-controls"><select aria-label="Filter employees by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{Array.from(new Set(agents.map(agent => agent.status))).sort().map(status => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select><input className="directory-search" aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employees…" /></div>
             </div>
             {error && <div className="notice compact" role="alert">{error}</div>}
             {loading ? <div className="loading-line" role="status">Loading your AI employees…</div> : error ? null : visible.length === 0 ?
-              <div className="directory-empty"><div className="directory-empty-icon" aria-hidden="true">◇</div><h3>{agents.length ? "No matching employees" : "Build your AI team"}</h3><p>{agents.length ? "Try a different search term." : "Create an employee from a template to get started."}</p>{!agents.length && <a className="primary-button" href="/workforce/agents/new">Explore templates</a>}</div> :
+              <div className="directory-empty"><div className="directory-empty-icon" aria-hidden="true">◇</div><h3>{agents.length ? "No matching employees" : "Build your AI team"}</h3><p>{agents.length ? "Try a different search term or status filter." : "Create an employee from a template to get started."}</p>{!agents.length && <a className="primary-button" href="/workforce/agents/new">Explore templates</a>}</div> :
               <div className="directory-grid">{visible.map((agent) => <article className="directory-card" key={agent.id}>
                 <div className="directory-card-top"><span className="employee-icon">{agent.name.slice(0, 1).toUpperCase()}</span><span className={"status-pill " + agent.status}>{agent.status.replaceAll("_", " ")}</span></div>
                 <h3>{agent.name}</h3><p className="directory-role">{agent.agent_type.replaceAll("_", " ")}</p>
