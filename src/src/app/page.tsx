@@ -17,11 +17,23 @@ export default function HomePage() {
         <div><Link href="/ai-employee-platform">Platform</Link><Link href="/ai-customer-service">Customer service</Link><Link href="/ai-receptionist">Receptionist</Link><Link href="/resources">Resources</Link><Link href="/auth/sign-in">Sign in</Link><Link className="primary-button" href="/auth/sign-up">Get started</Link></div>
       </nav>
       <header className="marketing-hero">
-        <div className="eyebrow">THE AI WORKFORCE PLATFORM</div>
-        <h1>Give your business a team that works with you.</h1>
-        <p>Coordinate AI employees for customer conversations, receptionist workflows, sales follow-up and everyday operations from one connected workspace. Keep your people in control of important decisions.</p>
-        <div className="hero-actions"><Link className="primary-button" href="/auth/sign-up">Create your workspace</Link><Link className="secondary-button" href="/ai-employee-platform">Explore the platform</Link></div>
-        <div className="hero-footnote">AI EMPLOYEES · SHARED CONTEXT · HUMAN OVERSIGHT</div>
+        <div className="hero-copy">
+          <div className="eyebrow">THE AI WORKFORCE PLATFORM</div>
+          <h1>Build a team that works with you.</h1>
+          <p>Coordinate AI employees for customer conversations, sales follow-up and everyday operations in one connected workspace.</p>
+          <div className="hero-actions"><Link className="primary-button" href="/auth/sign-up">Create your workspace</Link><Link className="secondary-button" href="/ai-employee-platform">Explore the platform</Link></div>
+          <div className="hero-footnote">SHARED CONTEXT · HUMAN OVERSIGHT</div>
+        </div>
+        <div className="hero-workspace" aria-label="Illustration of a connected AI workforce">
+          <div className="hero-workspace-bar"><span className="hero-workspace-dot"/> WORKSPACE / TEAM</div>
+          <div className="hero-workspace-body">
+            <div className="hero-workspace-title">Your AI team</div>
+            <p>One workspace. Connected roles.</p>
+            <div className="hero-role"><span>01</span><div><b>Customer support</b><small>Conversations & handoff</small></div></div>
+            <div className="hero-role"><span>02</span><div><b>Sales assistant</b><small>Leads & follow-up</small></div></div>
+            <div className="hero-role"><span>03</span><div><b>Operations</b><small>Tasks & workflows</small></div></div>
+          </div>
+        </div>
       </header>
       <section className="marketing-grid" aria-label="Platform capabilities">
         <article><span>01 / CUSTOMER EXPERIENCE</span><h2>Help customers without losing the human touch.</h2><p>Bring conversations together, support AI-assisted replies and make it easy for a person to take over when needed.</p></article>
