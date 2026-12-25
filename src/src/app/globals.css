@@ -1550,3 +1550,27 @@ html,body{background:var(--canvas)}
 .marketing-page :focus-visible{outline:2px solid #126442;outline-offset:3px}
 @media(max-width:1000px){.marketing-nav .marketing-desktop-links{display:none}.marketing-mobile-menu{display:block}.marketing-nav .marketing-nav-actions{margin-left:auto}.marketing-nav{align-items:center;flex-wrap:nowrap;gap:12px}}
 @media(max-width:600px){.marketing-nav .marketing-nav-actions>a:not(.primary-button){display:none}.marketing-nav .marketing-nav-actions{gap:8px}.marketing-page .seo-content-section ul{grid-template-columns:1fr}.marketing-page .seo-content-section,.marketing-page .seo-faq{margin-top:36px;padding:22px 0}.marketing-nav .brand{font-size:17px}.marketing-nav .primary-button{padding:10px}}
+
+
+/* Mobile workspace: retain readable navigation labels instead of an icon-only rail. */
+@media(max-width:680px){
+ .app-shell{display:flex;flex-direction:column}
+ .app-shell .sidebar{width:100%;padding:12px 14px 8px;display:block;overflow:visible}
+ .app-shell .sidebar .brand{justify-content:flex-start;padding:0 2px}
+ .app-shell .sidebar .brand>span:last-child{font-size:18px}
+ .app-shell .sidebar .workspace-switch,.app-shell .sidebar .nav-label,.app-shell .sidebar-bottom{display:none}
+ .app-shell .side-nav{display:flex;gap:6px;overflow-x:auto;margin:12px -14px 0;padding:0 14px 5px;scrollbar-width:thin}
+ .app-shell .side-nav a,.app-shell .side-nav a.active,.app-shell .side-nav a:not(.active){flex:0 0 auto;justify-content:center;gap:7px;font-size:12px;padding:8px 11px;min-height:36px;white-space:nowrap}
+ .app-shell .side-nav a span{font-size:15px;width:auto}
+ .app-shell .side-nav a.active{box-shadow:inset 0 -2px #85e8aa}
+ .app-shell .main-panel{width:100%;min-width:0}
+ .app-shell .topbar{min-height:48px;height:auto;padding:10px 14px;gap:8px}
+ .app-shell .page-content{min-height:calc(100vh - 150px)}
+ .app-shell .metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell .metric-card{min-width:0}
+ .app-shell .content-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:380px){
+ .app-shell .top-actions{gap:8px}
+ .app-shell .live-status{display:none}
+}
