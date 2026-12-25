@@ -1429,3 +1429,39 @@ html,body{background:var(--canvas)}
 .directory-empty h3{font-size:20px;letter-spacing:-.5px;margin:14px 0 6px}
 .directory-empty p{font-size:14px;color:#596e60;margin:0 0 18px}
 @media(max-width:680px){.directory-search{width:100%}.directory-card{padding:16px}}
+
+
+/* Workspace polish: editorial hierarchy, precise surfaces and interaction states */
+.app-shell .page-content{background:#f6f8f6}
+.app-shell .topbar{min-height:64px;border-bottom:1px solid #e0e7e1}
+.app-shell .page-heading{margin-bottom:28px}
+.app-shell .page-heading h1{color:#15291f;font-size:clamp(28px,3vw,40px);line-height:1.12;letter-spacing:-1.6px}
+.app-shell .page-heading p{max-width:65ch;line-height:1.6}
+.app-shell .panel-card,.app-shell .metric-card{border:1px solid #dce5de;box-shadow:0 1px 2px rgba(22,44,30,.035),0 5px 16px rgba(22,44,30,.025)}
+.app-shell .panel-card .section-head{padding-bottom:16px;border-bottom:1px solid #e7ede8}
+.app-shell .sidebar .side-nav a{transition:background-color .16s ease,color .16s ease}
+.app-shell .sidebar .side-nav a:focus-visible{outline:2px solid #9ee7b2;outline-offset:2px}
+.app-shell .directory-grid{gap:20px;align-items:stretch}
+.app-shell .directory-card{position:relative;padding:24px;border-radius:16px;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.app-shell .directory-card:hover{border-color:#9fc4ad;box-shadow:0 8px 24px rgba(22,65,39,.09);transform:translateY(-2px)}
+.app-shell .directory-card .employee-icon{width:48px;height:48px;border:1px solid #d4e8da;background:#edf7ef;color:#176440;border-radius:13px}
+.app-shell .directory-card h3{font-size:20px;line-height:1.25;letter-spacing:-.6px;color:#172d21}
+.app-shell .directory-description{margin:12px 0 20px;line-height:1.6}
+.app-shell .directory-open{border-top:1px solid #e4ece5;padding-top:14px;min-height:40px}
+.app-shell .directory-search{background:#fff;border:1px solid #c9d8cd;box-shadow:0 1px 2px rgba(22,44,30,.04)}
+.app-shell .directory-search:focus{border-color:#087d59;outline:2px solid #b6e4c6;outline-offset:1px}
+.app-shell .directory-empty{border:1px dashed #cbdacf;border-radius:16px;background:#fbfdfb}
+.app-shell .status-pill{font-weight:600;letter-spacing:.01em}
+.app-shell .primary-button,.app-shell .secondary-button{transition:background-color .15s ease,border-color .15s ease}
+.app-shell .table-scroll{border:1px solid #dce5de;background:#fff}
+.app-shell th{font-weight:650;letter-spacing:.035em}
+@media(max-width:680px){
+ .app-shell .page-heading{margin-bottom:18px}
+ .app-shell .directory-grid{gap:12px}
+ .app-shell .directory-card{padding:18px}
+ .app-shell .directory-card:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .app-shell .directory-card,.app-shell .sidebar .side-nav a,.app-shell .primary-button,.app-shell .secondary-button{transition:none}
+ .app-shell .directory-card:hover{transform:none}
+}
