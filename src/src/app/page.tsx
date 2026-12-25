@@ -14,7 +14,9 @@ export default function HomePage() {
     <main className="marketing-page">
       <nav className="marketing-nav" aria-label="Main navigation">
         <Link className="brand" href="/"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></Link>
-        <div><Link href="/ai-employee-platform">Platform</Link><Link href="/ai-customer-service">Customer service</Link><Link href="/ai-receptionist">Receptionist</Link><Link href="/resources">Resources</Link><Link href="/auth/sign-in">Sign in</Link><Link className="primary-button" href="/auth/sign-up">Get started</Link></div>
+        <div className="marketing-desktop-links"><Link href="/ai-employee-platform">Platform</Link><Link href="/ai-customer-service">Customer service</Link><Link href="/ai-receptionist">Receptionist</Link><Link href="/resources">Resources</Link></div>
+        <div className="marketing-nav-actions"><Link href="/auth/sign-in">Sign in</Link><Link className="primary-button" href="/auth/sign-up">Get started</Link></div>
+        <details className="marketing-mobile-menu"><summary>Menu</summary><div><Link href="/ai-employee-platform">Platform</Link><Link href="/ai-customer-service">Customer service</Link><Link href="/ai-receptionist">Receptionist</Link><Link href="/resources">Resources</Link><Link href="/auth/sign-in">Sign in</Link></div></details>
       </nav>
       <header className="marketing-hero">
         <div className="hero-copy">
