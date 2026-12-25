@@ -1828,3 +1828,13 @@ html,body{background:var(--canvas)}
 .workforce-overview :focus-visible{outline:2px solid #16845b;outline-offset:3px}
 @media(min-width:1100px){.workforce-overview .content-grid{align-items:start}.workforce-overview .metric-grid{gap:16px}}
 @media(prefers-reduced-motion:reduce){.workforce-overview .metric-card,.workforce-overview .shortcut-grid>a{transition:none}}
+
+/* Directory: clear, accessible filtering and refined card details */
+.employee-workspace .directory-reset{border:0;background:transparent;color:#176441;font:inherit;font-size:13px;font-weight:650;cursor:pointer;padding:10px 8px;border-radius:7px}
+.employee-workspace .directory-reset:hover{background:#eaf3eb}
+.employee-workspace .directory-result-count{font-size:13px;color:#52665a;margin:0 0 16px}
+.employee-workspace .directory-card{min-width:0}
+.employee-workspace .directory-card .directory-open{min-height:44px}
+.employee-workspace .directory-card .directory-open:focus-visible,.employee-workspace .directory-reset:focus-visible{outline:2px solid #16845b;outline-offset:3px}
+.employee-workspace .directory-card .employee-icon{flex-shrink:0}
+@media(max-width:680px){.employee-workspace .directory-reset{justify-self:start}.employee-workspace .directory-grid{grid-template-columns:1fr}}
