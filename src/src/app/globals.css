@@ -1574,3 +1574,41 @@ html,body{background:var(--canvas)}
  .app-shell .top-actions{gap:8px}
  .app-shell .live-status{display:none}
 }
+
+/* Workspace polish: legible hierarchy, calmer surfaces and responsive controls */
+.app-shell .page-content{background:#f4f6f5}
+.app-shell .sidebar{background:#10251f}
+.app-shell .sidebar .brand-mark{background:#b8f2cf;color:#143b29;border-radius:9px}
+.app-shell .sidebar .brand-dot{color:#83dba7}
+.app-shell .sidebar .side-nav a{font-size:13px;font-weight:550;letter-spacing:.005em}
+.app-shell .sidebar .side-nav a.active{background:#234a37;border-color:#365e47;color:#f3fff6}
+.app-shell .sidebar .side-nav a.active span{color:#a6eac0}
+.app-shell .page-heading h1{font-weight:750;letter-spacing:-.045em}
+.app-shell .page-heading p,.app-shell .section-head p{font-size:14px;line-height:1.55}
+.app-shell .metric-card,.app-shell .panel-card{border-color:#dce4df;box-shadow:0 2px 4px #17362708}
+.app-shell .metric-card{border-radius:14px}
+.app-shell .metric-top{font-size:13px}
+.app-shell .metric-card strong{font-variant-numeric:tabular-nums}
+.app-shell .section-head h2{font-size:19px;font-weight:700}
+.app-shell .topbar{background:#fff}
+.app-shell .primary-button,.app-shell .secondary-button{min-height:40px;border-radius:9px;font-size:13px}
+.app-shell .directory-card{border-color:#dce4df}
+.app-shell .directory-card h3{font-weight:700}
+.app-shell .directory-description{font-size:14px;color:#52675b}
+.app-shell :focus-visible{outline:2px solid #16845b;outline-offset:3px}
+@media(min-width:1100px){
+ .app-shell .sidebar{width:258px}
+ .app-shell .page-content{padding:38px 44px 64px}
+ .app-shell .topbar{padding:0 44px}
+}
+@media(max-width:680px){
+ .app-shell .sidebar .side-nav{padding-bottom:8px}
+ .app-shell .sidebar .side-nav a{font-size:12px;min-height:38px}
+ .app-shell .page-content{padding:20px 14px 36px}
+ .app-shell .page-heading{align-items:flex-start;flex-wrap:wrap;gap:12px}
+ .app-shell .page-heading h1{font-size:27px}
+ .app-shell .page-heading p,.app-shell .section-head p{font-size:13px}
+ .app-shell .metric-card{padding:14px;min-width:0}
+ .app-shell .metric-top{font-size:12px}
+ .app-shell .primary-button,.app-shell .secondary-button{min-height:40px}
+}
