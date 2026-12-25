@@ -1612,3 +1612,36 @@ html,body{background:var(--canvas)}
  .app-shell .metric-top{font-size:12px}
  .app-shell .primary-button,.app-shell .secondary-button{min-height:40px}
 }
+
+/* Overview: editorial hierarchy and operational surfaces */
+.workforce-overview .overview-heading{align-items:center;padding-bottom:24px;margin-bottom:26px;border-bottom:1px solid #dce5df}
+.workforce-overview .overview-heading .eyebrow{color:#387354;font-size:10px;letter-spacing:.14em}
+.workforce-overview .overview-heading h1{font-size:clamp(30px,3.4vw,46px);letter-spacing:-.055em;line-height:1.08;margin:9px 0}
+.workforce-overview .overview-heading .primary-button{padding:12px 18px;min-height:44px}
+.workforce-overview .overview-section-label{display:flex;align-items:center;gap:14px;color:#567061;font-size:10px;font-weight:700;letter-spacing:.14em;margin:24px 0 14px}
+.workforce-overview .overview-rule{height:1px;background:#d6e1d9;flex:1}
+.workforce-overview .metric-grid{gap:16px}
+.workforce-overview .metric-card{position:relative;overflow:hidden;min-height:145px;border-radius:14px;background:#fff;border:1px solid #d9e3dc;box-shadow:0 3px 8px #17362708}
+.workforce-overview .metric-card .metric-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#e9f4ed;color:#176440}
+.workforce-overview .metric-card strong{display:block;font-size:34px;line-height:1.15;margin:8px 0 4px;color:#173627}
+.workforce-overview .metric-card small{color:#52675b;font-size:12px}
+.workforce-overview .content-grid{align-items:start;gap:18px}
+.workforce-overview .panel-card{border-radius:16px;overflow:hidden}
+.workforce-overview .panel-card .section-head{align-items:center;padding-bottom:16px;margin-bottom:8px}
+.workforce-overview .panel-card .section-head h2{font-size:20px;letter-spacing:-.035em}
+.workforce-overview .text-link{color:#126442;font-weight:650;text-underline-offset:3px}
+.workforce-overview .text-link:hover{text-decoration:underline}
+.workforce-overview .employee-row,.workforce-overview .task-row{min-height:62px}
+.workforce-overview .employee-icon{background:#e5f1e8;color:#215c3c}
+.workforce-overview .overview-loading{padding:24px 0;color:#52675b;font-size:14px}
+.workforce-overview .workspace-shortcuts{margin-top:28px}
+.workforce-overview .overview-channel-banner{border-radius:16px;margin-top:24px;background:#e5f0e8;border:1px solid #cadfce}
+@media(max-width:680px){
+ .workforce-overview .overview-heading{align-items:flex-start;gap:14px;padding-bottom:18px;margin-bottom:18px}
+ .workforce-overview .overview-heading h1{font-size:30px}
+ .workforce-overview .metric-grid{gap:10px}
+ .workforce-overview .metric-card{min-height:125px}
+ .workforce-overview .metric-card strong{font-size:28px}
+ .workforce-overview .metric-card .metric-icon{width:28px;height:28px}
+ .workforce-overview .overview-section-label{margin:18px 0 10px}
+}
