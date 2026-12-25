@@ -31,7 +31,7 @@ export default function AgentsPage() {
   }, [agents, query]);
 
   return (
-    <main className="app-shell">
+    <main className="app-shell employee-workspace">
       <aside className="sidebar">
         <a className="brand" href="/workforce"><span className="brand-mark">W</span><span>workforce<span className="brand-dot">.</span></span></a>
         <WorkspaceIdentity />
@@ -56,7 +56,7 @@ export default function AgentsPage() {
       <section className="main-panel">
         <header className="topbar"><div className="breadcrumb"><a href="/workforce">Workspace</a> <span>/</span> AI employees</div><div className="top-actions"><span className="live-status"><i/> Team management</span></div></header>
         <div className="page-content">
-          <div className="page-heading"><div><div className="eyebrow">YOUR DIGITAL TEAM</div><h1>AI employees</h1><p>Manage every employee, review its role and open its workspace.</p></div><a className="primary-button" href="/workforce/agents/new">＋ Add AI employee</a></div>
+          <div className="page-heading directory-heading"><div><div className="eyebrow">YOUR DIGITAL TEAM</div><h1>AI employees</h1><p>Manage every employee, review its role and open its workspace.</p></div><a className="primary-button" href="/workforce/agents/new">＋ Add AI employee</a></div>
           <section className="panel-card employee-directory">
             <div className="section-head directory-head"><div><h2>Employee directory</h2><p>{agents.length} employee{agents.length === 1 ? "" : "s"} in this workspace</p></div>
               <input className="directory-search" aria-label="Search AI employees" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search employees…" />
