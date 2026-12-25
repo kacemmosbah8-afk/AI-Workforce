@@ -1493,3 +1493,33 @@ html,body{background:var(--canvas)}
 .marketing-page .marketing-grid p{font-size:14px;line-height:1.6;color:#526b5b}
 @media(max-width:800px){.marketing-page .marketing-hero{grid-template-columns:1fr;margin:45px auto;gap:28px}.marketing-page .marketing-hero h1{max-width:16ch}.marketing-page .marketing-grid{grid-template-columns:1fr}.marketing-nav{align-items:flex-start;flex-wrap:wrap}.marketing-nav>div{gap:12px;justify-content:flex-start}.marketing-page .hero-workspace{max-width:560px}}
 @media(max-width:480px){.marketing-page .marketing-hero .hero-actions{flex-direction:column;align-items:stretch}.marketing-page .marketing-hero h1{font-size:42px}}
+
+/* Workspace refinement: operational density and consistent component rhythm */
+.app-shell{--workspace-border:#dce5df;--workspace-muted:#52675b;--workspace-ink:#142c20;--workspace-accent:#087d59}
+.app-shell .page-content{background:#f3f6f3;min-height:calc(100vh - 64px)}
+.app-shell .sidebar{background:#10271f;border-right:1px solid #294335}
+.app-shell .side-nav a{min-height:40px;border:1px solid transparent}
+.app-shell .side-nav a:hover{background:#203e30;color:#f0fff4}
+.app-shell .side-nav a.active{background:#254b38;border-color:#355b44;box-shadow:inset 3px 0 #85e8aa}
+.app-shell .topbar{background:#fff;box-shadow:0 1px 0 #dce5df}
+.app-shell .page-heading h1{color:var(--workspace-ink)}
+.app-shell .page-heading p,.app-shell .section-head p{color:var(--workspace-muted)}
+.app-shell .metric-card,.app-shell .panel-card{background:#fff;border:1px solid var(--workspace-border);box-shadow:0 2px 4px #16382008,0 8px 22px #16382006}
+.app-shell .metric-card{padding:20px 22px}
+.app-shell .metric-top{color:#4e6457;font-weight:600}
+.app-shell .metric-card strong{color:#173627;letter-spacing:-.055em}
+.app-shell .metric-card small{color:#617469}
+.app-shell .section-head h2{color:#173627;letter-spacing:-.045em}
+.app-shell .panel-card .section-head{border-bottom:1px solid #e5ece6}
+.app-shell .employee-row,.app-shell .task-row{border-color:#e5ece6}
+.app-shell .employee-row:hover,.app-shell .task-row:hover{background:#f6faf6}
+.app-shell .primary-button{background:#126442;box-shadow:0 2px 3px #123c2518}
+.app-shell .primary-button:hover{background:#0b4d32}
+.app-shell .secondary-button{background:#fff;border:1px solid #c7d6cb;color:#244a33}
+.app-shell .secondary-button:hover{background:#f1f7f2;border-color:#9dbba6}
+.app-shell .bottom-banner{background:#e6f1e8;border:1px solid #cddfd1}
+.app-shell .status-pill{font-weight:650}
+.app-shell .directory-card{border-radius:14px}
+.app-shell .directory-open{color:#126442}
+@media(min-width:1101px){.workforce-overview .metric-grid{gap:18px}.workforce-overview .content-grid{gap:20px}}
+@media(max-width:680px){.app-shell .metric-card{padding:14px}.app-shell .page-content{min-height:calc(100vh - 110px)}}
