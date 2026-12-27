@@ -27,13 +27,15 @@ export default function HomePage() {
           <div className="hero-footnote">SHARED CONTEXT · HUMAN OVERSIGHT</div>
         </div>
         <div className="hero-workspace" aria-label="Illustration of a connected AI workforce">
-          <div className="hero-workspace-bar"><span className="hero-workspace-dot"/> WORKSPACE / TEAM</div>
+          <div className="hero-workspace-bar"><span className="hero-workspace-dot"/> WORKSPACE / TEAM <span className="hero-preview-label">PRODUCT PREVIEW</span></div>
           <div className="hero-workspace-body">
-            <div className="hero-workspace-title">Your AI team</div>
-            <p>One workspace. Connected roles.</p>
-            <div className="hero-role"><span>01</span><div><b>Customer support</b><small>Conversations & handoff</small></div></div>
-            <div className="hero-role"><span>02</span><div><b>Sales assistant</b><small>Leads & follow-up</small></div></div>
-            <div className="hero-role"><span>03</span><div><b>Operations</b><small>Tasks & workflows</small></div></div>
+            <div className="hero-workspace-title">Operations workspace</div>
+            <p>Connected roles, shared context, human oversight.</p>
+            <div className="hero-flow-label">AI EMPLOYEES</div>
+            <div className="hero-role"><span>CS</span><div><b>Customer support</b><small>Conversations &amp; handoff</small></div><i aria-hidden="true">↗</i></div>
+            <div className="hero-role"><span>SA</span><div><b>Sales assistant</b><small>Leads &amp; follow-up</small></div><i aria-hidden="true">↗</i></div>
+            <div className="hero-role"><span>OP</span><div><b>Operations</b><small>Tasks &amp; workflows</small></div><i aria-hidden="true">↗</i></div>
+            <div className="hero-context"><span>●</span> Shared business context <small>Human oversight</small></div>
           </div>
         </div>
       </header>
