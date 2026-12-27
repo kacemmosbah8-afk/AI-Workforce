@@ -44,6 +44,18 @@ export default function HomePage() {
         <article><span>02 / SALES OPERATIONS</span><h2>Keep leads and opportunities moving.</h2><p>Organize contacts, manage your pipeline and connect follow-up tasks to the work your team already does.</p></article>
         <article><span>03 / BUSINESS WORKFLOWS</span><h2>Coordinate work in one place.</h2><p>Connect employees, workflows and business context with visibility into activity, approvals and outcomes.</p></article>
       </section>
+      <section className="workforce-journey" aria-labelledby="journey-title">
+        <div className="journey-intro">
+          <div className="eyebrow">HOW WORK FLOWS</div>
+          <h2 id="journey-title">From conversation to action.</h2>
+          <p>Keep the customer, the employee and the next step connected across your workspace.</p>
+        </div>
+        <div className="journey-steps">
+          <article><span className="journey-number">01</span><div><h3>Receive</h3><p>Bring enquiries from connected channels into a shared inbox.</p></div></article>
+          <article><span className="journey-number">02</span><div><h3>Coordinate</h3><p>Give AI employees relevant business context and a clear role.</p></div></article>
+          <article><span className="journey-number">03</span><div><h3>Follow through</h3><p>Track tasks, appointments and handoffs with human oversight.</p></div></article>
+        </div>
+      </section>
       <section className="seo-content-section">
         <div className="eyebrow">SOLVE A BUSINESS PROBLEM</div><h2>Explore AI workflows by what you need to get done</h2>
         <ul>
