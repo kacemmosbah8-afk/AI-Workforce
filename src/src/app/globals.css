@@ -1903,3 +1903,14 @@ html,body{background:var(--canvas)}
 .marketing-page .marketing-grid article{border-radius:10px}
 .marketing-page .marketing-grid article>span{color:#42634e}
 @media(max-width:480px){.hero-preview-label{display:none}.hero-context{flex-wrap:wrap}.hero-context small{margin-left:0}}
+
+/* Connected journey: editorial section with a clear three-stage rhythm */
+.workforce-journey{max-width:1280px;margin:0 auto;padding:clamp(48px,7vw,96px) clamp(20px,5vw,64px);display:grid;grid-template-columns:1fr 1.35fr;gap:clamp(28px,6vw,88px);border-top:1px solid #d6e1d8}
+.workforce-journey .journey-intro h2{font-size:clamp(32px,4vw,52px);line-height:1.06;letter-spacing:-.055em;color:#172b20;margin:14px 0}
+.workforce-journey .journey-intro p{font-size:17px;line-height:1.6;color:#465e50;max-width:42ch}
+.workforce-journey .journey-steps{display:grid;gap:0;border-top:1px solid #cbd9ce}
+.workforce-journey .journey-steps article{display:flex;gap:18px;align-items:flex-start;padding:22px 0;border-bottom:1px solid #cbd9ce}
+.workforce-journey .journey-number{display:grid;place-items:center;flex:0 0 40px;height:40px;background:#e2eee5;color:#235d3e;border-radius:9px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.workforce-journey .journey-steps h3{font-size:20px;letter-spacing:-.025em;color:#172b20;margin:0 0 5px}
+.workforce-journey .journey-steps p{color:#465e50;line-height:1.55;margin:0;font-size:15px}
+@media(max-width:760px){.workforce-journey{grid-template-columns:1fr;gap:22px}.workforce-journey .journey-steps article{padding:16px 0}}
