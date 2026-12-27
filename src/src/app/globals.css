@@ -1838,3 +1838,44 @@ html,body{background:var(--canvas)}
 .employee-workspace .directory-card .directory-open:focus-visible,.employee-workspace .directory-reset:focus-visible{outline:2px solid #16845b;outline-offset:3px}
 .employee-workspace .directory-card .employee-icon{flex-shrink:0}
 @media(max-width:680px){.employee-workspace .directory-reset{justify-self:start}.employee-workspace .directory-grid{grid-template-columns:1fr}}
+
+
+/* Workforce operations console — charcoal / emerald visual system */
+.workforce-overview{--ov-ink:#edf3f0;--ov-muted:#a2b2ac;--ov-line:#303c38;--ov-accent:#74dfad;background:#101714;color:var(--ov-ink)}
+.workforce-overview .main-panel{background:#101714}
+.workforce-overview .sidebar{background:#151d19;border-right:1px solid #303c38}
+.workforce-overview .brand-mark{background:#75dfae;color:#10251b;border-radius:8px}
+.workforce-overview .brand-dot{color:#75dfae}
+.workforce-overview .workspace-switch{background:#202b25;border:1px solid #34453c}
+.workforce-overview .sidebar .side-nav a.active{background:#244936;box-shadow:inset 3px 0 #74dfad}
+.workforce-overview .sidebar .side-nav a:hover,.workforce-overview .side-link:hover{background:#25352c}
+.workforce-overview .topbar{background:#151d19;border-color:var(--ov-line)}
+.workforce-overview .breadcrumb,.workforce-overview .live-status{color:var(--ov-muted)}
+.workforce-overview .avatar-small{background:#293c31;color:#d9f6e5}
+.workforce-overview .page-content{padding-top:34px}
+.workforce-overview .overview-heading{border-bottom:1px solid var(--ov-line);padding-bottom:26px}
+.workforce-overview .overview-heading .eyebrow,.workforce-overview .overview-section-label,.workforce-overview .shortcut-heading .eyebrow{color:#88b39b}
+.workforce-overview .overview-heading h1,.workforce-overview .section-head h2,.workforce-overview .shortcut-heading h2,.workforce-overview .overview-channel-banner h2{color:var(--ov-ink)}
+.workforce-overview .overview-heading p,.workforce-overview .section-head p,.workforce-overview .shortcut-heading p,.workforce-overview .overview-channel-banner p{color:var(--ov-muted)}
+.workforce-overview .primary-button{background:#79e4b0;color:#10271b;border-radius:8px;font-size:13px}
+.workforce-overview .primary-button:hover{background:#a0f2c8}
+.workforce-overview .metric-card,.workforce-overview .panel-card,.workforce-overview .workspace-shortcuts{background:#1a241e;border:1px solid var(--ov-line);box-shadow:none;border-radius:12px}
+.workforce-overview .metric-card{min-height:128px;padding:18px 20px}
+.workforce-overview .metric-top,.workforce-overview .metric-card small{color:var(--ov-muted)}
+.workforce-overview .metric-card strong{color:var(--ov-ink);font-size:36px}
+.workforce-overview .metric-card .metric-icon,.workforce-overview .shortcut-icon,.workforce-overview .empty-symbol,.workforce-overview .employee-icon{background:#263c30;color:#83e5b3}
+.workforce-overview .overview-rule{background:var(--ov-line)}
+.workforce-overview .text-link,.workforce-overview .shortcut-arrow{color:var(--ov-accent)}
+.workforce-overview .employee-info b,.workforce-overview .task-row b,.workforce-overview .empty-state h3,.workforce-overview .shortcut-grid b{color:var(--ov-ink)}
+.workforce-overview .employee-info small,.workforce-overview .task-row small,.workforce-overview .empty-state p,.workforce-overview .muted-empty p,.workforce-overview .shortcut-grid small{color:var(--ov-muted)}
+.workforce-overview .employee-row,.workforce-overview .task-row,.workforce-overview .panel-card .section-head{border-color:var(--ov-line)}
+.workforce-overview .shortcut-grid>a{background:#202c24;border-color:var(--ov-line)}
+.workforce-overview .shortcut-grid>a:hover,.workforce-overview a.task-row:hover{background:#2a3c30;border-color:#50745c}
+.workforce-overview .overview-channel-banner{background:#203329;border:1px solid #36513e}
+.workforce-overview .secondary-button{background:#253b2e;color:#d9f6e5;border:1px solid #486651}
+.workforce-overview .status-pill{background:#2c3830;color:#b4c8bb}
+.workforce-overview .status-pill.active{background:#214b32;color:#99efba}
+.workforce-overview .status-pill.draft{background:#403a29;color:#e1c988}
+.workforce-overview :focus-visible{outline:2px solid #79e4b0;outline-offset:3px}
+.workforce-overview .notice{background:#2c2820;color:#f0d8b5;border-color:#65543b}
+@media(max-width:680px){.workforce-overview .page-content{padding-top:22px}.workforce-overview .metric-card{padding:14px;min-height:112px}.workforce-overview .metric-card strong{font-size:28px}.workforce-overview .sidebar .mobile-workspace-menu nav{background:#1b2920}}
