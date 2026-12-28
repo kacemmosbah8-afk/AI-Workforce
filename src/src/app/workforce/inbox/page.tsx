@@ -52,20 +52,6 @@ export default function InboxPage() {
     setSelected((current) => next.find((item) => item.id === current?.id) || next[0] || null);
   }, [filters]);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
-    const response = await fetch("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load messages.");
-    setMessages(data.messages || []);
-  }, []);
-
-  const loadNotes = useCallback(async (conversationId: string) => {
-    const response = await fetch("/api/conversations/" + encodeURIComponent(conversationId) + "/notes", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load internal notes.");
-    setNotes(data.notes || []);
-  }, []);
-
   useEffect(() => {
     let active = true;
     void fetch("/api/workspace/members", { cache: "no-store" }).then(async (response) => {
@@ -84,16 +70,41 @@ export default function InboxPage() {
   }, [loadConversations]);
 
   useEffect(() => {
-    if (!selected?.id) { setMessages([]); setNotes([]); return; }
+    setMessages([]);
+    setNotes([]);
+    setError("");
+    setNotice("");
+    if (!selected?.id) return;
+    const conversationId = selected.id;
+    const controller = new AbortController();
     let active = true;
-    void loadMessages(selected.id).catch((cause) => { if (active) setError(cause.message || "Could not load messages."); });
-    void loadNotes(selected.id).catch((cause) => { if (active) setError(cause.message || "Could not load internal notes."); });
-    const refresh = window.setInterval(() => {
-      void loadMessages(selected.id).catch(() => undefined);
-      void loadNotes(selected.id).catch(() => undefined);
-    }, 8000);
-    return () => { active = false; window.clearInterval(refresh); };
-  }, [selected?.id, loadMessages, loadNotes]);
+    let inFlight = false;
+    async function refreshThread() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const base = "/api/conversations/" + encodeURIComponent(conversationId);
+        const [messageResponse, noteResponse] = await Promise.all([
+          fetch(base + "/messages", { cache: "no-store", signal: controller.signal }),
+          fetch(base + "/notes", { cache: "no-store", signal: controller.signal }),
+        ]);
+        const [messageData, noteData] = await Promise.all([messageResponse.json(), noteResponse.json()]);
+        if (!messageResponse.ok) throw new Error(messageData.error || "Could not load messages.");
+        if (!noteResponse.ok) throw new Error(noteData.error || "Could not load internal notes.");
+        if (active) {
+          setMessages(messageData.messages || []);
+          setNotes(noteData.notes || []);
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load conversation.");
+      } finally {
+        inFlight = false;
+      }
+    }
+    void refreshThread();
+    const refresh = window.setInterval(() => void refreshThread(), 8000);
+    return () => { active = false; controller.abort(); window.clearInterval(refresh); };
+  }, [selected?.id]);
 
   function applyFilters(event: FormEvent) {
     event.preventDefault();
@@ -218,7 +229,7 @@ export default function InboxPage() {
               </form>
               {loading ? <p className="inbox-empty">Loading conversations…</p> : items.length === 0 ? <p className="inbox-empty">No conversations match these filters. Clear the search or connect another channel to receive more messages.</p> :
                 items.map((item) => (
-                  <button type="button" key={item.id} className={"inbox-conversation " + (selected?.id === item.id ? "selected" : "")} onClick={() => setSelected(item)}>
+                  <button type="button" key={item.id} className={"inbox-conversation " + (selected?.id === item.id ? "selected" : "")} disabled={sending} onClick={() => { if (selected?.id !== item.id) { setDraft(""); setNoteDraft(""); } setSelected(item); }}>
                     <span className="inbox-contact-avatar">{(item.contact_name || item.phone || "C").slice(0,1).toUpperCase()}</span>
                     <span className="inbox-conversation-copy"><strong>{item.contact_name || item.phone || "Customer"}</strong><small>{item.last_message || "No messages yet"}</small><em>{item.agent_name || "Unassigned"} · {(item.channel || "channel").replace("webchat", "Live chat").replace("instagram", "Instagram").replace("email", "Email")}</em></span>
                     <span className={"inbox-status " + (item.status || "open")}>{item.status || "open"}</span>
